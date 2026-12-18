@@ -1,0 +1,5 @@
+# Fichiers de travail local, inutiles au site publié
+tools/
+.claude/
+CLAUDE.md
+funon-cahier-des-charges.md

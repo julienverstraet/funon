@@ -1,0 +1,375 @@
+/* son.js — le son.
+
+   La chaîne est celle de Calm'On, reprise telle quelle, parce que le
+   problème est exactement le même et que la réponse y était déjà
+   bonne :
+
+       voix ──┬─> filtre passe-bas ─> bus (niveau) ─> limiteur ─> sortie
+       nappes ┘
+
+   Le danger n'est jamais un son trop fort, c'est la SOMME de plusieurs.
+   Et Fun'On en empile plus que Calm'On : le roulement et le moteur sont
+   continus, le freinage s'y ajoute, l'avertisseur part par-dessus, et
+   l'annonce de station tombe souvent au même moment — à l'arrivée au
+   quai, précisément quand tout joue ensemble.
+
+   Le plafond n'est donc pas dans le réglage, il est dans le code :
+
+   - SORTIE est fixe, au quart de la pleine échelle, et n'est jamais
+     touchée par un réglage ;
+   - le limiteur est le dernier nœud avant elle, donc aucune crête ne
+     passe, quoi qu'il arrive au-dessus ;
+   - « moyen » est un cran sous le plafond, pas le plafond ;
+   - les voix ponctuelles sont plafonnées en nombre, les continues en
+     gain, et aucune enveloppe ne démarre à zéro échantillon — une
+     attaque instantanée produit un clic, le transitoire le plus dur
+     qu'on puisse fabriquer.
+
+   Tout est synthétisé, aucun fichier audio : l'application ne dépend
+   d'aucun réseau, et le son d'un métro se fabrique très bien avec du
+   bruit filtré et deux oscillateurs.
+
+   Et la limite qu'il faut dire honnêtement, comme pour Calm'On : une
+   page web ne commande pas le volume de l'appareil. Le plafond borne le
+   signal, pas le niveau à l'oreille. C'est une précaution réelle, pas
+   une garantie — d'où le bouton d'essai, et d'où le son éteint par
+   défaut. */
+(function (global) {
+  'use strict';
+
+  var SORTIE   = 0.25;   /* gain final, fixé dans le code */
+  var NIVEAUX  = { eteint: 0, doux: 0.38, moyen: 0.72 };
+  var MAX_VOIX = 6;      /* polyphonie plafonnée : la plus ancienne cède */
+  var ATTAQUE  = 0.012;  /* au moins dix millisecondes */
+  var COUPURE  = 3200;   /* « doux » est d'abord une affaire d'aigus retirés */
+
+  var ctx = null, bus = null, filtre = null, bruit = null;
+  var niveau = 'eteint';
+  var voix = [];
+  var dernierKlaxon = 0;
+
+  /* ---- Mise en route ----
+     Le son ne démarre pas tout seul : un contexte créé sans geste de la
+     personne reste endormi. On le crée donc au premier contact avec la
+     page. Conséquence voulue : aucun son au chargement, jamais. */
+  function reveiller() {
+    if (ctx) {
+      try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+      return ctx;
+    }
+    try {
+      var Ctor = global.AudioContext || global.webkitAudioContext;
+      if (!Ctor) return null;
+      ctx = new Ctor();
+
+      var sortie = ctx.createGain();
+      sortie.gain.value = SORTIE;
+      sortie.connect(ctx.destination);
+
+      /* Un DynamicsCompressorNode réglé en limiteur : seuil juste sous
+         l'unité, genou nul, rapport très élevé, attaque très courte.
+         Sans lui, l'addition du roulement, du freinage et de
+         l'avertisseur écrête et claque. */
+      var limiteur = ctx.createDynamicsCompressor();
+      limiteur.threshold.value = -2;
+      limiteur.knee.value = 0;
+      limiteur.ratio.value = 20;
+      limiteur.attack.value = 0.003;
+      limiteur.release.value = 0.12;
+      limiteur.connect(sortie);
+
+      bus = ctx.createGain();
+      bus.gain.value = NIVEAUX[niveau] || 0;
+      bus.connect(limiteur);
+
+      filtre = ctx.createBiquadFilter();
+      filtre.type = 'lowpass';
+      filtre.frequency.value = COUPURE;
+      filtre.Q.value = 0.7;
+      filtre.connect(bus);
+    } catch (e) { ctx = null; }
+    return ctx;
+  }
+
+  function suspendre() {
+    try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) {}
+  }
+
+  function regler(n) {
+    niveau = (n === 'doux' || n === 'moyen') ? n : 'eteint';
+    if (!bus || !ctx) return;
+    /* Une rampe, jamais un saut : un changement de gain instantané
+       s'entend comme un clic. */
+    try {
+      bus.gain.cancelScheduledValues(ctx.currentTime);
+      bus.gain.setTargetAtTime(NIVEAUX[niveau], ctx.currentTime, 0.03);
+    } catch (e) {}
+  }
+
+  function actif() { return niveau !== 'eteint'; }
+
+  /* ---- Les voix ponctuelles ----
+     Six au plus. Au-delà, la plus ancienne est éteinte en quelques
+     millisecondes — assez pour ne pas claquer, assez peu pour libérer
+     la place tout de suite. */
+  function placeLibre() {
+    var t = ctx.currentTime;
+    voix = voix.filter(function (v) { return v.fin > t; });
+    while (voix.length >= MAX_VOIX) {
+      var vieille = voix.shift();
+      try {
+        vieille.gain.gain.cancelScheduledValues(t);
+        vieille.gain.gain.setTargetAtTime(0.0001, t, 0.006);
+        vieille.osc.stop(t + 0.05);
+      } catch (e) {}
+    }
+  }
+
+  function note(type, f0, f1, duree, volume, sortieVers) {
+    var t = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, t + duree);
+
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + ATTAQUE);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+
+    osc.connect(gain);
+    gain.connect(sortieVers || filtre);
+    osc.start(t);
+    osc.stop(t + duree + 0.05);
+
+    voix.push({ osc: osc, gain: gain, fin: t + duree + 0.05 });
+    return { osc: osc, gain: gain };
+  }
+
+  /* Le même tampon de bruit sert à toutes les nappes : deux secondes
+     bouclées, créées une seule fois. */
+  function tampon() {
+    if (bruit) return bruit;
+    var n = Math.floor(ctx.sampleRate * 2);
+    bruit = ctx.createBuffer(1, n, ctx.sampleRate);
+    var d = bruit.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    return bruit;
+  }
+
+  /* ---- Les nappes ----
+     Un bruit filtré continu. Ce n'est pas une voix : elle ne compte pas
+     dans la polyphonie, elle ne se déclenche pas, elle enfle et
+     s'éteint. Son volume est visé, jamais posé — setTargetAtTime lisse
+     les variations, sinon le gain suit les secousses de la manette et
+     grésille. */
+  function nappe(type, coupure, q, gainMax) {
+    if (!reveiller()) {
+      return { viser: function () {}, couper: function () {}, arreter: function () {} };
+    }
+    var src = ctx.createBufferSource();
+    src.buffer = tampon();
+    src.loop = true;
+
+    var bq = ctx.createBiquadFilter();
+    bq.type = type;
+    bq.frequency.value = coupure;
+    bq.Q.value = q;
+
+    var gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+
+    src.connect(bq);
+    bq.connect(gain);
+    gain.connect(filtre);
+    try { src.start(); } catch (e) {}
+
+    var vivante = true;
+    return {
+      viser: function (v) {
+        if (!vivante || !ctx) return;
+        var cible = actif() ? Math.max(0.0001, Math.min(1, v)) * gainMax : 0.0001;
+        try { gain.gain.setTargetAtTime(cible, ctx.currentTime, 0.09); } catch (e) {}
+      },
+      couper: function (f) {
+        if (!vivante || !ctx) return;
+        try { bq.frequency.setTargetAtTime(Math.max(60, f), ctx.currentTime, 0.12); } catch (e) {}
+      },
+      arreter: function () {
+        if (!vivante) return;
+        vivante = false;
+        try {
+          var t = ctx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.05);
+          src.stop(t + 0.4);
+        } catch (e) {}
+      }
+    };
+  }
+
+  /* Un bourdon continu : le moteur. Un oscillateur, pas du bruit — c'est
+     ce qui donne à une rame électrique son timbre, et ce qui fait qu'on
+     entend l'accélération avant de la lire au compteur. */
+  function bourdon(gainMax) {
+    if (!reveiller()) {
+      return { viser: function () {}, arreter: function () {} };
+    }
+    var osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 50;
+
+    var bq = ctx.createBiquadFilter();
+    bq.type = 'lowpass';
+    bq.frequency.value = 420;
+    bq.Q.value = 2.4;
+
+    var gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+
+    osc.connect(bq);
+    bq.connect(gain);
+    gain.connect(filtre);
+    try { osc.start(); } catch (e) {}
+
+    var vivant = true;
+    return {
+      viser: function (v, f) {
+        if (!vivant || !ctx) return;
+        var t = ctx.currentTime;
+        var cible = actif() ? Math.max(0.0001, Math.min(1, v)) * gainMax : 0.0001;
+        try {
+          gain.gain.setTargetAtTime(cible, t, 0.10);
+          osc.frequency.setTargetAtTime(Math.max(28, Math.min(260, f)), t, 0.14);
+          bq.frequency.setTargetAtTime(Math.max(180, Math.min(1400, f * 7)), t, 0.14);
+        } catch (e) {}
+      },
+      arreter: function () {
+        if (!vivant) return;
+        vivant = false;
+        try {
+          var t = ctx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.05);
+          osc.stop(t + 0.4);
+        } catch (e) {}
+      }
+    };
+  }
+
+  /* ---- La conduite ----
+     Les trois sons continus de la rame vivent ensemble, parce qu'ils se
+     partagent le même budget : roulement, moteur, et crissement de
+     frein. Un seul objet, un seul appel par image, et des gains qui ne
+     peuvent pas s'additionner au-delà de ce que le limiteur rattrape.
+
+     Le crissement ne se déclenche qu'au freinage ET à basse vitesse :
+     c'est là qu'il existe en vrai, et c'est aussi la seule façon de ne
+     pas en faire un sifflement permanent. */
+  function conduite() {
+    var roule = nappe('lowpass', 300, 0.8, 0.30);
+    var moteur = bourdon(0.17);
+    var crisse = nappe('bandpass', 2300, 7, 0.085);
+    var vivant = true;
+
+    return {
+      /* v : vitesse en m/s. frein : 0 à 1. */
+      viser: function (v, frein) {
+        if (!vivant) return;
+        var r = Math.min(1, v / 16);
+        roule.viser(r * r * 0.9 + (v > 0.2 ? 0.08 : 0));
+        roule.couper(180 + r * 900);
+
+        moteur.viser(v > 0.2 ? 0.25 + r * 0.75 : 0, 34 + v * 4.4);
+
+        var lent = Math.max(0, 1 - v / 7);        /* n'existe qu'en dessous
+                                                     de 25 km/h environ */
+        crisse.viser(frein > 0.15 && v > 0.4 ? frein * lent : 0);
+      },
+      arreter: function () {
+        if (!vivant) return;
+        vivant = false;
+        roule.arreter();
+        moteur.arreter();
+        crisse.arreter();
+      }
+    };
+  }
+
+  /* ---- L'avertisseur ----
+     Deux notes ensemble, une quarte d'écart : c'est ce qui fait qu'un
+     klaxon s'entend comme un klaxon et non comme un bip. Il ne sert à
+     rien dans le trajet, et c'est exactement pourquoi il est là — un
+     bouton dont l'effet est immédiat, sonore et sans conséquence est
+     souvent le premier élément d'une interface dont on s'empare.
+
+     Une seule contrainte : on ne peut pas en faire une mitraillette. Un
+     quart de seconde entre deux coups, et les deux notes comptent pour
+     deux voix sur six. */
+  function avertisseur() {
+    if (!actif() || !reveiller()) return;
+    var t = ctx.currentTime;
+    if (t - dernierKlaxon < 0.25) return;
+    dernierKlaxon = t;
+    placeLibre();
+    note('triangle', 311, 311, 0.42, 0.34);
+    note('triangle', 415, 415, 0.42, 0.26);
+  }
+
+  /* ---- L'annonce de station ----
+     Deux notes posées, montantes, très douces : le carillon qu'on
+     entend avant une annonce. Pas de voix de synthèse — rien à
+     télécharger, et une voix dirait un nom de station que la personne
+     vient peut-être de renommer elle-même. */
+  function annonce() {
+    if (!actif() || !reveiller()) return;
+    placeLibre();
+    note('sine', 659, 659, 0.34, 0.18);
+    var attendre = setTimeout(function () {
+      clearTimeout(attendre);
+      if (actif() && ctx) { placeLibre(); note('sine', 880, 880, 0.46, 0.16); }
+    }, 220);
+  }
+
+  /* ---- Les portes ----
+     Un souffle d'air comprimé, et rien d'autre. Court, et différent à
+     l'ouverture et à la fermeture : c'est le genre de détail qu'on ne
+     remarque pas et qui manque quand il n'y est pas. */
+  function portes(ouvre) {
+    if (!actif() || !reveiller()) return;
+    var n = nappe('bandpass', ouvre ? 1500 : 1100, 1.2, 0.22);
+    n.viser(1);
+    setTimeout(function () { n.viser(0); }, ouvre ? 260 : 200);
+    setTimeout(function () { n.arreter(); }, 700);
+    if (!ouvre) { placeLibre(); note('sine', 523, 523, 0.22, 0.12); }
+  }
+
+  /* ---- L'essai ----
+     On règle le niveau avant de tendre l'appareil, jamais pendant. Les
+     trois familles que le jeu produit : le roulement qui enfle, le
+     carillon, et l'avertisseur — le plus fort des trois, donc celui
+     qu'il faut avoir entendu avant. */
+  function essai() {
+    if (!actif() || !reveiller()) return;
+    var c = conduite();
+    c.viser(2, 0);
+    setTimeout(function () { c.viser(13, 0); }, 300);
+    setTimeout(function () { c.viser(4, 0.7); }, 1200);
+    setTimeout(function () { c.viser(0, 0); }, 1900);
+    setTimeout(function () { c.arreter(); }, 2300);
+    setTimeout(annonce, 2200);
+    setTimeout(avertisseur, 3000);
+  }
+
+  global.Son = {
+    reveiller: reveiller,
+    suspendre: suspendre,
+    regler: regler,
+    actif: actif,
+    conduite: conduite,
+    avertisseur: avertisseur,
+    annonce: annonce,
+    portes: portes,
+    essai: essai
+  };
+})(window);

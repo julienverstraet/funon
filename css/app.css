@@ -1,0 +1,934 @@
+/* ===========================================================
+   Fun'On — feuille de style
+   Cinquième application de la suite Com'Pass, après Pictool,
+   Com'On, Time'On et Calm'On.
+
+   Palette et thème repris de Calm'On, pour que les applications se
+   ressemblent d'un coup d'œil. Deux différences de fond, pourtant :
+
+   - la marque est chaude là où celle de Calm'On est froide. Les deux
+     applications de jeux se répondent ainsi, calme et plaisir ;
+   - l'écran est partagé en trois — le pare-brise, le tableau de bord,
+     le plan — au lieu d'appartenir entièrement au canvas. Le tableau
+     de bord est en HTML et non dessiné : des vrais boutons savent se
+     faire atteindre au clavier, annoncer ce qu'ils font et garder
+     leurs 44 px, ce qu'un dessin dans un canvas devrait réinventer.
+   =========================================================== */
+
+:root {
+  /* ---- Couleurs de la marque ----
+     Le rouge chaud de la carte Fun'On sur Com'Pass. Elles ne changent
+     pas avec le thème. */
+  --marque-1: #D64541;
+  --marque-2: #FFB38A;
+
+  --fond:    #1D2733;
+  --plateau: #2B3847;
+
+  --rayon: 14px;
+
+  /* encoches iPhone / barres système */
+  --safe-haut:   env(safe-area-inset-top, 0px);
+  --safe-bas:    env(safe-area-inset-bottom, 0px);
+  --safe-gauche: env(safe-area-inset-left, 0px);
+  --safe-droite: env(safe-area-inset-right, 0px);
+
+  /* ---- Interface : ces couleurs-là changent avec le thème ---- */
+  --ui-texte:            #F2F6FA;
+  --ui-texte-doux:       #A9BCD2;
+  --ui-texte-faible:     #8FA3BA;
+  --ui-texte-fort:       #C2D2E3;
+  --ui-bord:             #3A4A5E;
+  --ui-bouton:           #42546B;
+  --ui-bouton-bord:      #55687F;
+  --ui-bouton-bord-fort: #8FA8C4;
+  --ui-choisi:           #FFB38A;   /* le jeu en cours, le réglage retenu */
+  --ui-note:             #FFC56B;
+  --ui-focus:            #FFD400;
+  --voile:               rgba(0, 0, 0, .6);
+
+  /* Les voyants du tableau de bord. Ils ne sont pas des couleurs
+     d'interface : un voyant éteint doit rester visible comme voyant,
+     et un voyant allumé doit se reconnaître autrement que par sa
+     couleur — d'où le texte qui change avec lui. */
+  --voyant-eteint:  #3B4A5C;
+  --voyant-vert:    #4FD08A;
+  --voyant-ambre:   #FFC56B;
+
+  --sur-couleur:    #FFFFFF;
+
+  color-scheme: dark;
+}
+
+/* ---------- Thème clair ----------
+   On ne touche qu'à l'interface. Les couleurs du tunnel, du quai et des
+   lignes sont décidées dans le code : ce sont des matières et des
+   repères, pas des éléments d'interface. Un tunnel ne s'éclaire pas
+   parce qu'on a allumé la lumière du salon — il s'éclaire avec les
+   phares, qui sont une commande du jeu. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="sombre"]) {
+    --fond:                #EEF2F6;
+    --plateau:             #FFFFFF;
+    --ui-texte:            #16202B;
+    --ui-texte-doux:       #51637A;
+    --ui-texte-faible:     #64788E;
+    --ui-texte-fort:       #22303F;
+    --ui-bord:             #C8D4E0;
+    --ui-bouton:           #DCE5EE;
+    --ui-bouton-bord:      #AFC0D0;
+    --ui-bouton-bord-fort: #7A8FA6;
+    --ui-choisi:           #C0392F;
+    --ui-note:             #8A5200;
+    --voile:               rgba(0, 0, 0, .35);
+    --voyant-eteint:       #BAC6D3;
+    --voyant-vert:         #1E8E52;
+    --voyant-ambre:        #9A6200;
+    color-scheme: light;
+  }
+}
+
+/* choix explicite de l'utilisateur : il l'emporte sur celui du système */
+:root[data-theme="clair"] {
+  --fond:                #EEF2F6;
+  --plateau:             #FFFFFF;
+  --ui-texte:            #16202B;
+  --ui-texte-doux:       #51637A;
+  --ui-texte-faible:     #64788E;
+  --ui-texte-fort:       #22303F;
+  --ui-bord:             #C8D4E0;
+  --ui-bouton:           #DCE5EE;
+  --ui-bouton-bord:      #AFC0D0;
+  --ui-bouton-bord-fort: #7A8FA6;
+  --ui-choisi:           #C0392F;
+  --ui-note:             #8A5200;
+  --voile:               rgba(0, 0, 0, .35);
+  --voyant-eteint:       #BAC6D3;
+  --voyant-vert:         #1E8E52;
+  --voyant-ambre:        #9A6200;
+  color-scheme: light;
+}
+
+/* ---------- Base ---------- */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--ui-texte);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+
+  /* L'application tient dans l'écran et ne défile jamais : sous le doigt
+     qui tient le manipulateur, un défilement — même d'un pixel — fait
+     lâcher la manette. overscroll-behavior coupe en plus le rebond
+     élastique et le « tirer pour recharger » des navigateurs mobiles. */
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+  padding-left: var(--safe-gauche);
+  padding-right: var(--safe-droite);
+}
+
+button { font: inherit; color: inherit; }
+
+/* Un seul anneau de focus pour toute l'application, bien visible : le
+   manipulateur, les commandes et le plan doivent rester atteignables au
+   clavier. */
+:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+
+/* ---------- En-tête ---------- */
+
+.entete {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--safe-haut) + 8px) 12px 8px;
+  border-bottom: 1px solid var(--ui-bord);
+  background: var(--plateau);
+}
+
+.marque { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.marque svg { display: block; width: 32px; height: 32px; border-radius: 9px; flex: none; }
+.marque-nom {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+  min-width: 0;
+}
+.marque-nom small {
+  display: block;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: .02em;
+  color: var(--ui-texte-faible);
+}
+
+/* Lien vers l'accueil de la suite — balisage et règle repris de Calm'On. */
+.lien-compass {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px 6px 7px;
+  border: 2px solid var(--ui-bord);
+  border-radius: 12px;
+  background: var(--ui-bouton);
+  color: var(--ui-texte-doux);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lien-compass svg { display: block; border-radius: 5px; }
+.lien-compass:hover { color: var(--ui-texte); border-color: var(--ui-bouton-bord-fort); }
+.lien-compass:active { transform: scale(0.95); }
+
+/* Les boutons de l'en-tête. Ils ne descendent jamais sous 24 × 24 px
+   (WCAG 2.2, critère 2.5.8) ; 40 px laisse de la marge tout en restant
+   discret en haut d'écran. */
+.btn-entete {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px; height: 40px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 11px;
+  background: var(--ui-bouton);
+  color: var(--ui-texte-doux);
+  cursor: pointer;
+}
+.btn-entete:hover { color: var(--ui-texte); border-color: var(--ui-bouton-bord-fort); }
+.btn-entete:active { transform: scale(0.95); }
+.lien-compass + .btn-entete { margin-left: 0; }
+
+@media (max-width: 620px) {
+  .lien-compass span { display: none; }
+  .lien-compass { padding: 6px 7px; }
+}
+@media (max-width: 400px) {
+  .entete { gap: 6px; padding-left: 9px; padding-right: 9px; }
+  .marque { gap: 7px; }
+  .marque-nom { font-size: 15px; }
+  .marque-nom small { font-size: 10px; line-height: 1.25; }
+}
+
+/* ---------- Le sélecteur de jeux ----------
+   Un seul jeu au lancement, et c'est voulu : un sélecteur ajouté après
+   coup obligerait à tout réécrire. Il est ici, loin du tableau de bord,
+   pour ne pas être touché en pleine conduite. */
+
+.jeux {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--plateau);
+  border-bottom: 1px solid var(--ui-bord);
+}
+
+.jeu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 4px 12px 4px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ui-texte-faible);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.jeu canvas {
+  display: block;
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: var(--fond);
+}
+.jeu:hover { color: var(--ui-texte-doux); border-color: var(--ui-bord); }
+.jeu[aria-pressed="true"] {
+  color: var(--ui-texte);
+  border-color: var(--ui-choisi);
+  background: var(--ui-bouton);
+}
+
+/* ---------- Le bandeau de mémoire ----------
+   localStorage peut refuser d'écrire : navigation privée stricte, ou
+   quota partagé plein — les cinq applications de la suite sont servies
+   depuis la même origine et se partagent donc un seul quota. Le jeu
+   continue de tourner, mais il faut le dire plutôt que de laisser
+   croire que le réseau est enregistré. */
+.bandeau {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--plateau);
+  border-bottom: 1px solid var(--ui-bord);
+  color: var(--ui-note);
+  font-size: 13px;
+}
+.bandeau button {
+  margin-left: auto;
+  flex: none;
+  min-width: 44px; min-height: 32px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 9px;
+  background: var(--ui-bouton);
+  color: var(--ui-texte-doux);
+  cursor: pointer;
+}
+
+/* ---------- La scène ----------
+   Trois zones. En paysage, le plan est sur le côté ; en portrait, il
+   passe dessous — mais toujours SOUS le tableau de bord, parce que le
+   tableau de bord fait partie de la cabine et que le plan, lui, est un
+   objet à part qu'on consulte. */
+
+.scene {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  padding-bottom: var(--safe-bas);
+}
+
+.cabine {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#toile {
+  flex: 1 1 auto;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  background: #0A0E14;
+  /* Sans cette ligne, la page défile sous le doigt dès qu'on glisse sur
+     le pare-brise. C'est le piège classique de tout ce qui se pilote au
+     geste. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plan-panneau {
+  flex: 0 0 clamp(188px, 25%, 300px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--ui-bord);
+  background: var(--plateau);
+}
+
+@media (orientation: portrait) {
+  .scene { flex-direction: column; }
+  .plan-panneau {
+    /* Couché, le plan écrit les noms de stations à la verticale : il lui
+       faut de la hauteur, sinon « Fontaine-aux-Cerfs » se réduit à trois
+       lettres et un point de suspension. */
+    flex: 0 0 clamp(124px, 24%, 215px);
+    border-left: 0;
+    border-top: 1px solid var(--ui-bord);
+  }
+}
+
+/* La prochaine station et le nombre restant sont du vrai texte, pas un
+   dessin : ce sont les deux informations qu'un lecteur d'écran doit
+   pouvoir lire, et celles qu'on agrandit quand on grossit la page. */
+.plan-tete {
+  flex: none;
+  padding: 7px 10px 6px;
+  border-bottom: 1px solid var(--ui-bord);
+}
+.plan-tete .etiquette {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ui-texte-faible);
+}
+.plan-tete .station {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ui-texte);
+  overflow-wrap: anywhere;
+}
+.plan-tete .reste {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ui-texte-doux);
+}
+
+#plan {
+  flex: 1 1 auto;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+}
+
+/* ---------- Le tableau de bord ---------- */
+
+.pupitre {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--ui-bord);
+  background: var(--plateau);
+}
+
+/* Le manipulateur traction / frein.
+   Une seule manette : poussée vers le haut elle tracte, tirée vers le
+   bas elle freine, crantée des deux côtés, point mort au centre. Elle
+   reste visible et manœuvrable en Promenade — c'est là tout l'enjeu :
+   le mode d'accueil est aussi celui qui pourrait cacher la fonction
+   centrale, donc la manette ne doit jamais être masquée ni grisée. */
+.manip {
+  flex: none;
+  position: relative;
+  width: 68px;
+  min-height: 132px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 14px;
+  background: var(--ui-bouton);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+.manip:active { cursor: grabbing; }
+.manip-piste {
+  position: absolute;
+  left: 50%;
+  top: 10px; bottom: 10px;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--ui-bord);
+}
+/* Les crans : des traits, pas une graduation continue. On désigne une
+   position, on ne dose pas. */
+.manip-cran {
+  position: absolute;
+  left: 9px; right: 9px;
+  height: 2px;
+  background: var(--ui-bord);
+}
+.manip-cran.zero { height: 3px; background: var(--ui-bouton-bord-fort); }
+.manip-poignee {
+  position: absolute;
+  left: 6px; right: 6px;
+  height: 30px;
+  margin-top: -15px;
+  border: 2px solid var(--ui-texte-doux);
+  border-radius: 9px;
+  background: var(--ui-texte-fort);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .25);
+}
+.manip-poignee::after {
+  content: "";
+  position: absolute;
+  left: 10px; right: 10px; top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--plateau);
+}
+/* Deux mots aux extrémités, parce que « vers le haut » et « vers le
+   bas » ne se devinent pas. */
+.manip-bout {
+  position: absolute;
+  left: 0; right: 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--ui-texte-faible);
+  pointer-events: none;
+}
+.manip-bout.haut { top: 1px; }
+.manip-bout.bas  { bottom: 1px; }
+
+/* Les cadrans : vitesse, repère d'arrêt, voyants. */
+.cadrans {
+  flex: 1 1 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vitesse {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.vitesse .nombre {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-texte);
+}
+.vitesse .unite { font-size: 12px; color: var(--ui-texte-faible); }
+/* En Précision, une limitation peut être affichée dans le tunnel. La
+   dépasser ne fait rien perdre — rien ne se perd ici : le nombre change
+   simplement de couleur, et il porte en plus un signe pour ne pas
+   dépendre de la seule couleur. */
+.vitesse .nombre.trop { color: var(--ui-note); }
+.vitesse .limite {
+  margin-left: auto;
+  flex: none;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px; height: 34px;
+  padding: 0 4px;
+  border: 3px solid #D64541;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #121820;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.vitesse .limite.vue { display: inline-flex; }
+
+.jauge {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ui-bord);
+  overflow: hidden;
+}
+.jauge i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 4px;
+  background: var(--ui-choisi);
+}
+
+/* Le repère d'arrêt : où le nez de la rame devrait s'immobiliser. Sans
+   lui, s'arrêter juste relèverait du hasard — on ne voit pas le nez de
+   sa propre rame depuis la cabine. */
+.repere {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ui-texte-doux);
+}
+.repere .regle {
+  position: relative;
+  flex: 1 1 auto;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--ui-bord);
+  overflow: hidden;
+}
+.repere .regle::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 0; bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ui-bouton-bord-fort);
+}
+.repere .nez {
+  position: absolute;
+  top: 2px;
+  width: 4px; height: 10px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ui-choisi);
+}
+.repere .valeur {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leur propre rangée, sur toute la largeur : serrés dans la colonne des
+   cadrans, quatre libellés se replieraient en quatre lignes sur un
+   téléphone et pousseraient le pare-brise hors de l'écran. */
+.voyants { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.voyant {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 6px;
+  border: 2px solid var(--ui-bord);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-texte-faible);
+}
+.voyant i {
+  flex: none;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--voyant-eteint);
+}
+/* Un voyant allumé change de couleur ET de libellé : la couleur seule
+   ne porte jamais l'information (WCAG 1.4.1). */
+.voyant.allume { color: var(--ui-texte); border-color: var(--ui-bouton-bord-fort); }
+.voyant.allume i { background: var(--voyant-vert); box-shadow: 0 0 8px var(--voyant-vert); }
+.voyant.attention { color: var(--ui-note); border-color: var(--ui-note); }
+.voyant.attention i { background: var(--voyant-ambre); box-shadow: 0 0 8px var(--voyant-ambre); }
+
+/* Les commandes : portes, avertisseur, phares. */
+.commandes {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+}
+
+.cmd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* Des cibles qu'on manipule en mouvement, pas des boutons de
+     formulaire : jamais sous 44 × 44 px. */
+  min-width: 58px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 12px;
+  background: var(--ui-bouton);
+  color: var(--ui-texte-doux);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cmd svg { display: block; width: 22px; height: 22px; }
+.cmd:hover { color: var(--ui-texte); border-color: var(--ui-bouton-bord-fort); }
+.cmd:active { transform: scale(0.96); }
+.cmd[aria-pressed="true"], .cmd.actif {
+  color: var(--ui-texte);
+  border-color: var(--ui-choisi);
+  box-shadow: inset 0 0 0 1px var(--ui-choisi);
+}
+.cmd:disabled {
+  /* Désactivé, jamais caché : une commande qui disparaît laisse croire
+     qu'elle n'existe pas. Les portes ne s'ouvrent qu'à l'arrêt, et il
+     faut pouvoir le constater. */
+  opacity: .45;
+  cursor: default;
+}
+.cmd.klaxon { border-color: var(--marque-1); }
+
+/* La rangée du bas : prendre la main, revenir en Promenade, choisir un
+   trajet, changer de ligne à une correspondance. Elle n'apparaît que
+   quand elle a quelque chose à proposer. */
+.choix {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.choix .mot {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-texte-doux);
+}
+.choix .mot strong { color: var(--ui-texte); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 10px;
+  background: var(--ui-bouton);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--ui-bouton-bord-fort); }
+.btn:active { transform: scale(0.97); }
+.btn.petit { min-height: 38px; padding: 5px 11px; font-size: 13px; }
+.btn.marque {
+  border-color: var(--ui-choisi);
+  box-shadow: inset 0 0 0 1px var(--ui-choisi);
+}
+.btn .ico { flex: none; width: 19px; height: 19px; display: block; }
+
+/* La pastille d'une ligne : sa couleur, et sa lettre. Jamais la couleur
+   seule — c'est la règle de toute la suite, et ici elle compte double
+   puisque les couleurs sont modifiables. */
+.ligne-pastille {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+
+/* Sur un téléphone, la place verticale est ce qui manque, et c'est le
+   pare-brise qui la paye. On resserre donc tout ce qui peut l'être sans
+   descendre sous 44 px de cible, et le mot « Mode : » cède la sienne —
+   le nom du mode, lui, reste. */
+@media (max-width: 420px) {
+  .pupitre { gap: 6px; padding: 6px 8px; }
+  .manip { width: 58px; min-height: 104px; }
+  .cadrans { flex: 1 1 128px; gap: 4px; }
+  .cmd { min-width: 46px; min-height: 50px; padding: 4px 4px; font-size: 10px; }
+  .cmd svg { width: 20px; height: 20px; }
+  .commandes { gap: 6px; }
+  .vitesse .nombre { font-size: 25px; }
+  .choix .mot-cle { display: none; }
+  .btn.petit { min-height: 36px; padding: 4px 9px; font-size: 12.5px; }
+  .voyant { font-size: 11px; padding: 2px 7px 2px 5px; }
+}
+
+/* ---------- Les panneaux ---------- */
+
+dialog.panneau {
+  width: min(600px, calc(100vw - 20px));
+  max-height: calc(100svh - 24px);
+  padding: 0;
+  border: 2px solid var(--ui-bord);
+  border-radius: var(--rayon);
+  background: var(--plateau);
+  color: var(--ui-texte);
+}
+dialog.panneau::backdrop { background: var(--voile); }
+
+.panneau-corps {
+  padding: 16px 16px calc(var(--safe-bas) + 16px);
+  overflow: auto;
+  max-height: calc(100svh - 28px);
+}
+.panneau h2 { margin: 0 0 4px; font-size: 20px; }
+.panneau h3 { margin: 14px 0 6px; font-size: 15px; color: var(--ui-texte-fort); }
+.panneau .aide { margin: 8px 0 0; font-size: 13px; color: var(--ui-texte-faible); }
+
+.groupe {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 2px solid var(--ui-bord);
+  border-radius: 12px;
+}
+.groupe legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-texte-fort);
+}
+
+/* Des choix côte à côte, pas un curseur : on désigne un réglage, on ne
+   le dose pas. Des vrais boutons radio dessous, donc le clavier et les
+   lecteurs d'écran les parcourent sans rien de particulier à écrire. */
+.segments { display: flex; gap: 8px; flex-wrap: wrap; }
+.segments label { flex: 1 1 auto; min-width: 92px; }
+.segments input {
+  position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.segments span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 10px;
+  background: var(--ui-bouton);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segments span:hover { border-color: var(--ui-bouton-bord-fort); }
+.segments input:checked + span {
+  border-color: var(--ui-choisi);
+  box-shadow: inset 0 0 0 1px var(--ui-choisi);
+  color: var(--ui-texte);
+}
+/* Une coche, pas seulement une bordure plus claire : le réglage retenu
+   ne doit pas se reconnaître à la seule couleur. */
+.segments input:checked + span::before { content: "\2713"; font-weight: 700; }
+.segments input:focus-visible + span { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.segments .ico, .btn .ico { flex: none; width: 19px; height: 19px; display: block; }
+
+.essai { margin-top: 10px; }
+
+.panneau-pied {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ui-bord);
+}
+.panneau-pied .pousse { margin-left: auto; }
+
+.note { margin: 12px 0 0; font-size: 13px; color: var(--ui-note); }
+
+/* ---------- Le choix du trajet ---------- */
+
+.liste-choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choix-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px 6px 7px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 11px;
+  background: var(--ui-bouton);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.choix-item:hover { border-color: var(--ui-bouton-bord-fort); }
+.choix-item[aria-pressed="true"] {
+  border-color: var(--ui-choisi);
+  box-shadow: inset 0 0 0 1px var(--ui-choisi);
+}
+.choix-item .sous {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-texte-faible);
+}
+
+/* ---------- L'éditeur de réseau ---------- */
+
+.station-rang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.station-rang .rang {
+  flex: none;
+  width: 22px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-texte-faible);
+}
+.champ {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 10px;
+  background: var(--fond);
+  color: var(--ui-texte);
+  font: inherit;
+  font-size: 15px;
+}
+.champ:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 1px; }
+.champ.court { flex: 0 0 72px; text-align: center; }
+
+.mini {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px; height: 44px;
+  border: 2px solid var(--ui-bouton-bord);
+  border-radius: 10px;
+  background: var(--ui-bouton);
+  color: var(--ui-texte-doux);
+  cursor: pointer;
+}
+.mini:hover { color: var(--ui-texte); border-color: var(--ui-bouton-bord-fort); }
+.mini:disabled { opacity: .4; cursor: default; }
+.mini svg { display: block; width: 18px; height: 18px; }
+
+.corresp {
+  margin: 2px 0 8px 28px;
+  font-size: 12px;
+  color: var(--ui-texte-faible);
+}
+.corresp .ligne-pastille { width: 18px; height: 18px; font-size: 10px; vertical-align: -4px; }
+
+.couleurs { display: flex; flex-wrap: wrap; gap: 8px; }
+.couleurs label { position: relative; }
+.couleurs input {
+  position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.couleurs span {
+  display: grid;
+  place-items: center;
+  width: 44px; height: 44px;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  color: #FFFFFF;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  cursor: pointer;
+}
+.couleurs input:checked + span { border-color: var(--ui-texte); }
+.couleurs input:checked + span::after { content: "\2713"; }
+.couleurs input:focus-visible + span { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+
+/* ---------- Mouvement réduit ----------
+   La préférence système ne peut pas vouloir dire « enlève le
+   mouvement » : un trajet est fait de mouvement, il ne resterait rien.
+   Elle fait donc démarrer le réglage sur « réduit » — paroi plus calme,
+   pas de flou de vitesse, parallaxe adoucie — et la personne reste
+   libre de le remonter. Ici, on ne coupe que les animations subies. */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .btn-entete:active, .cmd:active, .lien-compass:active { transform: none; }
+}

@@ -1,0 +1,1990 @@
+/* metro.js — conduire une rame sur le réseau.
+
+   Le premier jeu de Fun'On, et celui qui porte le raisonnement de toute
+   l'application. Calm'On a été testé : ses jouets intriguent cinq
+   minutes puis relâchent, parce qu'ils n'ont ni but, ni progression, ni
+   mémoire. Ce jeu-ci a les trois — arriver au terminus, voir qu'il
+   reste n stations, retrouver le réseau qu'on a nommé.
+
+   ---- La règle qui commande tout le reste ----
+
+   ON NE PEUT PAS PERDRE. Ni score, ni chronomètre, ni échec, ni message
+   d'erreur. C'est ce qui sépare ce jeu de tous les jeux de métro
+   existants, et c'est la propriété qu'il ne faut jamais négocier « pour
+   ajouter un peu d'enjeu ». Elle se lit partout dans ce fichier :
+
+   - les portes s'ouvrent même mal arrêté. La précision se récompense
+     — un voyant, et le repère qui change de couleur — elle ne se
+     sanctionne jamais ;
+   - dépasser une limitation ne fait qu'allumer un voyant ;
+   - on ne peut pas tamponner le heurtoir : le frein d'arrivée reprend
+     la main dans les derniers mètres du terminus, et il le dit ;
+   - rien ne se déverrouille, rien ne se gagne.
+
+   ---- Et la main sur la rame ----
+
+   Si on regarde seulement le train passer, c'est une vidéo, et ça
+   décrochera en cinq minutes pour la même raison que les bulles. D'où
+   le manipulateur, et d'où le soin apporté au §8 du cahier des charges :
+   le mode d'accueil est Promenade, donc le mode d'accueil est aussi
+   celui qui pourrait cacher la fonction centrale. La manette reste donc
+   visible, elle bouge toute seule en Promenade — on voit ce qu'elle
+   fait — et la toucher prend la main sans rien à confirmer.
+
+   ---- Ce que ce fichier contient ----
+
+   Tout le jeu, et lui seul : app.js ne sait rien du métro. C'est ce qui
+   fera que le jeu de briques ne coûtera qu'un fichier de plus. */
+(function (global) {
+  'use strict';
+
+  var Jeux = global.Jeux = global.Jeux || {};
+
+  /* ============ La rame et la voie ============
+     Des valeurs de métro, pas de TGV : une rame urbaine accélère autour
+     de 1 m/s², freine un peu plus fort, et plafonne vers 70 km/h. */
+
+  var VMAX      = 19.4;   /* m/s, soit 70 km/h */
+  var VMAX_PROM = 16.7;   /* 60 km/h : la Promenade ne court pas */
+  var ACC       = 1.10;   /* m/s² à plein cran de traction */
+  var FREIN     = 1.35;   /* m/s² à plein cran de freinage */
+  var CRANS     = 4;      /* crans de chaque côté du point mort */
+
+  var QUAI      = 106;    /* longueur d'un quai, en mètres */
+  /* Le nez s'arrête à vingt-deux mètres du bout du quai. Une rame
+     réelle s'avance davantage, mais ces vingt-deux mètres sont ce qui
+     reste de quai DEVANT le pare-brise une fois arrêté : sans eux, on
+     s'immobilise face à un tunnel noir et le nom de la station n'est
+     plus nulle part dans la vue. */
+  var MARGE_NEZ = 22;
+  var DEPART_QUAI = QUAI - MARGE_NEZ;   /* du repère au début du quai */
+  var APRES_QUAI = 48;    /* au-delà, le quai est derrière nous */
+
+  var TOLERANCE = { promenade: 14, conduite: 12, precision: 3 };
+  var DECEL_AUTO = 0.78;  /* le freinage que la Promenade s'impose */
+
+  var PORTES_DUREE = 1.3; /* secondes, ouverture comme fermeture */
+  var ATTENTE_QUAI = 6;   /* en Promenade, le temps d'arrêt portes fermées */
+  /* À une correspondance, bien plus long. C'est là que se trouve la
+     seule vraie décision du jeu — changer de ligne ou continuer — et
+     six secondes ne suffisent pas à lire deux noms de terminus, à se
+     décider et à appuyer. Repartir avant que la personne ait choisi
+     revient à ne pas lui avoir proposé. */
+  var ATTENTE_CORRESP = 20;
+  var ATTENTE_PORTES = 15;/* portes laissées ouvertes : la rame referme */
+  var ATTENTE_TERMINUS = 11;
+
+  /* ============ Le tunnel ============ */
+
+  var W   = 2.55;   /* demi-largeur du tube, mètres */
+  var HM  = 2.62;   /* hauteur des piédroits : au-dessus, la voûte */
+  var HV  = 3.58;   /* hauteur de la clé de voûte */
+  var HQ  = 1.05;   /* hauteur du quai au-dessus du rail */
+  var HQT = 2.62;   /* hauteur de l'ouverture sur le quai */
+  var PQ  = 4.40;   /* profondeur du quai */
+  var VOIE = 0.7175;/* demi-écartement des rails */
+
+  var OEIL = 2.05;  /* hauteur de l'œil du conducteur */
+  var PRES = 1.25;  /* plan rapproché : en deçà, on ne projette pas */
+
+  var ECART_VOUSSOIR = 9;    /* les anneaux du tunnel */
+  var ECART_TRAVERSE = 2.4;  /* les traverses sous les rails */
+
+  /* ---- Les lampes de service, et le seul vrai danger de ce jeu ----
+
+     Des lampes qui défilent, c'est un clignotement. Au-delà de trois
+     éclats par seconde on entre dans le seuil photosensible de la règle
+     WCAG 2.3.1, avec un risque réel de crise.
+
+     Le piège : un espacement qui va très bien à 20 km/h devient
+     dangereux à 70. Un espacement fixe en mètres NE SUFFIT DONC PAS à
+     garantir quoi que ce soit — il faut raisonner en temps.
+
+     Deux garde-fous, et les deux comptent :
+
+     - le plancher en mètres borne le cas le plus rapide. À 19,4 m/s et
+       22 m d'écart, cela fait 0,88 éclat par seconde, très en dessous
+       du seuil ;
+     - l'écart visé est en TEMPS : la rame ne doit pas croiser deux
+       lampes à moins de 1,1 s d'intervalle. Aujourd'hui, c'est le
+       plancher qui mord, parce que la vitesse maximale est basse. Mais
+       le jour où quelqu'un montera VMAX, c'est ce terme-là qui tiendra
+       tout seul. Il n'est pas décoratif : il est là pour la version
+       qu'on n'a pas encore écrite.
+
+     À vérifier en comptant, jamais à l'œil. */
+  var LAMPE_ECART_S = 1.1;
+  var LAMPE_ECART_M = 22;
+  var LAMPE_HAUTEUR = 2.30;
+
+  /* La portée des phares, par position. Éclairer plus loin est la seule
+     vraie différence qu'ils font, et elle se voit tout de suite. */
+  var PORTEE = [52, 92, 148];
+
+  function borne(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  /* ============ La vignette du sélecteur ============
+     Dessinée par le jeu lui-même, comme les jouets de Calm'On dessinent
+     les leurs : aucune icône n'est téléchargée, et un deuxième jeu
+     n'aura rien à déclarer ailleurs. */
+  function vignette(c, l, h) {
+    c.clearRect(0, 0, l, h);
+    c.fillStyle = '#10151C';
+    c.fillRect(0, 0, l, h);
+
+    var cx = l / 2, cy = h * 0.52;
+    for (var i = 3; i >= 1; i--) {
+      var k = i / 3;
+      var ww = l * 0.40 * k, hh = h * 0.34 * k;
+      c.strokeStyle = 'rgba(190,205,225,' + (0.16 + 0.26 * (1 - k)) + ')';
+      c.lineWidth = Math.max(1, l * 0.022 * (1 - k * 0.6));
+      c.beginPath();
+      c.moveTo(cx - ww, cy + hh);
+      c.lineTo(cx - ww, cy - hh * 0.25);
+      c.quadraticCurveTo(cx, cy - hh * 1.25, cx + ww, cy - hh * 0.25);
+      c.lineTo(cx + ww, cy + hh);
+      c.stroke();
+    }
+    c.strokeStyle = 'rgba(150,165,185,.5)';
+    c.lineWidth = Math.max(1, l * 0.02);
+    c.beginPath();
+    c.moveTo(cx - l * 0.28, h); c.lineTo(cx - l * 0.035, cy + h * 0.06);
+    c.moveTo(cx + l * 0.28, h); c.lineTo(cx + l * 0.035, cy + h * 0.06);
+    c.stroke();
+    c.fillStyle = '#FFD9A8';
+    c.beginPath();
+    c.arc(cx - l * 0.085, cy + h * 0.02, l * 0.055, 0, 6.2832);
+    c.fill();
+    c.beginPath();
+    c.arc(cx + l * 0.085, cy + h * 0.02, l * 0.055, 0, 6.2832);
+    c.fill();
+  }
+
+  /* ============ Le jeu ============ */
+
+  function creer(hote) {
+    var jeu = {};
+
+    /* ---- Les éléments de page ----
+       Le pare-brise et le plan sont des canevas ; le tableau de bord
+       est en HTML. Ce n'est pas une inconséquence : un bouton dessiné
+       dans un canevas devrait réinventer le focus clavier, le nom
+       accessible et la cible de 44 px, et les réinventerait moins
+       bien. */
+    var toile, ctx, plan, pctx, pupitre;
+    var manip, poignee, elVitesse, elLimite, elJauge, elNez, elRepereTexte;
+    var vAutorise, vPortes, vQuai, vFrein, vTrop, elVoyants;
+    var btnPortes, btnKlaxon, btnPhares;
+    var zoneChoix, planEtiquette, planStation, planReste;
+
+    /* ---- L'état ---- */
+    var ligneIdx = 0;
+    var arrets = [];        /* du départ à la destination */
+    var iDepart = 0, iDestination = 0;
+
+    var x = 0;              /* position du nez, en mètres depuis le départ */
+    var v = 0;              /* vitesse, m/s */
+    var cran = 0;           /* -4 (frein) à +4 (traction) */
+    var cranAffiche = 0;    /* lissé, pour que la poignée glisse */
+    /* Deux indices, et il faut les deux. « cible » est la station vers
+       laquelle on roule ; « iQuai » est celle le long de laquelle la
+       rame est arrêtée, ou -1 si elle est en ligne. Au tout début du
+       trajet les deux diffèrent — on est à quai à la première station
+       et l'on roule vers la deuxième — et c'est exactement le cas qu'un
+       seul indice ferait mentir. */
+    var cible = 1;
+    var iQuai = 0;
+    var terminus = false;
+    var portes = 'fermees';
+    var portesT = 0;
+    var phares = 1;
+    var attente = 0;
+    var freinArrivee = false;
+    var mode = 'promenade';
+    var doigtManip = false;
+
+    var sons = null;
+    var horlogeSon = 0;
+    var derniereAnnonce = -1;
+    var majCadrans = 0;
+    var dernierePhrase = '';
+
+    /* Les lampes vivent en coordonnées de voie, pas d'écran : on les
+       sème devant, on les oublie derrière. Chacune garde son côté, qui
+       ne doit surtout pas dépendre de sa place dans le tableau — sinon
+       elles changent de paroi au fur et à mesure qu'on en retire. */
+    var lampes = [];
+    var prochaineLampe = 0;
+    var compteurLampe = 0;
+
+    /* ================================================================
+       Construction de la page
+       ================================================================ */
+
+    function svg(d, remplir) {
+      var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      s.setAttribute('viewBox', '0 0 24 24');
+      s.setAttribute('aria-hidden', 'true');
+      s.setAttribute('focusable', 'false');
+      (Array.isArray(d) ? d : [d]).forEach(function (dd) {
+        var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', dd);
+        if (remplir) {
+          p.setAttribute('fill', 'currentColor');
+        } else {
+          p.setAttribute('fill', 'none');
+          p.setAttribute('stroke', 'currentColor');
+          p.setAttribute('stroke-width', '2.1');
+          p.setAttribute('stroke-linecap', 'round');
+          p.setAttribute('stroke-linejoin', 'round');
+        }
+        s.appendChild(p);
+      });
+      return s;
+    }
+
+    function commande(classe, etiquette, d, action) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cmd' + (classe ? ' ' + classe : '');
+      b.appendChild(svg(d, false));
+      var t = document.createElement('span');
+      t.textContent = etiquette;
+      b.appendChild(t);
+      b.addEventListener('click', action);
+      return b;
+    }
+
+    /* Un voyant porte DEUX mots, pas un : allumé, il change de couleur
+       et de libellé. La couleur seule ne dit jamais rien ici — ni pour
+       qui ne la distingue pas, ni dans les deux thèmes. */
+    function voyant(motEteint, motAllume) {
+      var e = document.createElement('span');
+      e.className = 'voyant';
+      e.appendChild(document.createElement('i'));
+      var t = document.createElement('span');
+      t.textContent = motEteint;
+      e.appendChild(t);
+      e.dataset.eteint = motEteint;
+      e.dataset.allume = motAllume;
+      return e;
+    }
+
+    function allumer(el, oui, attention) {
+      var mot = oui ? el.dataset.allume : el.dataset.eteint;
+      if (el.lastChild.textContent !== mot) el.lastChild.textContent = mot;
+      el.classList.toggle('allume', !!oui && !attention);
+      el.classList.toggle('attention', !!(oui && attention));
+    }
+
+    function construire() {
+      hote.textContent = '';
+
+      var cabine = document.createElement('div');
+      cabine.className = 'cabine';
+
+      toile = document.createElement('canvas');
+      toile.id = 'toile';
+      /* Un canevas n'est pas navigable par un lecteur d'écran, et il
+         n'y a rien à y lire. On lui donne un nom qui dit l'état — la
+         ligne, la prochaine station, le nombre restant — et on le met à
+         jour à chaque station, pas à chaque image. */
+      toile.setAttribute('role', 'img');
+      toile.setAttribute('aria-label', 'Vue depuis la cabine');
+      cabine.appendChild(toile);
+
+      pupitre = document.createElement('div');
+      pupitre.className = 'pupitre';
+      cabine.appendChild(pupitre);
+
+      construireManip();
+      construireCadrans();
+      construireCommandes();
+      pupitre.appendChild(elVoyants);
+
+      zoneChoix = document.createElement('div');
+      zoneChoix.className = 'choix';
+      pupitre.appendChild(zoneChoix);
+
+      var panneau = document.createElement('div');
+      panneau.className = 'plan-panneau';
+
+      var tete = document.createElement('div');
+      tete.className = 'plan-tete';
+      planEtiquette = document.createElement('span');
+      planEtiquette.className = 'etiquette';
+      planStation = document.createElement('span');
+      planStation.className = 'station';
+      planReste = document.createElement('span');
+      planReste.className = 'reste';
+      tete.appendChild(planEtiquette);
+      tete.appendChild(planStation);
+      tete.appendChild(planReste);
+      panneau.appendChild(tete);
+
+      plan = document.createElement('canvas');
+      plan.id = 'plan';
+      plan.setAttribute('role', 'img');
+      plan.setAttribute('aria-label', 'Plan de la ligne');
+      panneau.appendChild(plan);
+
+      hote.appendChild(cabine);
+      hote.appendChild(panneau);
+
+      ctx = toile.getContext('2d');
+      pctx = plan.getContext('2d');
+    }
+
+    /* ---- Le manipulateur ----
+       Une seule manette, crantée des deux côtés, point mort au centre.
+       C'est un curseur au sens des lecteurs d'écran : role="slider",
+       une valeur, un texte qui la dit en français. Les flèches
+       marchent donc sans qu'on écrive quoi que ce soit de particulier,
+       et elles marchent aussi en Promenade — où elles prennent la main,
+       exactement comme le doigt. */
+    function construireManip() {
+      manip = document.createElement('div');
+      manip.className = 'manip';
+      manip.tabIndex = 0;
+      manip.setAttribute('role', 'slider');
+      manip.setAttribute('aria-label', 'Manipulateur : traction et frein');
+      manip.setAttribute('aria-valuemin', String(-CRANS));
+      manip.setAttribute('aria-valuemax', String(CRANS));
+
+      var piste = document.createElement('div');
+      piste.className = 'manip-piste';
+      manip.appendChild(piste);
+
+      for (var i = -CRANS; i <= CRANS; i++) {
+        var t = document.createElement('div');
+        t.className = 'manip-cran' + (i === 0 ? ' zero' : '');
+        t.style.top = positionCran(i) + '%';
+        manip.appendChild(t);
+      }
+
+      var haut = document.createElement('div');
+      haut.className = 'manip-bout haut';
+      haut.textContent = 'TRACTION';
+      manip.appendChild(haut);
+
+      var bas = document.createElement('div');
+      bas.className = 'manip-bout bas';
+      bas.textContent = 'FREIN';
+      manip.appendChild(bas);
+
+      poignee = document.createElement('div');
+      poignee.className = 'manip-poignee';
+      manip.appendChild(poignee);
+
+      manip.addEventListener('pointerdown', surManipAppui);
+      manip.addEventListener('pointermove', surManipMouvement);
+      manip.addEventListener('pointerup', surManipRelache);
+      manip.addEventListener('pointercancel', surManipRelache);
+      manip.addEventListener('keydown', surManipClavier);
+
+      pupitre.appendChild(manip);
+    }
+
+    /* La position d'un cran, en pourcentage de la hauteur : +4 en haut,
+       -4 en bas, 0 au milieu. */
+    function positionCran(c) {
+      return 14 + (CRANS - c) * (72 / (2 * CRANS));
+    }
+
+    function construireCadrans() {
+      var cadrans = document.createElement('div');
+      cadrans.className = 'cadrans';
+
+      var vit = document.createElement('div');
+      vit.className = 'vitesse';
+      elVitesse = document.createElement('span');
+      elVitesse.className = 'nombre';
+      elVitesse.textContent = '0';
+      var unite = document.createElement('span');
+      unite.className = 'unite';
+      unite.textContent = 'km/h';
+      elLimite = document.createElement('span');
+      elLimite.className = 'limite';
+      elLimite.setAttribute('aria-label', 'Vitesse limitée');
+      vit.appendChild(elVitesse);
+      vit.appendChild(unite);
+      vit.appendChild(elLimite);
+      cadrans.appendChild(vit);
+
+      var jauge = document.createElement('div');
+      jauge.className = 'jauge';
+      elJauge = document.createElement('i');
+      jauge.appendChild(elJauge);
+      cadrans.appendChild(jauge);
+
+      /* Le repère d'arrêt. Sans lui, s'arrêter juste relèverait du
+         hasard : depuis la cabine, on ne voit pas le nez de sa propre
+         rame. La règle montre où il est par rapport à la marque, en
+         clair et en chiffres. */
+      var rep = document.createElement('div');
+      rep.className = 'repere';
+      var mot = document.createElement('span');
+      mot.textContent = 'repère';
+      var regle = document.createElement('span');
+      regle.className = 'regle';
+      elNez = document.createElement('i');
+      elNez.className = 'nez';
+      regle.appendChild(elNez);
+      elRepereTexte = document.createElement('span');
+      elRepereTexte.className = 'valeur';
+      elRepereTexte.textContent = '—';
+      rep.appendChild(mot);
+      rep.appendChild(regle);
+      rep.appendChild(elRepereTexte);
+      cadrans.appendChild(rep);
+
+      pupitre.appendChild(cadrans);
+
+      /* Les voyants prennent leur propre rangée, sur toute la largeur,
+         plutôt que de tenir dans la colonne des cadrans : sur un
+         téléphone, quatre libellés dans cent trente pixels se
+         replieraient en quatre lignes et pousseraient le pare-brise
+         hors de l'écran. */
+      var vs = document.createElement('div');
+      vs.className = 'voyants';
+      vQuai = voyant('en ligne', 'à quai');
+      vAutorise = voyant('repère', 'au repère');
+      vPortes = voyant('portes fermées', 'portes ouvertes');
+      vFrein = voyant('frein d’arrivée', 'frein d’arrivée');
+      vTrop = voyant('au-dessus', 'au-dessus');
+      vs.appendChild(vQuai);
+      vs.appendChild(vAutorise);
+      vs.appendChild(vPortes);
+      vs.appendChild(vFrein);
+      vs.appendChild(vTrop);
+      vFrein.hidden = true;
+      vTrop.hidden = true;
+      elVoyants = vs;
+    }
+
+    function construireCommandes() {
+      var cmds = document.createElement('div');
+      cmds.className = 'commandes';
+
+      btnPortes = commande('', 'ouvrir',
+        ['M4 4h7v16H4zM13 4h7v16h-7z', 'M8.2 11.4v1.2M15.8 11.4v1.2'],
+        basculerPortes);
+      btnPortes.setAttribute('aria-pressed', 'false');
+
+      /* L'avertisseur mérite sa justification, parce qu'un relecteur
+         pressé le supprimera comme inutile. Un bouton dont l'effet est
+         immédiat, sonore, sans conséquence et entièrement à la main du
+         joueur est souvent le premier élément appropriable d'une
+         interface. Il ne sert à rien dans le trajet ; il sert à
+         découvrir qu'on a prise sur la machine. */
+      btnKlaxon = commande('klaxon', 'avertisseur',
+        ['M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z',
+         'M15.6 9.2a4 4 0 0 1 0 5.6M18.6 6.6a7.8 7.8 0 0 1 0 10.8'],
+        klaxonner);
+
+      btnPhares = commande('', 'phares',
+        ['M4 12a5 5 0 0 1 5-5h1.5a5 5 0 0 1 0 10H9a5 5 0 0 1-5-5z',
+         'M16.5 8.5l4-2M16.5 12h4.5M16.5 15.5l4 2'],
+        changerPhares);
+
+      cmds.appendChild(btnPortes);
+      cmds.appendChild(btnKlaxon);
+      cmds.appendChild(btnPhares);
+      pupitre.appendChild(cmds);
+    }
+
+    /* ================================================================
+       Le trajet
+       ================================================================ */
+
+    function construireTrajet(idxLigne, depart, destination) {
+      var l = Reseau.ligne(idxLigne);
+      var sens = destination >= depart ? 1 : -1;
+      ligneIdx = idxLigne;
+      iDepart = depart;
+      iDestination = destination;
+
+      arrets = [];
+      var pos = 0, precedent = null;
+      for (var i = depart; ; i += sens) {
+        var nom = l.stations[i];
+        if (precedent !== null) pos += Reseau.longueur(precedent, nom);
+        arrets.push({
+          nom: nom,
+          pos: pos,
+          index: i,
+          corresp: Reseau.correspondances(nom, idxLigne),
+          cote: Reseau.coteQuai(nom),
+          limite: 0
+        });
+        precedent = nom;
+        if (i === destination) break;
+      }
+
+      /* Les limitations : annoncées en Précision seulement, mais
+         décidées ici une fois pour toutes et tirées des noms — donc
+         stables d'une visite à l'autre. Deux approches sur cinq
+         environ sont limitées. */
+      for (var k = 1; k < arrets.length; k++) {
+        var h = 0, s = arrets[k - 1].nom + arrets[k].nom;
+        for (var m = 0; m < s.length; m++) h = ((h << 5) - h + s.charCodeAt(m)) >>> 0;
+        arrets[k].limite = (h % 5 < 2) ? ((h % 2) ? 30 : 40) : 0;
+      }
+
+      x = 0; v = 0; cran = 0; cranAffiche = 0;
+      cible = arrets.length > 1 ? 1 : 0;
+      iQuai = 0;
+      terminus = arrets.length <= 1;
+      portes = 'fermees'; portesT = 0;
+      attente = 0;
+      freinArrivee = false;
+      lampes = [];
+      compteurLampe = 0;
+      prochaineLampe = -40;
+      derniereAnnonce = -1;
+      planDefile = 0;
+
+      majChoix();
+      majPlanTexte(true);
+    }
+
+    function trajetParDefaut() {
+      var l = Reseau.ligne(0);
+      construireTrajet(0, 0, l.stations.length - 1);
+    }
+
+    /* Repartir dans l'autre sens : ce que fait une rame à son terminus,
+       et le prolongement naturel d'un trajet fini. */
+    function repartirInverse() {
+      construireTrajet(ligneIdx, iDestination, iDepart);
+    }
+
+    /* Changer de ligne à une correspondance. C'est là que se trouve la
+       vraie décision du joueur, et donc le cœur de l'intérêt pour le
+       système : on choisit de changer ou de continuer. */
+    function changerDeLigne(idxLigne, versFin) {
+      if (iQuai < 0) return;
+      var l = Reseau.ligne(idxLigne);
+      var ici = l.stations.indexOf(arrets[iQuai].nom);
+      if (ici < 0) return;
+      construireTrajet(idxLigne, ici, versFin ? l.stations.length - 1 : 0);
+    }
+
+    /* ================================================================
+       Les commandes
+       ================================================================ */
+
+    /* Prendre la main. Le geste naturel est le chemin : poser le doigt
+       sur la manette, ou appuyer sur une flèche, suffit. Pas de
+       confirmation à valider, pas de réglage à aller chercher. */
+    function prendreLaMain() {
+      if (mode !== 'promenade') return;
+      mode = 'conduite';
+      majChoix();
+    }
+
+    function rendreLaMain() {
+      mode = 'promenade';
+      attente = 0;
+      majChoix();
+    }
+
+    function surManipAppui(e) {
+      try { manip.setPointerCapture(e.pointerId); } catch (err) {}
+      doigtManip = true;
+      prendreLaMain();
+      Son.reveiller();
+      poserCran(e);
+      e.preventDefault();
+      /* preventDefault empêche aussi le navigateur de donner le focus à
+         la manette. Sans cette ligne, on la prend au doigt puis les
+         flèches ne répondent plus : la main passée du doigt au clavier
+         retomberait dans le vide. */
+      try { manip.focus({ preventScroll: true }); } catch (err) { manip.focus(); }
+    }
+
+    function surManipMouvement(e) {
+      if (!doigtManip) return;
+      poserCran(e);
+      e.preventDefault();
+    }
+
+    function surManipRelache(e) {
+      doigtManip = false;
+      try { manip.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+
+    function poserCran(e) {
+      var b = manip.getBoundingClientRect();
+      var haut = b.top + b.height * 0.14;
+      var bas = b.top + b.height * 0.86;
+      var t = borne((e.clientY - haut) / Math.max(1, bas - haut), 0, 1);
+      definirCran(Math.round(CRANS - t * 2 * CRANS));
+    }
+
+    function surManipClavier(e) {
+      var pas = 0;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') pas = 1;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') pas = -1;
+      else if (e.key === 'PageUp') pas = 2;
+      else if (e.key === 'PageDown') pas = -2;
+      else if (e.key === 'Home') { prendreLaMain(); definirCran(CRANS); e.preventDefault(); return; }
+      else if (e.key === 'End') { prendreLaMain(); definirCran(-CRANS); e.preventDefault(); return; }
+      else if (e.key === '0') { prendreLaMain(); definirCran(0); e.preventDefault(); return; }
+      else return;
+
+      /* La même règle qu'au toucher : en Promenade, une flèche prend la
+         main au lieu de rester sans effet. La prise en main ne doit pas
+         être réservée au doigt. */
+      prendreLaMain();
+      definirCran(cran + pas);
+      e.preventDefault();
+    }
+
+    function definirCran(c) {
+      cran = borne(Math.round(c), -CRANS, CRANS);
+      majManip();
+    }
+
+    function motCran(c) {
+      if (c === 0) return 'point mort';
+      return (c > 0 ? 'traction ' : 'freinage ') + Math.abs(c);
+    }
+
+    /* En Promenade, la conduite automatique pose un cran à chaque
+       image : réécrire les attributs soixante fois par seconde ferait
+       bavarder un lecteur d'écran sans fin. On n'écrit que si la valeur
+       a changé. */
+    var cranDit = null;
+    function majManip() {
+      poignee.style.top = positionCran(cranAffiche) + '%';
+      if (cran === cranDit) return;
+      cranDit = cran;
+      manip.setAttribute('aria-valuenow', String(cran));
+      manip.setAttribute('aria-valuetext', motCran(cran));
+    }
+
+    function basculerPortes() {
+      if (!peutManoeuvrerPortes()) return;
+      Son.reveiller();
+      if (portes === 'fermees') { portes = 'ouverture'; portesT = 0; Son.portes(true); }
+      else if (portes === 'ouvertes') { portes = 'fermeture'; portesT = 0; Son.portes(false); }
+      attente = 0;
+      majCommandes();
+    }
+
+    /* Les portes ne manœuvrent qu'à l'arrêt, le long d'un quai. Hors
+       d'un quai elles s'ouvriraient sur le tunnel : ce n'est pas une
+       sanction, c'est la seule chose qui n'ait aucun sens. Le bouton
+       reste visible, désactivé — une commande qui disparaît laisse
+       croire qu'elle n'existe pas. */
+    function peutManoeuvrerPortes() {
+      if (portes === 'ouverture' || portes === 'fermeture') return false;
+      if (v >= 0.12) return false;
+      return stationSousLaRame() >= 0;
+    }
+
+    /* Le long de quel quai la rame se trouve-t-elle ? Deux candidates
+       seulement : celle qu'on vient de quitter et celle qu'on vise. Les
+       stations sont à plus de quatre cents mètres l'une de l'autre,
+       jamais deux quais à la fois. */
+    function longeLeQuai(i) {
+      var a = arrets[i];
+      if (!a) return false;
+      return x > a.pos - DEPART_QUAI - 26 && x < a.pos + MARGE_NEZ + APRES_QUAI;
+    }
+
+    function stationSousLaRame() {
+      if (longeLeQuai(cible)) return cible;
+      if (cible > 0 && longeLeQuai(cible - 1)) return cible - 1;
+      return -1;
+    }
+
+    function klaxonner() {
+      Son.reveiller();
+      Son.avertisseur();
+    }
+
+    function changerPhares() {
+      phares = (phares + 1) % 3;
+      majCommandes();
+    }
+
+    /* ================================================================
+       La simulation
+       ================================================================ */
+
+    function tolerance() { return TOLERANCE[mode] || 12; }
+
+    function limiteCourante() {
+      var a = arrets[cible];
+      if (!a || mode !== 'precision' || !a.limite) return 0;
+      var d = a.pos - x;
+      /* Le cadran s'allume en même temps que le premier panneau entre
+         dans le champ, et pas à l'entrée de la zone : une limitation
+         qu'on découvre une fois dedans ne sert à rien. */
+      return (d < 280 && d > -MARGE_NEZ) ? a.limite : 0;
+    }
+
+    function pas(dt) {
+      majPortes(dt);
+
+      if (mode === 'promenade') conduireSeule();
+      physique(dt);
+      semerLampes();
+      majArrivee(dt);
+      majPlanDefile(dt);
+
+      /* Le son suit la rame, mais vingt fois par seconde et non
+         soixante : chaque appel programme une automation sur le graphe
+         audio, et il n'y a rien à gagner à en poser trois fois trop. */
+      horlogeSon -= dt;
+      if (sons && horlogeSon <= 0) {
+        horlogeSon = 0.05;
+        sons.viser(v, cran < 0 ? -cran / CRANS : 0);
+      }
+
+      /* La poignée glisse au lieu de sauter : en Promenade elle bouge
+         toute seule, et c'est précisément ce qui montre qu'il y a une
+         manette et qu'elle fait quelque chose. */
+      cranAffiche += (cran - cranAffiche) * Math.min(1, dt * 11);
+      if (Math.abs(cranAffiche - cran) < 0.01) cranAffiche = cran;
+      poignee.style.top = positionCran(cranAffiche) + '%';
+
+      majCadrans -= dt;
+      if (majCadrans <= 0) { majCadrans = 0.1; rafraichirCadrans(); }
+    }
+
+    /* ---- La conduite automatique ----
+       Elle ne fait rien d'autre que manœuvrer la manette : même
+       physique, même rame, même tout. C'est ce qui permet de prendre la
+       main au milieu d'un freinage sans que rien ne saute. */
+    function conduireSeule() {
+      var a = arrets[cible];
+      var vCible;
+
+      var ici = arrets[iQuai];
+      var patience = (ici && ici.corresp.length) ? ATTENTE_CORRESP : ATTENTE_QUAI;
+
+      if (!a || terminus || portes !== 'fermees' ||
+          (iQuai >= 0 && attente < patience)) {
+        vCible = 0;
+      } else {
+        /* Les limitations ne sont pas prises en compte ici, et c'est
+           volontaire : elles ne sont signalées qu'en Précision, et la
+           conduite automatique n'existe qu'en Promenade. Les respecter
+           sans rien montrer ne ferait que ralentir le trajet pour une
+           raison invisible. */
+        vCible = Math.min(VMAX_PROM,
+                          Math.sqrt(2 * DECEL_AUTO * Math.max(0, a.pos - x)));
+      }
+
+      /* Un simple proportionnel sur l'écart de vitesse : il suffit, et
+         il donne à la manette des mouvements lisibles plutôt que des
+         crans qui claquent. */
+      var voulu = borne(Math.round((vCible - v) * 2.4), -CRANS, CRANS);
+      if (vCible === 0 && v < 0.25) voulu = -1;   /* maintenue au frein */
+      cran = voulu;
+      majManip();
+    }
+
+    function physique(dt) {
+      var a = 0;
+
+      if (cran > 0) {
+        /* Traction interdite portes non fermées. Ce n'est pas une
+           punition : c'est un enclenchement, et le voyant le dit. */
+        if (portes === 'fermees') a = (cran / CRANS) * ACC;
+      } else if (cran < 0) {
+        a = (cran / CRANS) * FREIN;
+      }
+
+      /* Résistance à l'avancement : au point mort, la rame ralentit
+         d'elle-même. Sans elle, lâcher la manette la laisserait filer
+         indéfiniment, ce qui ne ressemble à rien. */
+      if (v > 0) a -= 0.10 + 0.0016 * v * v;
+
+      v += a * dt;
+      if (v < 0) v = 0;                 /* pas de marche arrière */
+      var vm = (mode === 'promenade') ? VMAX_PROM : VMAX;
+      if (v > vm) v = vm;
+
+      /* ---- Le frein d'arrivée ----
+         Au terminus, la voie s'arrête. On ne peut pas tamponner le
+         heurtoir : à l'approche, une courbe de freinage reprend la main
+         si la rame va trop vite pour s'arrêter à temps, et le voyant le
+         dit plutôt que de laisser croire à une panne. Ce n'est pas un
+         échec — rien ne se perd — c'est la fin du rail. */
+      freinArrivee = false;
+      var fin = arrets[arrets.length - 1];
+      if (fin && cible === arrets.length - 1) {
+        var vMax = Math.sqrt(2 * 1.45 * Math.max(0, (fin.pos + 11) - x));
+        if (v > vMax) { v = vMax; freinArrivee = v > 0.3; }
+      }
+
+      x += v * dt;
+
+      /* L'immobilisation franche : en dessous de ce seuil, une rame
+         freinée est arrêtée. Sinon elle glisse d'un millimètre par
+         seconde et le voyant du repère papillote sans fin. */
+      if (v < 0.06 && cran <= 0) v = 0;
+    }
+
+    function majPortes(dt) {
+      if (portes !== 'ouverture' && portes !== 'fermeture') return;
+      portesT += dt;
+      if (portesT < PORTES_DUREE) return;
+      portes = (portes === 'ouverture') ? 'ouvertes' : 'fermees';
+      portesT = 0;
+      majCommandes();
+    }
+
+    function majArrivee(dt) {
+      var a = arrets[cible];
+      if (!a) return;
+
+      /* L'annonce de station : une fois par approche, pas une fois par
+         image. */
+      if (iQuai < 0 && derniereAnnonce !== cible) {
+        var reste = a.pos - x;
+        if (reste < 170 && reste > 0) { derniereAnnonce = cible; Son.annonce(); }
+      }
+
+      var sous = stationSousLaRame();
+
+      /* Arrivée : immobile le long d'un quai. Et départ : dès que la
+         rame bouge, ou dès que le quai n'est plus sous elle. */
+      if (v < 0.08 && sous >= 0) {
+        if (iQuai !== sous) {
+          iQuai = sous;
+          attente = 0;
+          terminus = (sous === arrets.length - 1);
+          majChoix();
+          majPlanTexte(true);
+        }
+      } else if (iQuai >= 0 && (v > 0.3 || sous < 0)) {
+        iQuai = -1;
+        attente = 0;
+        majChoix();
+        majPlanTexte(true);
+      }
+
+      if (iQuai >= 0) {
+        attente += dt;
+
+        if (mode === 'promenade') {
+          /* La Promenade conduit, donc elle repart. Deux temporisations,
+             et toutes deux sont des rythmes de métro, pas des
+             chronomètres : on ne perd rien à les laisser filer, et
+             rouvrir les portes annule le départ.
+
+             La seconde existe pour une raison précise : ce mode est
+             fait pour qui veut le trajet sans la charge. Un trajet
+             qu'un bouton arrête définitivement ne serait pas cela. */
+          if (portes === 'ouvertes' && attente > ATTENTE_PORTES) {
+            portes = 'fermeture'; portesT = 0; attente = 0;
+            Son.portes(false);
+            majCommandes();
+          }
+          if (terminus && attente > ATTENTE_TERMINUS && portes === 'fermees') {
+            repartirInverse();
+            return;
+          }
+        }
+
+      }
+
+      /* Le quai est derrière : la station suivante devient la cible. */
+      if (!terminus && x > a.pos + MARGE_NEZ + APRES_QUAI && cible < arrets.length - 1) {
+        cible++;
+        majChoix();
+        majPlanTexte(true);
+      }
+    }
+
+    /* ---- Les lampes ----
+       Semées devant la rame, à un écart qui est le plus grand des deux
+       garde-fous décrits en tête de fichier. Voir ce commentaire : c'est
+       la partie de ce jeu qui peut faire mal. */
+    function semerLampes() {
+      var fin = x + PORTEE[2] + 40;
+      var garde = 0;
+      while (prochaineLampe < fin && garde++ < 40) {
+        lampes.push({ z: prochaineLampe, cote: (compteurLampe++ % 2) ? 1 : -1 });
+        prochaineLampe += Math.max(LAMPE_ECART_M, v * LAMPE_ECART_S);
+      }
+      while (lampes.length && lampes[0].z < x - 10) lampes.shift();
+    }
+
+    /* ================================================================
+       Le tableau de bord
+       ================================================================ */
+
+    function rafraichirCadrans() {
+      var kmh = Math.round(v * 3.6);
+      var limite = limiteCourante();
+      var trop = !!limite && kmh > limite;
+
+      if (elVitesse.textContent !== String(kmh)) elVitesse.textContent = String(kmh);
+      elVitesse.classList.toggle('trop', trop);
+      elJauge.style.width = Math.min(100, (v / VMAX) * 100) + '%';
+
+      if (limite) {
+        elLimite.classList.add('vue');
+        if (elLimite.textContent !== String(limite)) elLimite.textContent = String(limite);
+      } else {
+        elLimite.classList.remove('vue');
+      }
+
+      /* Le repère : où le nez est par rapport à la marque. Devant,
+         derrière, ou dessus. À quai, c'est la marque de CE quai qui
+         compte, et non celle de la station suivante. */
+      var a = arrets[iQuai >= 0 ? iQuai : cible];
+      var d = a ? a.pos - x : null;
+      if (d !== null && d < DEPART_QUAI + 30 && d > -60) {
+        elNez.hidden = false;
+        elNez.style.left = (borne(0.5 - d / 60, 0, 1) * 100) + '%';
+        var abs = Math.abs(d);
+        elRepereTexte.textContent = abs < 0.6 ? 'au repère'
+          : (d > 0 ? '−' : '+') + abs.toFixed(abs < 10 ? 1 : 0) + ' m';
+      } else {
+        elNez.hidden = true;
+        elRepereTexte.textContent = '—';
+      }
+
+      allumer(vQuai, iQuai >= 0, false);
+      allumer(vAutorise, iQuai >= 0 && a && Math.abs(a.pos - x) <= tolerance(), false);
+      allumer(vPortes, portes !== 'fermees', true);
+      allumer(vFrein, freinArrivee, true);
+      allumer(vTrop, trop, true);
+      vFrein.hidden = !freinArrivee;
+      vTrop.hidden = !trop;
+
+      var ouvrable = peutManoeuvrerPortes();
+      if (btnPortes.disabled !== !ouvrable) btnPortes.disabled = !ouvrable;
+    }
+
+    function majCommandes() {
+      var ouvertes = (portes === 'ouvertes' || portes === 'ouverture');
+      btnPortes.setAttribute('aria-pressed', ouvertes ? 'true' : 'false');
+      btnPortes.lastChild.textContent = ouvertes ? 'fermer' : 'ouvrir';
+      btnPhares.lastChild.textContent = ['veilleuse', 'phares', 'route'][phares];
+      btnPhares.classList.toggle('actif', phares > 0);
+    }
+
+    /* La rangée du bas ne montre que ce qui a un sens maintenant : le
+       mode, le terminus, les correspondances. Un bouton qui ne sert à
+       rien à cet instant n'y est pas. */
+    function majChoix() {
+      zoneChoix.textContent = '';
+
+      var mot = document.createElement('span');
+      mot.className = 'mot';
+      var cle = document.createElement('span');
+      cle.className = 'mot-cle';
+      cle.textContent = 'Mode : ';
+      mot.appendChild(cle);
+      var fort = document.createElement('strong');
+      fort.textContent = { promenade: 'Promenade', conduite: 'Conduite', precision: 'Précision' }[mode];
+      mot.appendChild(fort);
+      zoneChoix.appendChild(mot);
+
+      var bascule = document.createElement('button');
+      bascule.type = 'button';
+      bascule.className = 'btn petit' + (mode === 'promenade' ? ' marque' : '');
+      bascule.textContent = (mode === 'promenade') ? 'Prendre la main' : 'Revenir en Promenade';
+      bascule.addEventListener('click', function () {
+        if (mode === 'promenade') { prendreLaMain(); manip.focus(); }
+        else rendreLaMain();
+      });
+      zoneChoix.appendChild(bascule);
+
+      /* Au terminus, et seulement là : repartir dans l'autre sens. */
+      if (terminus && iQuai >= 0 && arrets.length > 1) {
+        var inv = document.createElement('button');
+        inv.type = 'button';
+        inv.className = 'btn petit marque';
+        inv.textContent = 'Repartir vers ' + arrets[0].nom;
+        inv.addEventListener('click', repartirInverse);
+        zoneChoix.appendChild(inv);
+      }
+
+      /* À une correspondance, à l'arrêt : changer de ligne. Chaque
+         bouton dit la ligne ET sa destination, comme un quai. */
+      var a = arrets[iQuai];
+      if (iQuai >= 0 && a && a.corresp.length) {
+        a.corresp.forEach(function (c) {
+          var ici = c.ligne.stations.indexOf(a.nom);
+          [false, true].forEach(function (versFin) {
+            var but = versFin ? c.ligne.stations.length - 1 : 0;
+            if (but === ici) return;      /* on y est déjà */
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn petit';
+            b.appendChild(Reseau.pastille(c.ligne));
+            b.appendChild(document.createTextNode('vers ' + c.ligne.stations[but]));
+            b.addEventListener('click', function () { changerDeLigne(c.index, versFin); });
+            zoneChoix.appendChild(b);
+          });
+        });
+      }
+
+      var trajet = document.createElement('button');
+      trajet.type = 'button';
+      trajet.className = 'btn petit';
+      trajet.style.marginLeft = 'auto';
+      trajet.textContent = 'Trajet';
+      trajet.addEventListener('click', ouvrirTrajet);
+      zoneChoix.appendChild(trajet);
+
+      var reseau = document.createElement('button');
+      reseau.type = 'button';
+      reseau.className = 'btn petit';
+      reseau.textContent = 'Réseau';
+      reseau.addEventListener('click', function () {
+        if (global.App) App.pause(true);
+        Reseau.ouvrir();
+      });
+      zoneChoix.appendChild(reseau);
+
+      majCommandes();
+    }
+
+    /* ================================================================
+       Le texte du plan — et le nom accessible des canevas
+       ================================================================ */
+
+    function motReste(n) {
+      if (n <= 0) return 'terminus';
+      if (n === 1) return 'encore une station';
+      return 'encore ' + n + ' stations';
+    }
+
+    function majPlanTexte(force) {
+      var l = Reseau.ligne(ligneIdx);
+      var fin = arrets[arrets.length - 1];
+      if (!fin) return;
+
+      /* « Il reste n stations » veut dire : n arrêts encore à faire. À
+         quai à la station k, il en reste (dernière − k). En ligne vers
+         la station « cible », celle-ci compte encore, donc un de plus.
+         C'est ce compte-là qui est le lien honnête avec Time'On : la
+         structure maintenant / après, sous une forme qu'on a envie de
+         regarder. */
+      var etiquette, station, sous;
+      if (iQuai >= 0) {
+        var ici = arrets[iQuai];
+        var reste = (arrets.length - 1) - iQuai;
+        station = ici.nom;
+        if (terminus) {
+          etiquette = 'Terminus';
+          sous = 'Trajet terminé.';
+        } else {
+          etiquette = 'Vous êtes à';
+          var suivante = arrets[iQuai + 1];
+          sous = suivante ? 'Puis ' + suivante.nom + ' — ' + motReste(reste)
+                          : motReste(reste);
+        }
+      } else {
+        var a = arrets[cible];
+        if (!a) return;
+        etiquette = 'Prochaine station';
+        station = a.nom;
+        /* Quand la prochaine station EST la destination, « encore une
+           station avant Clos Mûrier » se mord la queue. On dit alors ce
+           que c'est. */
+        sous = (cible === arrets.length - 1)
+          ? 'Dernier arrêt de ce trajet.'
+          : motReste(arrets.length - cible) + ' avant ' + fin.nom;
+      }
+
+      var phrase = etiquette + '|' + station + '|' + sous;
+      if (!force && phrase === dernierePhrase) return;
+      dernierePhrase = phrase;
+
+      planEtiquette.textContent = etiquette;
+      planStation.textContent = station;
+      planReste.textContent = sous;
+
+      /* Le nom accessible du canevas dit la même chose, en une phrase,
+         et change à chaque station — pas à chaque image. */
+      toile.setAttribute('aria-label',
+        l.nom + ', ' + etiquette.toLowerCase() + ' ' + station + '. ' + sous);
+      plan.setAttribute('aria-label', 'Plan de la ' + l.nom + '. ' + sous);
+    }
+
+    /* ================================================================
+       Le choix du trajet
+       ================================================================ */
+
+    var trajetLigne = 0, trajetDepart = 0, trajetBut = -1;
+
+    function ouvrirTrajet() {
+      if (global.App) App.pause(true);
+      trajetLigne = ligneIdx;
+      /* On propose de repartir d'où l'on est : la station à quai si la
+         rame y est, sinon celle vers laquelle elle roule. */
+      var ici = arrets[iQuai >= 0 ? iQuai : cible];
+      trajetDepart = ici ? ici.index : 0;
+      trajetBut = -1;
+      construireChoixTrajet();
+      document.getElementById('panneau-trajet').showModal();
+    }
+
+    function listeBoutons(hoteId, items, choisi, action) {
+      var h = document.getElementById(hoteId);
+      h.textContent = '';
+      items.forEach(function (it) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choix-item';
+        b.setAttribute('aria-pressed', it.cle === choisi ? 'true' : 'false');
+        if (it.pastille) b.appendChild(Reseau.pastille(it.pastille));
+        var t = document.createElement('span');
+        t.appendChild(document.createTextNode(it.texte));
+        if (it.sous) {
+          var s = document.createElement('span');
+          s.className = 'sous';
+          s.textContent = it.sous;
+          t.appendChild(s);
+        }
+        b.appendChild(t);
+        b.addEventListener('click', function () { action(it.cle); });
+        h.appendChild(b);
+      });
+    }
+
+    function construireChoixTrajet() {
+      listeBoutons('trajet-lignes', Reseau.lignes().map(function (l, i) {
+        return { cle: i, texte: l.nom, pastille: l, sous: l.stations.length + ' stations' };
+      }), trajetLigne, function (i) {
+        trajetLigne = i; trajetDepart = 0; trajetBut = -1;
+        construireChoixTrajet();
+      });
+
+      var l = Reseau.ligne(trajetLigne);
+
+      listeBoutons('trajet-departs', l.stations.map(function (n, i) {
+        return { cle: i, texte: n };
+      }), trajetDepart, function (i) {
+        trajetDepart = i; trajetBut = -1;
+        construireChoixTrajet();
+      });
+
+      /* La destination : n'importe quelle autre station de la ligne. Le
+         sens s'en déduit — il n'y a donc pas de notion de direction à
+         comprendre en plus. */
+      var buts = [];
+      l.stations.forEach(function (n, i) {
+        if (i === trajetDepart) return;
+        var n2 = Math.abs(i - trajetDepart);
+        buts.push({
+          cle: i, texte: n,
+          sous: ((i === 0 || i === l.stations.length - 1) ? 'terminus — ' : '') +
+                (n2 === 1 ? 'une station' : n2 + ' stations')
+        });
+      });
+      listeBoutons('trajet-buts', buts, trajetBut, function (i) {
+        trajetBut = i;
+        construireChoixTrajet();
+      });
+
+      document.getElementById('btn-partir').disabled = (trajetBut < 0);
+    }
+
+    function partir() {
+      if (trajetBut < 0) return;
+      construireTrajet(trajetLigne, trajetDepart, trajetBut);
+      document.getElementById('panneau-trajet').close();
+    }
+
+    /* ================================================================
+       Le dessin — la cabine
+       ================================================================ */
+
+    var L = 1, H = 1, cx = 0, cy = 0, f = 1, portee = 92;
+
+    function ratio() {
+      return global.App ? App.ratio() : Math.min(2, global.devicePixelRatio || 1);
+    }
+
+    function mesurer() {
+      var r = ratio();
+
+      var b = toile.getBoundingClientRect();
+      var l = Math.max(1, Math.round(b.width * r));
+      var h = Math.max(1, Math.round(b.height * r));
+      /* Écrire width ou height efface le canevas, même pour la même
+         valeur : on ne le fait donc que si la taille a changé. */
+      if (toile.width !== l || toile.height !== h) { toile.width = l; toile.height = h; }
+      L = toile.width; H = toile.height;
+      cx = L / 2;
+      cy = H * 0.50;
+      /* La focale est tirée de la HAUTEUR, pas de la largeur : sinon un
+         écran très large ouvrirait un champ vertical absurde et le
+         tunnel paraîtrait écrasé. */
+      f = H * 0.95;
+
+      var pb = plan.getBoundingClientRect();
+      var pl = Math.max(1, Math.round(pb.width * r));
+      var ph = Math.max(1, Math.round(pb.height * r));
+      if (plan.width !== pl || plan.height !== ph) { plan.width = pl; plan.height = ph; }
+    }
+
+    function px(X, d) { return cx + (X * f) / d; }
+    function py(Y, d) { return cy - ((Y - OEIL) * f) / d; }
+
+    function lumiere(d, quai) {
+      var l = 1 - d / portee;
+      if (l < 0) l = 0;
+      l = 0.055 + 0.945 * l * l;
+      if (quai > 0) {
+        /* Une station est éclairée, et on la voit venir de loin : c'est
+           la seule lumière du tunnel qui ne vienne pas des phares. */
+        l = Math.max(l, (0.30 + 0.52 * Math.max(0, 1 - d / 210)) * quai);
+      }
+      return Math.min(1, l);
+    }
+
+    function gris(r, g, b, l) {
+      return 'rgb(' + ((r * l) | 0) + ',' + ((g * l) | 0) + ',' + ((b * l) | 0) + ')';
+    }
+
+    /* Une face quelconque : quatre coins, chacun avec sa profondeur. La
+       perspective s'applique coin par coin, donc une face dont la
+       largeur change avec la distance — le quai qui s'évase — se dessine
+       aussi bien qu'un mur droit. */
+    function face(c, p, couleur) {
+      c.fillStyle = couleur;
+      c.beginPath();
+      c.moveTo(px(p[0][0], p[0][2]), py(p[0][1], p[0][2]));
+      for (var i = 1; i < 4; i++) c.lineTo(px(p[i][0], p[i][2]), py(p[i][1], p[i][2]));
+      c.closePath();
+      c.fill();
+    }
+
+    /* L'ouverture sur le quai, à une position donnée de la voie. Elle
+       s'évase sur trois mètres au lieu de s'ouvrir d'un coup : on voit
+       la bouche de la station arriver, et le polygone garde toujours le
+       même nombre de points — donc la bande entre deux tranches se
+       remplit sans cas particulier. */
+    function quaiA(zAbs) {
+      var a = aVue;
+      if (!a) return null;
+      var debut = a.pos - DEPART_QUAI, fin = a.pos + MARGE_NEZ;
+      if (zAbs < debut - 3 || zAbs > fin + 3) return null;
+      var t = Math.min((zAbs - (debut - 3)) / 3, (fin + 3 - zAbs) / 3, 1);
+      if (t <= 0) return null;
+      return { t: t, cote: a.cote, arret: a };
+    }
+
+    /* La section du tube à une distance donnée, éventuellement ouverte
+       sur un quai. Les points vont du pied gauche au pied droit, par la
+       voûte ; le sol referme. */
+    function section(d, zAbs, sortie) {
+      var q = quaiA(zAbs);
+      var pw = q ? PQ * q.t : 0;
+      var cote = q ? q.cote : 1;
+      sortie.length = 0;
+
+      function pt(X, Y) { sortie.push(px(X, d), py(Y, d)); }
+
+      pt(-W, 0);
+      if (pw > 0.01 && cote < 0) {
+        pt(-W, HQ); pt(-W - pw, HQ); pt(-W - pw, HQT); pt(-W, HQT);
+      }
+      pt(-W, HM);
+      for (var i = 0; i <= 8; i++) {
+        var th = Math.PI * (1 - i / 8);
+        pt(W * Math.cos(th), HM + (HV - HM) * Math.sin(th));
+      }
+      pt(W, HM);
+      if (pw > 0.01 && cote > 0) {
+        pt(W, HQT); pt(W + pw, HQT); pt(W + pw, HQ); pt(W, HQ);
+      }
+      pt(W, 0);
+      return { pw: pw, cote: cote, q: q };
+    }
+
+    function cheminSection(c, pts, inverse) {
+      var n = pts.length / 2;
+      if (inverse) {
+        for (var i = n - 1; i >= 0; i--) c.lineTo(pts[i * 2], pts[i * 2 + 1]);
+      } else {
+        c.moveTo(pts[0], pts[1]);
+        for (var j = 1; j < n; j++) c.lineTo(pts[j * 2], pts[j * 2 + 1]);
+      }
+    }
+
+    var ptsA = [], ptsB = [], aVue = null;
+
+    /* La station visible depuis la cabine — celle qu'on vise, ou celle
+       qu'on n'a pas encore fini de quitter. Au tout début du trajet, la
+       rame est à quai à la PREMIÈRE station alors qu'elle vise déjà la
+       deuxième : s'en tenir à la cible ouvrirait la partie en plein
+       tunnel, sans le quai sous les fenêtres. Calculée une fois par
+       image, puis relue par tout le dessin. */
+    function arretEnVue() {
+      for (var i = Math.max(0, cible - 1); i <= cible; i++) {
+        var a = arrets[i];
+        if (!a) continue;
+        if (x <= a.pos + MARGE_NEZ + 6 && x + portee >= a.pos - DEPART_QUAI - 3) return a;
+      }
+      return null;
+    }
+
+    function dessinerTunnel(c) {
+      var reduit = Reglages.mouvementReduit();
+      portee = PORTEE[phares];
+      aVue = arretEnVue();
+
+      /* Les tranches sont découpées en PROGRESSION GÉOMÉTRIQUE et non
+         en mètres : une tranche lointaine couvre alors à l'écran la
+         même hauteur qu'une tranche proche, et le dégradé du tunnel n'a
+         pas de bandes. Elles sont fixes par rapport à la cabine — ce
+         qui donne le mouvement, ce sont les anneaux, les traverses, les
+         lampes et le quai, posés sur la voie. */
+      var n = reduit ? 26 : 38;
+      var pas = Math.pow(portee / PRES, 1 / n);
+
+      for (var k = n; k >= 1; k--) {
+        var d2 = PRES * Math.pow(pas, k);
+        var d1 = PRES * Math.pow(pas, k - 1);
+        var dm = (d1 + d2) / 2;
+
+        var iB = section(d2, x + d2, ptsB);
+        var iA = section(d1, x + d1, ptsA);
+        var l = lumiere(dm, iA.q ? iA.q.t : 0);
+
+        c.fillStyle = gris(58, 64, 74, l);
+        c.beginPath();
+        cheminSection(c, ptsB, false);
+        cheminSection(c, ptsA, true);
+        c.closePath();
+        c.fill();
+
+        /* Le ballast, plus sombre que les piédroits. */
+        face(c, [[-W, 0, d1], [W, 0, d1], [W, 0, d2], [-W, 0, d2]], gris(30, 33, 39, l));
+
+        if (iA.pw > 0.01 || iB.pw > 0.01) {
+          var s = iA.pw > 0.01 ? iA.cote : iB.cote;
+          var w1 = s * (W + iA.pw), w2 = s * (W + iB.pw);
+          var lq = Math.max(l, 0.5 * (iA.q ? iA.q.t : 0));
+
+          /* la dalle du quai */
+          face(c, [[s * W, HQ, d1], [w1, HQ, d1], [w2, HQ, d2], [s * W, HQ, d2]],
+               gris(150, 152, 158, lq));
+          /* la bande d'éveil, au bord */
+          face(c, [[s * W, HQ, d1], [s * (W + 0.5), HQ, d1],
+                   [s * (W + 0.5), HQ, d2], [s * W, HQ, d2]], gris(205, 170, 60, lq));
+          /* le nez de quai, sous la dalle */
+          face(c, [[s * W, 0, d1], [s * W, HQ, d1], [s * W, HQ, d2], [s * W, 0, d2]],
+               gris(44, 47, 53, l));
+          /* le mur du fond, carrelé */
+          face(c, [[w1, HQ, d1], [w1, HQT, d1], [w2, HQT, d2], [w2, HQ, d2]],
+               gris(214, 219, 226, lq));
+        }
+      }
+
+      dessinerVoie(c);
+      dessinerAnneaux(c);
+      dessinerCables(c);
+      dessinerStation(c);
+      dessinerLimitation(c);
+      dessinerLampes(c);
+      if (!reduit) dessinerVitesse(c);
+    }
+
+    function dessinerVoie(c) {
+      /* Les traverses d'abord : elles passent sous les rails. */
+      var z0 = Math.ceil((x + PRES) / ECART_TRAVERSE) * ECART_TRAVERSE;
+      var zF = z0 + Math.floor(portee / ECART_TRAVERSE) * ECART_TRAVERSE;
+      for (var z = zF; z >= z0; z -= ECART_TRAVERSE) {
+        var d = z - x;
+        if (d < PRES || d > portee) continue;
+        /* Faible contraste, volontairement : une traverse qui passe
+           huit fois par seconde doit rester une texture, et jamais un
+           clignotement. */
+        face(c, [[-1.3, 0.02, d], [1.3, 0.02, d], [1.3, 0.02, d + 0.55], [-1.3, 0.02, d + 0.55]],
+             gris(52, 55, 61, lumiere(d, 0)));
+      }
+
+      /* Un rail droit se projette en segment droit : deux quadrilatères
+         suffisent, du plan rapproché jusqu'au bout de la portée. */
+      var l0 = lumiere(PRES, 0) * 0.9;
+      for (var s = -1; s <= 1; s += 2) {
+        face(c, [[s * (VOIE - 0.04), 0.16, PRES], [s * (VOIE + 0.04), 0.16, PRES],
+                 [s * (VOIE + 0.04), 0.16, portee], [s * (VOIE - 0.04), 0.16, portee]],
+             gris(128, 136, 148, l0));
+      }
+    }
+
+    function dessinerAnneaux(c) {
+      var z0 = Math.ceil((x + PRES) / ECART_VOUSSOIR) * ECART_VOUSSOIR;
+      var zF = z0 + Math.floor(portee / ECART_VOUSSOIR) * ECART_VOUSSOIR;
+      for (var z = zF; z >= z0; z -= ECART_VOUSSOIR) {
+        var d = z - x;
+        if (d < PRES || d > portee) continue;
+        var info = section(d, z, ptsA);
+        c.strokeStyle = gris(88, 95, 106, lumiere(d, info.q ? info.q.t : 0));
+        c.lineWidth = Math.max(1, (f / d) * 0.05);
+        c.beginPath();
+        cheminSection(c, ptsA, false);
+        c.stroke();
+      }
+    }
+
+    function dessinerCables(c) {
+      var l = lumiere(portee * 0.3, 0);
+      for (var s = -1; s <= 1; s += 2) {
+        for (var h = 0; h < 2; h++) {
+          /* Sous la hauteur de l'œil, et c'est délibéré : un câble posé
+             juste à hauteur d'œil se projette en droite parfaitement
+             horizontale, quelle que soit la distance, et ne ressemble
+             plus à rien. */
+          var Y = 1.45 + h * 0.28;
+          var X = s * (W - 0.10);
+          c.strokeStyle = gris(70, 74, 82, l);
+          c.lineWidth = Math.max(1, (f / (portee * 0.5)) * 0.02);
+          c.beginPath();
+          var premier = true;
+          for (var z = Math.ceil((x + PRES) / 4) * 4; z < x + portee; z += 4) {
+            var d = z - x;
+            /* Là où la paroi s'ouvre sur le quai, il n'y a plus de
+               paroi pour porter un câble : le trait s'interrompt, puis
+               reprend de l'autre côté de la station. Sans cela, les
+               câbles traversent le carrelage comme deux rampes. */
+            var q = quaiA(z);
+            if (q && q.cote === s && q.t > 0.25) { premier = true; continue; }
+            /* une flèche entre deux supports : un câble tendu droit ne
+               ressemble à rien */
+            var fl = 0.07 * Math.sin((z % ECART_VOUSSOIR) / ECART_VOUSSOIR * Math.PI);
+            var sx = px(X, d), sy = py(Y - fl, d);
+            if (premier) { c.moveTo(sx, sy); premier = false; } else c.lineTo(sx, sy);
+          }
+          c.stroke();
+        }
+      }
+    }
+
+    /* ---- Les lampes de service ---- */
+    function dessinerLampes(c) {
+      var reduit = Reglages.mouvementReduit();
+      var a = reduit ? 0.34 : 0.55;
+      for (var i = lampes.length - 1; i >= 0; i--) {
+        var d = lampes[i].z - x;
+        if (d < PRES || d > portee * 1.6) continue;
+        var sx = px(lampes[i].cote * (W - 0.14), d);
+        var sy = py(LAMPE_HAUTEUR, d);
+        var r = Math.max(1.2, (f / d) * (reduit ? 0.055 : 0.085));
+        var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4);
+        g.addColorStop(0, 'rgba(255,228,180,' + a + ')');
+        g.addColorStop(0.35, 'rgba(255,214,150,' + (a * 0.34) + ')');
+        g.addColorStop(1, 'rgba(255,200,130,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(sx, sy, r * 4, 0, 6.2832);
+        c.fill();
+        c.fillStyle = 'rgba(255,240,215,' + (a + 0.3) + ')';
+        c.beginPath();
+        c.arc(sx, sy, r, 0, 6.2832);
+        c.fill();
+      }
+    }
+
+    /* ---- Le quai : carrelage, nom, bancs, repère ---- */
+    function dessinerStation(c) {
+      var a = aVue;
+      if (!a) return;
+      var debut = a.pos - DEPART_QUAI, fin = a.pos + MARGE_NEZ;
+
+      var cote = a.cote;
+      var Xmur = cote * (W + PQ);
+
+      /* le carrelage : des joints verticaux tous les 1,2 m */
+      var zd = Math.ceil(Math.max(debut, x + PRES) / 1.2) * 1.2;
+      var zf = Math.min(fin, x + portee);
+      for (var z = zf; z >= zd; z -= 1.2) {
+        var d = z - x;
+        if (d < PRES) continue;
+        c.strokeStyle = gris(176, 182, 190, lumiere(d, 1));
+        c.lineWidth = Math.max(1, (f / d) * 0.012);
+        c.beginPath();
+        c.moveTo(px(Xmur, d), py(HQ, d));
+        c.lineTo(px(Xmur, d), py(HQT, d));
+        c.stroke();
+      }
+
+      /* les bancs, du plus loin au plus près */
+      var bancs = [];
+      for (var zb = debut + 14; zb < fin - 6; zb += 26) bancs.push(zb);
+      for (var ib = bancs.length - 1; ib >= 0; ib--) {
+        var db = bancs[ib] - x;
+        if (db < PRES || db > portee) continue;
+        var lb = lumiere(db, 1);
+        face(c, [[cote * (W + PQ - 1.5), HQ + 0.46, db], [cote * (W + PQ - 0.45), HQ + 0.46, db],
+                 [cote * (W + PQ - 0.45), HQ + 0.46, db + 1.8], [cote * (W + PQ - 1.5), HQ + 0.46, db + 1.8]],
+             gris(126, 104, 78, lb));
+        face(c, [[cote * (W + PQ - 1.45), HQ, db + 0.1], [cote * (W + PQ - 1.45), HQ + 0.46, db + 0.1],
+                 [cote * (W + PQ - 1.45), HQ + 0.46, db + 0.35], [cote * (W + PQ - 1.45), HQ, db + 0.35]],
+             gris(84, 70, 54, lb));
+      }
+
+      /* Le nom de la station, peint sur le mur du fond et répété le
+         long du quai — comme partout, et pour la même raison : on
+         arrive rarement en face d'une seule pancarte. Les positions
+         sont comptées depuis le point d'arrêt, et non depuis le début
+         du quai : la plus avancée doit tomber devant le pare-brise une
+         fois la rame arrêtée. */
+      for (var jn = 4; jn >= 0; jn--) {
+        var zn = a.pos + 15 - jn * 26;
+        if (zn > debut + 4 && zn < fin - 2) texteSurMur(c, a.nom, Xmur, cote, zn, 1.0);
+      }
+
+      /* ---- Le repère d'arrêt ----
+         Posé dix mètres DEVANT le point d'arrêt du nez, et non dessus :
+         un repère à hauteur du nez serait à côté de la cabine, donc
+         invisible au moment précis où l'on en a besoin. À dix mètres il
+         reste dans le pare-brise, bien lisible, quand la rame est
+         correctement arrêtée — et il n'écrase pas la vue. */
+      var dr = (a.pos + 10) - x;
+      if (dr > PRES && dr < portee) {
+        var lr = lumiere(dr, 1);
+        var juste = iQuai >= 0 && arrets[iQuai] === a && Math.abs(a.pos - x) <= tolerance();
+        var Xr = cote * (W + 0.80);
+        face(c, [[Xr, HQ, dr], [Xr, HQ + 1.9, dr],
+                 [Xr, HQ + 1.9, dr + 0.1], [Xr, HQ, dr + 0.1]],
+             gris(96, 102, 112, lr));
+        /* La marque change de couleur quand la rame est au repère. La
+           précision se récompense ; elle ne se sanctionne jamais. */
+        plaque(c, Xr, HQ + 1.18, HQ + 1.88, dr, 0.42,
+               juste ? '#F2C14E' : Reseau.ligne(ligneIdx).couleur, lr);
+        /* La barre blanche : sans elle, la plaque n'est qu'un
+           rectangle de couleur, et la couleur ne doit jamais porter
+           seule une information. */
+        plaque(c, Xr, HQ + 1.47, HQ + 1.59, dr, 0.30,
+               juste ? '#3A2A06' : '#FFFFFF', lr);
+      }
+
+    }
+
+    /* ---- La limitation de vitesse ----
+       Dessinée à part, et surtout PAS avec le quai : le panneau est
+       posé deux cent soixante mètres avant la station, c'est-à-dire
+       bien avant que le quai n'entre dans le champ. L'accrocher au
+       dessin de la station revenait à ne jamais l'afficher — il était
+       déjà derrière la rame quand la station devenait visible.
+
+       Deux exemplaires, le second à l'entrée de la zone : à soixante-dix
+       à l'heure, un panneau unique passe en moins de cinq secondes.
+       Avec les phares sur « route », on le voit venir de bien plus
+       loin — c'est la récompense concrète de les avoir allumés. */
+    function dessinerLimitation(c) {
+      if (mode !== 'precision') return;
+      var a = arrets[cible];
+      if (!a || !a.limite) return;
+      var cote = a.cote;
+      [a.pos - 262, a.pos - 232].forEach(function (z) {
+        var d = z - x;
+        if (d > PRES * 2 && d < portee) {
+          panneauChiffre(c, String(a.limite), -cote * (W - 0.14), 1.95, d,
+                         Math.max(lumiere(d, 0), 0.45));
+        }
+      });
+    }
+
+    /* Une plaque sur un mât : un quadrilatère dans le plan du mur,
+       donc étalé en profondeur de part et d'autre de celui-ci. */
+    function plaque(c, X, Ybas, Yhaut, d, demi, couleur, l) {
+      var d1 = Math.max(PRES, d - demi), d2 = d + demi;
+      c.save();
+      c.globalAlpha = Math.max(0.55, Math.min(1, l + 0.25));
+      face(c, [[X, Ybas, d1], [X, Yhaut, d1], [X, Yhaut, d2], [X, Ybas, d2]], couleur);
+      c.restore();
+    }
+
+    /* Un texte peint sur un mur vertical. On projette trois coins du
+       pavé qui le contient, et on en tire la transformation affine : le
+       texte suit alors la fuite du mur au lieu de flotter en panneau
+       devant lui. */
+    function texteSurMur(c, texte, Xmur, cote, zCentre, hauteur) {
+      if (!texte) return;
+
+      c.save();
+      c.font = '700 100px -apple-system, "Segoe UI", Roboto, sans-serif';
+      var larg100 = c.measureText(texte).width;
+      if (!(larg100 > 1)) { c.restore(); return; }
+      var largeurM = hauteur * (larg100 / 100);
+
+      /* Sur le mur de droite, l'écran se lit de loin vers près ; sur
+         celui de gauche, l'inverse. Sans ce retournement, le nom
+         s'écrirait à l'envers d'un côté sur deux. Le texte est centré
+         sur la position demandée, pour que les deux côtés se posent au
+         même endroit du quai. */
+      var demi = (cote > 0 ? 1 : -1) * largeurM / 2;
+      var d0 = (zCentre + demi) - x;
+      var d1 = (zCentre - demi) - x;
+      if (d0 < 5 || d1 < 4 || d0 > portee || d1 > portee * 1.2) { c.restore(); return; }
+
+      var Yh = HQ + 1.52;
+      var x0 = px(Xmur, d0), y0 = py(Yh, d0);
+      var x1 = px(Xmur, d1), y1 = py(Yh, d1);
+      var x2 = px(Xmur, d0), y2 = py(Yh - hauteur, d0);
+
+      c.fillStyle = gris(32, 40, 52, Math.max(lumiere(Math.min(d0, d1), 1), 0.45));
+      c.setTransform((x1 - x0) / larg100, (y1 - y0) / larg100,
+                     (x2 - x0) / 100, (y2 - y0) / 100,
+                     x0, y0);
+      c.textBaseline = 'top';
+      c.fillText(texte, 0, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.restore();
+    }
+
+    function panneauChiffre(c, texte, X, Y, d, l) {
+      var k = f / d;
+      var sx = px(X, d), sy = py(Y, d);
+      /* Un mètre et demi de diamètre : plus grand qu'un vrai panneau de
+         tunnel, et c'est délibéré. Au champ de vision d'un pare-brise,
+         un disque de soixante centimètres est illisible à quarante
+         mètres — donc illisible à l'instant où il servirait. */
+      var r = k * 0.75;
+      c.save();
+      c.beginPath(); c.arc(sx, sy, r, 0, 6.2832);
+      c.fillStyle = gris(252, 252, 252, l); c.fill();
+      c.lineWidth = Math.max(1, r * 0.22);
+      c.strokeStyle = gris(214, 69, 65, l); c.stroke();
+      c.fillStyle = gris(20, 26, 34, l);
+      c.font = '700 ' + Math.max(6, r * 1.15) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(texte, sx, sy);
+      c.restore();
+    }
+
+    /* La vitesse se voit : un assombrissement des bords qui se resserre
+       quand on accélère. Pas de flou en pixels — c'est coûteux, et
+       surtout c'est ce qui donne la nausée. Supprimé en mouvement
+       réduit. */
+    function dessinerVitesse(c) {
+      var t = Math.min(1, v / VMAX);
+      if (t < 0.12) return;
+      var g = c.createRadialGradient(cx, cy, H * (0.52 - 0.22 * t), cx, cy, H * 0.95);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,' + (0.30 * t) + ')');
+      c.fillStyle = g;
+      c.fillRect(0, 0, L, H);
+    }
+
+    /* Le montant de la cabine : un cadre sombre qui tient le pare-brise.
+       Il coûte quatre rectangles et change tout — sans lui, on regarde
+       un tunnel ; avec lui, on est dedans. */
+    function dessinerMontant(c) {
+      var e = Math.max(4, H * 0.035);
+      c.fillStyle = 'rgba(12,16,22,.92)';
+      c.fillRect(0, 0, L, e);
+      c.fillRect(0, H - e * 0.6, L, e * 0.6);
+      c.fillRect(0, 0, e * 0.8, H);
+      c.fillRect(L - e * 0.8, 0, e * 0.8, H);
+    }
+
+    function dessinerCabineVue() {
+      var c = ctx;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = '#05070A';
+      c.fillRect(0, 0, L, H);
+      dessinerTunnel(c);
+      dessinerMontant(c);
+    }
+
+    /* ================================================================
+       Le dessin — le plan de ligne
+       ================================================================ */
+
+    var planDefile = 0;
+    var planTheme = '', planEncre = null;
+
+    /* Le plan, lui, EST une pièce d'interface : il est posé sur le
+       plateau de l'application et doit donc suivre le thème, à la
+       différence du tunnel qui garde ses couleurs de matière. Un canevas
+       ne connaît pas les variables CSS : on tient donc ici les deux
+       encres, et on en change quand le thème change — pas à chaque
+       image. */
+    function encrePlan() {
+      var t = Reglages.themeActuel();
+      if (t !== planTheme) {
+        planTheme = t;
+        planEncre = (t === 'clair')
+          ? { nom: '#1B2733', passe: 'rgba(92,108,126,.9)', pastille: '#FFFFFF',
+              cerne: '#5A6B7E', dejaFait: '#B4C0CC', rame: '#C8821A', contour: '#FFFFFF' }
+          : { nom: '#E8EEF5', passe: 'rgba(150,163,178,.85)', pastille: '#FFFFFF',
+              cerne: '#14202C', dejaFait: '#93A0AE', rame: '#F2C14E', contour: '#14202C' };
+      }
+      return planEncre;
+    }
+
+    /* La géométrie du plan, calculée au même endroit pour le défilement
+       et pour le dessin : deux copies finiraient par diverger. */
+    function geometriePlan() {
+      var r = ratio();
+      var PL = plan.width, PH = plan.height;
+      var vertical = PH > PL;          /* panneau haut et étroit : en colonne */
+      var marge = 16 * r;
+      var longueur = (vertical ? PH : PL) - marge * 2;
+      var n = Math.max(1, arrets.length - 1);
+      var ecart = Math.max(30 * r, longueur / n);
+      /* En colonne, l'axe est à gauche et les noms s'écrivent à droite.
+         Couché, l'axe est posé BAS : les noms montent à la verticale
+         au-dessus de lui, et il leur faut toute la hauteur du panneau —
+         sinon « Fontaine-aux-Cerfs » devient « Fon… ». Dessous, il ne
+         reste que la place des pastilles de correspondance. */
+      return {
+        r: r, PL: PL, PH: PH, vertical: vertical, marge: marge,
+        longueur: longueur, ecart: ecart, total: ecart * n,
+        axe: vertical ? PL * 0.30 : Math.max(PH * 0.5, PH - 24 * r)
+      };
+    }
+
+    /* Quand la ligne ne tient pas dans le panneau, on la fait défiler
+       pour garder la rame en vue plutôt que d'entasser les stations
+       jusqu'à les rendre illisibles. Le lissage est au temps écoulé, et
+       non à l'image : sur un écran à 120 Hz il irait sinon deux fois
+       plus vite. */
+    function majPlanDefile(dt) {
+      var g = geometriePlan();
+      var but = borne(positionFractionnaire() * g.ecart - g.longueur * 0.42,
+                      0, Math.max(0, g.total - g.longueur));
+      planDefile += (but - planDefile) * Math.min(1, dt * 7);
+      if (Math.abs(but - planDefile) < 0.4) planDefile = but;
+    }
+
+    function dessinerPlan() {
+      var c = pctx;
+      var g = geometriePlan();
+      var r = g.r, n = arrets.length;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, g.PL, g.PH);
+
+      var l = Reseau.ligne(ligneIdx);
+      var avance = positionFractionnaire();
+      var encre = encrePlan();
+
+      function coord(i) { return g.marge + i * g.ecart - planDefile; }
+      function sx(p) { return g.vertical ? g.axe : p; }
+      function sy(p) { return g.vertical ? p : g.axe; }
+
+      /* le trait de la ligne */
+      c.strokeStyle = l.couleur;
+      c.lineWidth = 7 * r;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(sx(coord(0)), sy(coord(0)));
+      c.lineTo(sx(coord(n - 1)), sy(coord(n - 1)));
+      c.stroke();
+
+      /* la part déjà parcourue, en plus pâle : on voit d'où l'on vient */
+      c.save();
+      c.globalAlpha = 0.5;
+      c.strokeStyle = encre.dejaFait;
+      c.beginPath();
+      c.moveTo(sx(coord(0)), sy(coord(0)));
+      c.lineTo(sx(coord(avance)), sy(coord(avance)));
+      c.stroke();
+      c.restore();
+
+      var police = 11 * r;
+      var policeNormale = '600 ' + police + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+      c.font = policeNormale;
+      c.textBaseline = 'middle';
+
+      for (var i = 0; i < n; i++) {
+        var p = coord(i);
+        if (p < -g.ecart || p > (g.vertical ? g.PH : g.PL) + g.ecart) continue;
+        var a = arrets[i];
+        var ax = sx(p), ay = sy(p);
+        var passee = i < cible && i !== iQuai;
+
+        c.beginPath();
+        c.arc(ax, ay, (a.corresp.length ? 7.5 : 5.5) * r, 0, 6.2832);
+        c.fillStyle = passee ? encre.dejaFait : encre.pastille;
+        c.fill();
+        if (a.corresp.length) {
+          /* une correspondance se reconnaît à sa taille et à son
+             anneau, pas à une couleur : c'est une station où l'on
+             choisit */
+          c.lineWidth = 2.6 * r;
+          c.strokeStyle = l.couleur;
+          c.stroke();
+        }
+        if (i === n - 1) {
+          c.lineWidth = 2.4 * r;
+          c.strokeStyle = encre.rame;
+          c.beginPath();
+          c.arc(ax, ay, 10.5 * r, 0, 6.2832);
+          c.stroke();
+        }
+
+        c.save();
+        c.fillStyle = passee ? encre.passe : encre.nom;
+        if (g.vertical) {
+          c.translate(ax + 13 * r, ay);
+          c.fillText(couper(c, a.nom, g.PL - g.axe - 20 * r), 0, 0);
+        } else {
+          c.translate(ax, ay - 13 * r);
+          c.rotate(-Math.PI / 2);
+          c.fillText(couper(c, a.nom, g.axe - 15 * r), 0, 0);
+        }
+        c.restore();
+
+        /* les pastilles des autres lignes */
+        if (a.corresp.length) {
+          for (var k = 0; k < a.corresp.length; k++) {
+            var co = a.corresp[k];
+            var dec = (k - (a.corresp.length - 1) / 2) * 16 * r;
+            var bx = g.vertical ? g.axe - 15 * r : ax + dec;
+            var by = g.vertical ? ay + dec : g.axe + 16 * r;
+            c.beginPath();
+            c.arc(bx, by, 6.5 * r, 0, 6.2832);
+            c.fillStyle = co.ligne.couleur;
+            c.fill();
+            c.fillStyle = Reseau.surCouleur(co.ligne.couleur);
+            c.font = '800 ' + (8.5 * r) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+            c.textAlign = 'center';
+            c.fillText(co.ligne.lettre, bx, by);
+            c.textAlign = 'start';
+            c.font = policeNormale;
+          }
+        }
+      }
+
+      /* la rame */
+      var pr = coord(avance);
+      c.beginPath();
+      c.arc(sx(pr), sy(pr), 9 * r, 0, 6.2832);
+      c.fillStyle = encre.rame;
+      c.fill();
+      c.lineWidth = 2.6 * r;
+      c.strokeStyle = encre.contour;
+      c.stroke();
+
+      /* la pastille de la ligne, posée au coin : la couleur n'est
+         jamais seule à dire de quelle ligne il s'agit */
+      c.beginPath();
+      c.arc(14 * r, 14 * r, 11 * r, 0, 6.2832);
+      c.fillStyle = l.couleur;
+      c.fill();
+      c.fillStyle = Reseau.surCouleur(l.couleur);
+      c.font = '800 ' + (13 * r) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+      c.textAlign = 'center';
+      c.fillText(l.lettre, 14 * r, 14.5 * r);
+      c.textAlign = 'start';
+    }
+
+    function couper(c, texte, largeur) {
+      if (largeur < 10 || c.measureText(texte).width <= largeur) return texte;
+      var t = texte;
+      while (t.length > 1 && c.measureText(t + '…').width > largeur) t = t.slice(0, -1);
+      return t + '…';
+    }
+
+    /* Où en est la rame, en « numéro de station à virgule » : c'est ce
+       qui fait avancer le point sur le plan entre deux stations. */
+    function positionFractionnaire() {
+      if (arrets.length < 2) return 0;
+      var i = Math.max(0, cible - 1);
+      var a = arrets[i], b = arrets[i + 1];
+      if (!b) return i;
+      return i + borne((x - a.pos) / Math.max(1, b.pos - a.pos), 0, 1);
+    }
+
+    /* ================================================================
+       Vie du jeu
+       ================================================================ */
+
+    function dessiner() {
+      dessinerCabineVue();
+      dessinerPlan();
+      majPlanTexte(false);
+    }
+
+    /* « arreter » veut dire « fais taire », pas « meurs » : on l'appelle
+       aussi quand la page passe en arrière-plan ou quand un panneau
+       s'ouvre, et le jeu reste utilisable tel quel. */
+    function arreter() {
+      if (sons) { sons.arreter(); sons = null; }
+      doigtManip = false;
+    }
+
+    function reprendre() {
+      if (!sons && Son.actif()) sons = Son.conduite();
+    }
+
+    function surReseauChange() {
+      /* Le réseau a changé sous les pieds de la rame : plutôt que de
+         deviner ce qui reste valable, on recommence le trajet au début
+         de la ligne. Il n'y a rien à perdre — c'est tout l'intérêt d'un
+         jeu sans score. */
+      if (ligneIdx >= Reseau.lignes().length) ligneIdx = 0;
+      construireTrajet(ligneIdx, 0, Reseau.ligne(ligneIdx).stations.length - 1);
+    }
+
+    /* Le clavier hors de la manette : les flèches conduisent même quand
+       le focus est ailleurs, et l'espace manœuvre les portes. On ne
+       touche à rien dès qu'un champ ou un panneau a la main. */
+    function surClavier(e) {
+      if (e.defaultPrevented) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ||
+                t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (t === manip) return;                    /* déjà traité */
+
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        prendreLaMain();
+        definirCran(cran + (e.key === 'ArrowUp' ? 1 : -1));
+        e.preventDefault();
+      } else if (e.key === ' ' || e.key === 'Spacebar') {
+        if (t && t.tagName === 'BUTTON') return;  /* l'espace est son clic */
+        basculerPortes();
+        e.preventDefault();
+      } else if (e.key === 'k' || e.key === 'K') {
+        klaxonner();
+      }
+    }
+
+    function surFermerTrajet() { document.getElementById('panneau-trajet').close(); }
+
+    /* ---- Mise en route ---- */
+    construire();
+    mode = Reglages.mode();
+    trajetParDefaut();
+    mesurer();
+    majManip();
+    majCommandes();
+
+    document.addEventListener('keydown', surClavier);
+    document.getElementById('btn-partir').addEventListener('click', partir);
+    document.getElementById('btn-fermer-trajet').addEventListener('click', surFermerTrajet);
+
+    jeu.pas = function (dt) { reprendre(); pas(dt); };
+    jeu.dessiner = dessiner;
+    jeu.mesurer = mesurer;
+    jeu.arreter = arreter;
+    jeu.reseauChange = surReseauChange;
+    jeu.modeChange = function (m) { mode = m; majChoix(); };
+    jeu.detruire = function () {
+      arreter();
+      document.removeEventListener('keydown', surClavier);
+      document.getElementById('btn-partir').removeEventListener('click', partir);
+      document.getElementById('btn-fermer-trajet').removeEventListener('click', surFermerTrajet);
+    };
+    return jeu;
+  }
+
+  Jeux.metro = {
+    nom: 'Métro',
+    description: 'Conduire une rame de métro',
+    vignette: vignette,
+    creer: creer
+  };
+})(window);

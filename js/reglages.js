@@ -1,0 +1,198 @@
+/* reglages.js — les réglages, communs à tous les jeux.
+
+   Quatre, et pas davantage : le mode de conduite, le son, le mouvement,
+   le thème. On les règle une fois, tranquillement, avant de tendre
+   l'appareil — jamais pendant. C'est pourquoi app.js met le jeu en
+   pause tant que ce panneau est ouvert.
+
+   ---- Le mode de conduite, et pourquoi il est à part ----
+
+   Le mode est le seul réglage qui se change aussi SANS passer par ici :
+   poser le doigt sur le manipulateur en Promenade fait passer en
+   Conduite immédiatement, et une flèche du clavier fait la même chose.
+   C'est voulu, et c'est même le point le plus délicat de toute
+   l'application.
+
+   Fun'On s'ouvre en Promenade : personne ne doit buter sur la manette
+   en arrivant. Mais le mode le plus accueillant est aussi celui qui
+   cache la fonction centrale — si on ne découvre jamais qu'on peut
+   conduire, l'application redevient une vidéo, et elle décrochera en
+   cinq minutes comme tout le reste. Le geste naturel est donc le
+   chemin : on prend la main en touchant la manette, pas en ouvrant un
+   panneau.
+
+   D'où la séparation, qui se lit dans la mémoire : « funon.mode » est
+   le mode qu'on RETROUVE en ouvrant l'application, et seul ce panneau
+   l'écrit. Le mode en cours, lui, vit dans le jeu et change sous les
+   doigts sans rien enregistrer. Prendre la main doit pouvoir se
+   regretter. */
+(function (global) {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+
+  var MODES = ['promenade', 'conduite', 'precision'];
+
+  var reglages = {
+    son: 'eteint',          /* éteint par défaut, toujours */
+    mouvement: 'normal',
+    theme: 'appareil'
+  };
+
+  var modeInitial = 'promenade';   /* le mode par défaut, et c'est un choix */
+  var auChangement = null;
+
+  function mouvementReduitSysteme() {
+    return !!(global.matchMedia &&
+      global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function valide(v, liste, defaut) {
+    return liste.indexOf(v) >= 0 ? v : defaut;
+  }
+
+  function charger() {
+    var garde = Memoire.lireObjet('reglages') || {};
+
+    /* « Mouvement réduit » ne peut pas vouloir dire « enlève le
+       mouvement » : un trajet est fait de mouvement, il ne resterait
+       rien. On en fait donc un défaut, pas une interdiction — le
+       réglage démarre sur « réduit », et la personne reste libre de le
+       remonter. Un réglage déjà enregistré l'emporte : c'est un choix
+       explicite, la préférence système ne l'est pas. */
+    var mouvementDefaut = mouvementReduitSysteme() ? 'reduit' : 'normal';
+
+    reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'eteint');
+    reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
+    reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
+
+    modeInitial = valide(Memoire.lire('mode', ''), MODES, 'promenade');
+
+    Son.regler(reglages.son);
+    appliquerTheme(reglages.theme);
+    return reglages;
+  }
+
+  function enregistrer() {
+    Memoire.ecrireObjet('reglages', {
+      son: reglages.son,
+      mouvement: reglages.mouvement,
+      theme: reglages.theme
+    });
+  }
+
+  function courant() { return reglages; }
+  function mouvementReduit() { return reglages.mouvement === 'reduit'; }
+
+  /* Le mode trouvé en ouvrant l'application. Le jeu en fait son mode de
+     départ, puis mène sa vie. */
+  function mode() { return modeInitial; }
+
+  function definirMode(m) {
+    modeInitial = valide(m, MODES, 'promenade');
+    Memoire.ecrire('mode', modeInitial);
+  }
+
+  /* ---- Le thème ----
+     Trois états et non deux : « comme l'appareil » est le défaut, et il
+     doit rester atteignable après coup — quelqu'un qui a essayé le
+     thème clair une fois ne doit pas y être enfermé. Le bouton de
+     l'en-tête, lui, ne fait que basculer entre clair et sombre : c'est
+     le geste rapide, et il pose un choix explicite. */
+  function themeActuel() {
+    if (reglages.theme === 'clair' || reglages.theme === 'sombre') return reglages.theme;
+    return (global.matchMedia && global.matchMedia('(prefers-color-scheme: light)').matches)
+      ? 'clair' : 'sombre';
+  }
+
+  function appliquerTheme(choix) {
+    reglages.theme = valide(choix, ['appareil', 'clair', 'sombre'], 'appareil');
+    if (reglages.theme === 'appareil') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = reglages.theme;
+
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = themeActuel() === 'clair' ? '#EEF2F6' : '#1D2733';
+  }
+
+  function definirTheme(choix) {
+    appliquerTheme(choix);
+    enregistrer();
+    cocher('theme', reglages.theme);
+    if (auChangement) auChangement(reglages);
+  }
+
+  /* ---- Le panneau ---- */
+
+  function cocher(nomGroupe, valeur) {
+    var cases = document.querySelectorAll('input[name="' + nomGroupe + '"]');
+    for (var i = 0; i < cases.length; i++) {
+      cases[i].checked = (cases[i].value === valeur);
+    }
+  }
+
+  function remplir() {
+    cocher('mode', modeInitial);
+    cocher('son', reglages.son);
+    cocher('mouvement', reglages.mouvement);
+    cocher('theme', reglages.theme);
+  }
+
+  function surChangement(e) {
+    var cible = e.target;
+    if (!cible || cible.tagName !== 'INPUT' || !cible.checked) return;
+
+    if (cible.name === 'mode') {
+      definirMode(cible.value);
+    } else if (cible.name === 'son') {
+      reglages.son = cible.value;
+      /* Le geste qui coche « doux » est lui-même le geste qui autorise
+         le son : c'est le bon moment pour réveiller le contexte audio. */
+      Son.reveiller();
+      Son.regler(reglages.son);
+      enregistrer();
+    } else if (cible.name === 'mouvement') {
+      reglages.mouvement = cible.value;
+      enregistrer();
+    } else if (cible.name === 'theme') {
+      appliquerTheme(cible.value);
+      enregistrer();
+    } else {
+      return;
+    }
+
+    if (auChangement) auChangement(reglages);
+  }
+
+  function ouvrir() {
+    remplir();
+    $('panneau-reglages').showModal();
+  }
+
+  function brancher(quand) {
+    auChangement = quand || null;
+
+    var panneau = $('panneau-reglages');
+    panneau.addEventListener('change', surChangement);
+
+    $('btn-essai').addEventListener('click', function () {
+      /* Si le son est éteint, l'essai ne doit pas le rallumer en
+         douce : on n'a alors rien à faire entendre. */
+      Son.reveiller();
+      Son.essai();
+    });
+
+    $('btn-fermer-reglages').addEventListener('click', function () { panneau.close(); });
+  }
+
+  global.Reglages = {
+    charger: charger,
+    courant: courant,
+    mouvementReduit: mouvementReduit,
+    mode: mode,
+    definirMode: definirMode,
+    themeActuel: themeActuel,
+    definirTheme: definirTheme,
+    brancher: brancher,
+    ouvrir: ouvrir
+  };
+})(window);

@@ -1,0 +1,286 @@
+# Fun'On
+
+**Des jeux, sans rien installer.** Le premier : conduire une rame de métro sur
+un réseau inventé — avec un but, un trajet qui avance, et un réseau qu'on
+renomme et qu'on retrouve en revenant. Sans publicité, sans score, et sans
+possibilité de perdre.
+
+→ <https://julienverstraet.github.io/funon/>
+
+Cinquième application de la suite **Com'Pass**, après
+[Pictool](https://julienverstraet.github.io/pictool/) (fabriquer et imprimer
+des supports visuels), [Com'On](https://julienverstraet.github.io/comon/)
+(parler avec des pictogrammes),
+[Time'On](https://julienverstraet.github.io/timeon/) (montrer le temps qui
+reste) et [Calm'On](https://julienverstraet.github.io/calmon/) (trois jouets à
+toucher).
+
+**Fun'On n'est pas « le jeu du métro », c'est l'application de jeux.** Le métro
+est le premier ; l'architecture en attend d'autres.
+
+## Pourquoi ce jeu-là
+
+Calm'On a été testé auprès de plusieurs personnes. Le résultat, rapporté tel
+quel : *dans l'ensemble ils aiment les applications, mais pour certains cela
+les a intrigué cinq minutes puis plus d'intérêt.*
+
+Ce n'est pas un défaut de Calm'On, c'est son diagnostic. Ses trois jouets n'ont
+ni but, ni progression, ni mémoire — c'est la définition d'un jouet sensoriel,
+et pour sa fonction réelle, l'apaisement, cinq minutes d'engagement sont une
+réussite. Mais cela veut dire que Calm'On ne peut pas être l'application vers
+laquelle on revient.
+
+Fun'On a les trois choses qui lui manquent :
+
+| | Calm'On | Fun'On |
+|---|---|---|
+| Un but | aucun, volontairement | arriver au terminus |
+| Une progression | aucune | le trajet avance, il reste *n* stations |
+| Quelque chose qui reste | rien entre deux visites | le réseau qu'on a nommé |
+
+Et le métro parce que c'est un centre d'intérêt partagé par beaucoup de
+personnes autistes — constat de terrain, pas supposition. L'intérêt porte
+rarement sur le train seul : il porte sur le **système**, les lignes, les
+correspondances, l'ordre des stations. D'où un jeu qui donne la main sur le
+réseau, et pas seulement sur la rame.
+
+Des jeux de métro existent déjà en navigateur ; aucun n'était utilisable ici.
+Les uns tournent sur des plateformes saturées de publicités, les autres font
+**gérer** un réseau sous pression — les voyageurs s'accumulent, on perd — ce
+qui est exactement l'inverse du besoin. Le trou n'était donc pas « un jeu de
+métro », c'était **un trajet calme, sans publicité, sans installation, sans
+échec possible.**
+
+## On ne peut pas perdre
+
+C'est la propriété centrale, et elle n'est jamais négociée « pour ajouter un
+peu d'enjeu » :
+
+- **ni score, ni chronomètre, ni échec, ni message d'erreur ;**
+- **les portes s'ouvrent même mal arrêté.** La précision se récompense — un
+  voyant, le repère qui change de couleur — elle ne se sanctionne jamais, et on
+  peut toujours repartir doucement pour se recaler ;
+- dépasser une limitation de vitesse n'allume qu'un voyant ;
+- on ne peut pas tamponner le heurtoir : au terminus, un frein d'arrivée
+  reprend la main dans les derniers mètres, et il le dit ;
+- rien ne se déverrouille, rien ne se gagne.
+
+## Conduire
+
+Deux zones, toujours visibles ensemble : la **cabine** — le pare-brise sur le
+tunnel, et sous lui le tableau de bord — et le **plan de la ligne**, sur le
+côté en paysage, en dessous en portrait. Le plan indique toujours deux choses
+en clair : **la prochaine station**, et **combien il en reste** jusqu'au
+terminus.
+
+Le tableau de bord, par ordre d'importance :
+
+| Commande | Rôle |
+|---|---|
+| **Manipulateur** | une seule manette : vers le haut on tracte, vers le bas on freine, crantée des deux côtés, point mort au centre |
+| **Portes** | ouvre et ferme ; n'agit qu'à l'arrêt le long d'un quai |
+| **Avertisseur** | le klaxon — sans aucune utilité de jeu, et c'est exactement pourquoi il est là |
+| **Phares** | veilleuse, phares, route : ils éclairent le tunnel plus ou moins loin |
+| **Vitesse** | chiffrée et visuelle |
+| **Repère** | où le nez de la rame se trouve par rapport à la marque d'arrêt |
+| **Voyants** | à quai, au repère, portes, frein d'arrivée |
+
+**Pourquoi l'avertisseur.** Un relecteur pressé le supprimerait comme inutile.
+Un bouton dont l'effet est immédiat, sonore, sans conséquence et entièrement à
+la main du joueur est souvent le premier élément appropriable d'une interface.
+Il ne sert à rien dans le trajet ; il sert à découvrir qu'on a prise sur la
+machine.
+
+## Les trois modes
+
+Réglables à tout moment, et aucun n'est présenté comme supérieur aux autres.
+**Pas de déverrouillage, pas de progression entre les modes.**
+
+- **Promenade** — la rame conduit seule et s'arrête d'elle-même aux quais. Il
+  reste à ouvrir les portes, klaxonner, allumer les phares. Pour qui veut le
+  trajet sans la charge. *C'est le mode par défaut.*
+- **Conduite** — la manette répond, la zone d'arrêt est large et indulgente.
+- **Précision** — zone d'arrêt étroite, et des limitations de vitesse
+  signalées dans le tunnel.
+
+**Le risque du mode par défaut, et comment il est traité.** Ouvrir sur
+*Conduite* ferait buter d'emblée une partie des gens sur la manette. Mais le
+mode le plus accueillant est aussi celui qui cache la fonction centrale : si on
+ne découvre jamais qu'on peut conduire, l'application redevient une vidéo, et
+elle décrochera en cinq minutes. D'où trois exigences, qui ne sont pas des
+détails de confort :
+
+1. **le manipulateur reste visible en Promenade** — ni masqué, ni grisé. Il
+   bouge même tout seul : on voit ce qu'il fait ;
+2. **le toucher prend la main**, immédiatement, sans confirmation à valider ni
+   réglage à aller chercher. Au clavier, une flèche fait la même chose ;
+3. **on revient en arrière aussi facilement**, depuis la cabine.
+
+Autrement dit : les trois modes ne sont pas trois réglages dans un panneau,
+c'est une seule manette dont on s'empare quand on veut. Le panneau ne fixe que
+le mode qu'on retrouve en ouvrant l'application.
+
+## Le réseau est à vous
+
+Le réseau livré est **inventé** : trois lignes, vingt stations, des noms
+plausibles en français — *Trois Pigeons*, *Clos Mûrier*, *Pont de Tuile*,
+*Haute-Garenne*. Il ne reproduit aucun réseau réel, ni par son tracé, ni par sa
+charte, ni par un enchaînement de stations qui le désignerait. Les plans de
+métro réels sont des œuvres graphiques protégées ; en copier un n'était pas
+envisageable, et la solution s'est révélée meilleure que le problème.
+
+**Tout y est modifiable** : renommer une station, renommer une ligne, changer
+sa couleur, ajouter une station, en retirer une, changer l'ordre. Un réseau
+qu'on a nommé soi-même vaut mieux qu'une copie d'un vrai — et c'est précisément
+ce qui reste entre deux visites.
+
+**Les correspondances se fabriquent toutes seules** : une station est
+identifiée par son nom, donc donner à une station le nom d'une station d'une
+autre ligne crée la correspondance. L'éditeur l'affiche dès que c'est le cas.
+C'est là, aux correspondances, que se trouve la vraie décision du joueur —
+changer de ligne, ou continuer.
+
+**Une ligne n'est jamais identifiée par sa seule couleur** : elle porte aussi
+une lettre, affichée partout où la couleur l'est. Les couleurs étant
+modifiables, cette règle compte ici double.
+
+## Les réglages
+
+Quatre, et pas davantage : le **mode de conduite**, le **son**, le
+**mouvement**, le **thème**. On les règle une fois, tranquillement, avant de
+tendre l'appareil — jamais pendant. Le jeu est en pause tant que le panneau est
+ouvert.
+
+## Sécurité : mouvement, lumière, son
+
+Cette application bouge, contrairement aux autres de la suite. Trois risques,
+dont deux ne se voient pas en l'essayant cinq minutes sur un bureau.
+
+**Le mouvement.** Un tunnel qui défile peut donner la nausée, et le public
+concerné y est souvent plus sensible. `prefers-reduced-motion` est respecté, et
+un réglage explicite — *Mouvement : réduit* — calme la paroi, atténue les
+lampes et supprime l'assombrissement de vitesse. Il n'y a **aucun flou de
+vitesse en pixels** : c'est coûteux, et c'est précisément ce qui donne la
+nausée.
+
+**La lumière.** Les lampes de service qui défilent sont un clignotement.
+Au-delà de **trois éclats par seconde** on entre dans le seuil photosensible de
+la règle WCAG 2.3.1, avec un risque réel de crise. Le piège est qu'un
+espacement correct à faible vitesse devient dangereux à grande vitesse : **leur
+espacement est donc calculé en temps, pas seulement en distance**, et doublé
+d'un plancher en mètres. Au plus rapide, cela fait moins d'un éclat par
+seconde. À vérifier en comptant, jamais à l'œil.
+
+**Le son.** Éteint par défaut, et la chaîne audio est celle de Calm'On, reprise
+telle quelle : **un limiteur avant tout le reste**, un gain de sortie fixé dans
+le code, un nombre de voix plafonné, aucune attaque sous dix millisecondes. Le
+danger n'est pas une voix trop forte, c'est leur somme — et Fun'On en empile
+plus que Calm'On : roulement, moteur, freinage, avertisseur et carillon
+d'annonce peuvent jouer ensemble, précisément à l'arrivée au quai.
+
+> **Une page web ne commande pas le volume de l'appareil.** Le plafond borne le
+> signal, pas le niveau à l'oreille. C'est une précaution réelle, pas une
+> garantie — d'où le bouton d'essai, et d'où le son éteint par défaut.
+
+## Vie privée
+
+- **Aucun compte**, aucun identifiant, aucune inscription.
+- **Aucune donnée ne sort de l'appareil** : pas de traceur, pas de mesure
+  d'audience, pas de serveur.
+- **Aucune publicité**, et aucun lien sortant depuis l'aire de jeu.
+- **Aucune dépendance extérieure** : pas de bibliothèque tierce, pas de police
+  téléchargée, pas de CDN, aucun appel réseau une fois la page chargée. Tout
+  est dessiné par le code.
+
+Ce qui est gardé l'est dans le `localStorage` du navigateur, préfixé `funon.` :
+
+| Clé | Contenu |
+|---|---|
+| `funon.reseau` | les lignes, leurs couleurs, leurs stations, dans l'ordre |
+| `funon.mode` | promenade, conduite ou précision |
+| `funon.reglages` | son, mouvement, thème |
+| `funon.dernier` | le dernier jeu ouvert |
+
+**Attention au quota partagé.** Les cinq applications de la suite sont servies
+depuis la même origine `julienverstraet.github.io` : elles partagent **un seul
+`localStorage` d'environ 5 Mo et un seul quota**. Un réseau de quelques
+dizaines de stations ne pèse rien, mais `memoire.js` attrape l'échec d'écriture
+et **le dit** dans un bandeau, plutôt que de laisser croire qu'un réseau est
+enregistré alors qu'il ne l'est pas.
+
+## Plein écran
+
+Le bouton de plein écran est **masqué là où il ne marche pas**, plutôt
+qu'offert sans effet : sur iPhone, `requestFullscreen` n'existe pas — Safari ne
+l'autorise que pour les vidéos. Le chemin de remplacement y est **« Ajouter à
+l'écran d'accueil »** : la page s'ouvre alors sans habillage de navigateur. Ce
+n'est pas une installation — rien ne passe par un magasin, et l'application
+marche à l'identique sans ce raccourci.
+
+## Accessibilité
+
+- **Commandes d'au moins 44 × 44 px** : ce sont des cibles qu'on manipule en
+  mouvement, pas des boutons de formulaire.
+- **Jamais la couleur seule.** Une ligne porte sa lettre ; un voyant allumé
+  change de couleur *et* de libellé.
+- **Le tableau de bord est lisible dans les deux thèmes**, sombre et clair.
+- **Clavier** : les flèches manœuvrent la manette, l'espace les portes, `K`
+  l'avertisseur. En Promenade, une flèche prend la main — la prise en main
+  n'est pas réservée au doigt. Le manipulateur est un `role="slider"` avec sa
+  valeur dite en français : *traction 2*, *point mort*, *freinage 3*.
+- **Les canevas portent un nom qui dit l'état** — la ligne, la prochaine
+  station, le nombre restant — mis à jour à chaque station et non à chaque
+  image. La prochaine station et le compte restant sont en plus du **vrai
+  texte**, au-dessus du plan.
+
+## Les fichiers
+
+Aucune étape de construction, aucun cadriciel, aucune dépendance. Du
+JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
+
+| Fichier | Rôle |
+|---|---|
+| `index.html` | la page, les panneaux, les icônes en SVG |
+| `css/app.css` | la palette, les thèmes, la mise en page |
+| `js/memoire.js` | ce qui est gardé, et ce qu'on fait quand l'écriture échoue |
+| `js/son.js` | la chaîne audio et son limiteur |
+| `js/reglages.js` | les quatre réglages |
+| `js/reseau.js` | le réseau et son éditeur |
+| `js/metro.js` | le jeu du métro, et lui seul |
+| `js/app.js` | le sélecteur de jeux, la boucle, le thème |
+
+**Le contrat des jeux** est décrit en tête de `js/app.js` : un jeu se déclare
+dans le registre `Jeux`, reçoit un élément vide et y construit ce dont il a
+besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
+
+**Deux pièges à ne pas réintroduire**, documentés dans le code :
+
+- **la position vient du temps écoulé, jamais du nombre d'images.** Une rame
+  dont l'avance est incrémentée à chaque image roule deux fois plus vite sur un
+  écran à 120 Hz ;
+- **une rame ne rattrape pas le temps perdu.** C'est l'inverse de Time'On : un
+  minuteur doit se resynchroniser sur l'horloge quand l'onglet revient au
+  premier plan, une rame doit reprendre où elle en était — sinon elle se
+  téléporte de trois stations.
+
+## Mise en ligne
+
+`git push` sur `main` : GitHub Pages publie tout seul.
+
+**À ne pas oublier** : GitHub Pages sert les fichiers avec
+`Cache-Control: max-age=600`. Sans numéro de version, une mise en ligne
+s'affiche cassée pendant dix minutes pour qui a déjà visité le site. Donc
+`?v=N` sur la feuille de style **et sur tous les scripts**, le même numéro
+partout, incrémenté d'un coup à chaque mise en ligne.
+
+## Licence
+
+Le code de ce dépôt est sous licence **MIT**, au nom de Julien Verstraet — voir
+[LICENSE](LICENSE). N'importe qui peut l'utiliser, l'héberger, le modifier et
+le redistribuer, sans rien demander ni rien devoir ; en contrepartie il est
+fourni sans garantie.
+
+Fun'On ne dépend de **rien d'extérieur** : aucun pictogramme, aucune
+bibliothèque tierce, aucune police téléchargée, aucun appel réseau une fois la
+page chargée. Le réseau livré est inventé et ne reproduit aucun réseau réel.
+Tout le dépôt est couvert par cette seule licence.

@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D2733">
+<meta name="description" content="Fun'On : des jeux sans installation. Le premier, conduire une rame de métro sur un réseau inventé que l'on peut renommer et agrandir. Aucun compte, aucune donnée qui sort de l'appareil, aucune publicité.">
+<title>Fun'On</title>
+
+<!-- Logo de Fun'On dans l'onglet : un SVG en ligne, donc pas de fichier à
+     charger et un rendu net à toutes les tailles. Il fonctionne aussi au
+     double-clic, en file://, où un fichier d'icône séparé peut être refusé. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%23D64541%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FFB38A%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27url(%23g)%27/%3E%3Crect x=%278.5%27 y=%276.4%27 width=%2715%27 height=%2715.4%27 rx=%275.2%27 fill=%27white%27/%3E%3Crect x=%2710.9%27 y=%278.9%27 width=%2710.2%27 height=%275.8%27 rx=%272.2%27 fill=%27%23D64541%27/%3E%3Ccircle cx=%2712.7%27 cy=%2718.5%27 r=%271.45%27 fill=%27%23D64541%27/%3E%3Ccircle cx=%2719.3%27 cy=%2718.5%27 r=%271.45%27 fill=%27%23D64541%27/%3E%3Crect x=%276.8%27 y=%2724.1%27 width=%2718.4%27 height=%271.9%27 rx=%27.95%27 fill=%27white%27/%3E%3C/svg%3E">
+
+<!-- « Ajouter à l'écran d'accueil » : en mode autonome, la page s'ouvre sans
+     aucun habillage de navigateur. C'est le seul chemin vers le plein écran
+     sur iPhone, où requestFullscreen n'existe pas. Ce n'est pas une
+     installation : rien ne passe par un magasin, et l'application marche à
+     l'identique sans ce raccourci. -->
+<link rel="manifest" href="manifeste.webmanifest?v=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fun'On">
+<link rel="apple-touch-icon" href="icone-180.png?v=1">
+
+<!-- Le numéro de version force le navigateur à recharger le fichier quand il
+     change, au lieu de garder celui qu'il a en cache. GitHub Pages sert les
+     fichiers avec Cache-Control: max-age=600 : sans ce numéro, une mise en
+     ligne s'affiche cassée pendant dix minutes pour qui a déjà visité le site.
+     Même numéro sur la feuille de style et sur tous les scripts, en bas de
+     page : à incrémenter partout d'un coup à chaque mise en ligne. Calm'On a
+     déjà livré une fois du CSS neuf contre du JS ancien faute de l'avoir
+     fait. -->
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+
+<!-- ===== En-tête : tout ce qui s'adresse à celui qui prépare, en haut, en
+     retrait des commandes. La cabine, elle, occupe tout le reste. ===== -->
+<header class="entete">
+  <div class="marque">
+    <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="funon-fond" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#D64541"/>
+          <stop offset="1" stop-color="#FFB38A"/>
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill="url(#funon-fond)"/>
+      <rect x="8.5" y="6.4" width="15" height="15.4" rx="5.2" fill="#fff"/>
+      <rect x="10.9" y="8.9" width="10.2" height="5.8" rx="2.2" fill="#D64541"/>
+      <circle cx="12.7" cy="18.5" r="1.45" fill="#D64541"/>
+      <circle cx="19.3" cy="18.5" r="1.45" fill="#D64541"/>
+      <rect x="6.8" y="24.1" width="18.4" height="1.9" rx=".95" fill="#fff"/>
+    </svg>
+    <span class="marque-nom">Fun'On<small>conduire et construire</small></span>
+  </div>
+
+  <!-- Com'Pass : l'accueil de la suite, d'où l'on atteint aussi les autres
+       applications. Le title dit où le lien emmène. -->
+  <a class="lien-compass" href="https://julienverstraet.github.io/"
+     aria-label="Com'Pass, l'accueil des applications"
+     title="Com'Pass, l'accueil des applications : de là, on rejoint aussi Pictool, pour fabriquer des supports visuels, Com'On, pour parler avec des images, Time'On, pour montrer le temps qui reste, et Calm'On, pour se poser">
+    <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="compass-fond" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#A73A64"/>
+          <stop offset=".5" stop-color="#6B4FD0"/>
+          <stop offset="1" stop-color="#52C6EA"/>
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill="url(#compass-fond)"/>
+      <path d="M11.5 22.3 L9 28.8 L16.3 23.4 Z" fill="#fff"/>
+      <circle cx="16" cy="14.8" r="9.3" fill="#fff"/>
+      <path d="M20.24 10.56 L17.48 16.28 L14.52 13.32 Z" fill="#ED8B00"/>
+      <path d="M11.76 19.04 L17.48 16.28 L14.52 13.32 Z" fill="#1C9C4D"/>
+    </svg>
+    <span>Com'Pass</span>
+  </a>
+
+  <button type="button" class="btn-entete" id="btn-theme" aria-label="Passer en thème clair">
+    <svg id="icone-soleil" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="4.6" fill="currentColor"/>
+      <path d="M12 1.6v3.1M12 19.3v3.1M1.6 12h3.1M19.3 12h3.1M4.7 4.7l2.2 2.2M17.1 17.1l2.2 2.2M19.3 4.7l-2.2 2.2M6.9 17.1l-2.2 2.2"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <svg id="icone-lune" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false" hidden>
+      <path d="M20.5 15.2A9 9 0 0 1 8.8 3.5a9 9 0 1 0 11.7 11.7Z" fill="currentColor"/>
+    </svg>
+  </button>
+
+  <!-- Plein écran : masqué là où il ne marche pas, plutôt qu'offert sans
+       effet. Sur iPhone, document.fullscreenEnabled renvoie false — Safari
+       n'y autorise le plein écran que pour les vidéos. Le chemin de
+       remplacement y est « ajouter à l'écran d'accueil ». -->
+  <button type="button" class="btn-entete" id="btn-plein" aria-label="Plein écran" hidden>
+    <svg id="icone-plein" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <svg id="icone-reduit" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false" hidden>
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+
+  <button type="button" class="btn-entete" id="btn-reglages" aria-label="Réglages">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
+      <!-- Des curseurs de réglage, pas une roue dentée : à côté du soleil du
+           bouton de thème, une roue dentée se confond avec lui à cette
+           taille. -->
+      <path d="M3.4 7.5h8.2M16.8 7.5h3.8M3.4 16.5h3.8M12.4 16.5h8.2"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="14.2" cy="7.5" r="2.6" fill="currentColor"/>
+      <circle cx="9.8" cy="16.5" r="2.6" fill="currentColor"/>
+    </svg>
+  </button>
+</header>
+
+<!-- Le bandeau n'apparaît que si localStorage a refusé d'écrire. Voir
+     memoire.js : les cinq applications de la suite partagent un seul quota,
+     et croire son réseau enregistré alors qu'il ne l'est pas serait la pire
+     chose que cette application puisse faire. -->
+<div class="bandeau" id="bandeau-memoire" role="status" hidden>
+  <span id="bandeau-texte"></span>
+  <button type="button" id="bandeau-fermer" aria-label="Masquer ce message">&#10005;</button>
+</div>
+
+<!-- ===== Le sélecteur de jeux =====
+     Un seul jeu au lancement, et c'est voulu : Fun'On n'est pas « le jeu du
+     métro », c'est l'application de jeux. Un sélecteur ajouté après coup
+     obligerait à tout réécrire. Son contenu est construit par app.js, et
+     chaque vignette est dessinée par le jeu lui-même : un deuxième jeu ne
+     coûtera qu'un fichier, et aucune icône n'est téléchargée. ===== -->
+<nav class="jeux" id="jeux" aria-label="Choisir un jeu"></nav>
+
+<!-- La scène est une boîte vide : c'est le jeu qui construit ce dont il a
+     besoin dedans. Le métro y met un pare-brise, un tableau de bord et un
+     plan ; le jeu de briques y mettra tout autre chose. -->
+<main class="scene" id="scene"></main>
+
+<!-- ===================================================================
+     Les réglages
+     Quatre, et pas davantage. On les règle une fois, tranquillement,
+     avant de tendre l'appareil — jamais pendant. Chaque choix porte une
+     image autant qu'un mot : le panneau doit pouvoir se lire sans savoir
+     lire. Les images sont dessinées ici, en SVG, et non téléchargées.
+     =================================================================== -->
+<dialog class="panneau" id="panneau-reglages" aria-label="Réglages">
+  <div class="panneau-corps">
+    <h2>Réglages</h2>
+    <p class="aide">
+      À régler une fois, tranquillement, avant de s'en servir. Le jeu est en
+      pause tant que ce panneau est ouvert.
+    </p>
+
+    <fieldset class="groupe">
+      <legend>Mode de conduite</legend>
+      <div class="segments" id="seg-mode">
+        <label><input type="radio" name="mode" value="promenade"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M2 12s3.7-6.2 10-6.2S22 12 22 12s-3.7 6.2-10 6.2S2 12 2 12z"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+          </svg>promenade</span></label>
+        <label><input type="radio" name="mode" value="conduite"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 21V10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="12" cy="6.6" r="3.4" fill="currentColor"/>
+          </svg>conduite</span></label>
+        <label><input type="radio" name="mode" value="precision"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="12" r="2.6" fill="currentColor"/>
+          </svg>précision</span></label>
+      </div>
+      <p class="aide">
+        <strong>Promenade</strong> : la rame conduit seule et s'arrête d'elle-même
+        aux quais ; il reste à ouvrir les portes, klaxonner, allumer les phares.
+        <strong>Conduite</strong> : la manette répond, la zone d'arrêt est large.
+        <strong>Précision</strong> : zone d'arrêt étroite, et des limitations
+        signalées dans le tunnel.
+      </p>
+      <p class="aide">
+        Aucun n'est meilleur que les autres, et passer de l'un à l'autre ne coûte
+        rien : rien ne se déverrouille. Ce réglage fixe seulement celui qu'on
+        retrouve en ouvrant l'application — en cours de route, toucher la manette
+        suffit à prendre la main, et un bouton la rend.
+      </p>
+    </fieldset>
+
+    <fieldset class="groupe">
+      <legend>Son</legend>
+      <div class="segments" id="seg-son">
+        <label><input type="radio" name="son" value="eteint"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9.5h3.2L11.5 6v12L7.2 14.5H4z" fill="currentColor"/>
+            <path d="M15 9.5l5 5M20 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>éteint</span></label>
+        <label><input type="radio" name="son" value="doux"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9.5h3.2L11.5 6v12L7.2 14.5H4z" fill="currentColor"/>
+            <path d="M15 9.6a3.6 3.6 0 0 1 0 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>doux</span></label>
+        <label><input type="radio" name="son" value="moyen"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9.5h3.2L11.5 6v12L7.2 14.5H4z" fill="currentColor"/>
+            <path d="M15 9.6a3.6 3.6 0 0 1 0 4.8M18.2 7a7.4 7.4 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>moyen</span></label>
+      </div>
+      <div class="essai">
+        <button type="button" class="btn" id="btn-essai">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 5l12 7-12 7z" fill="currentColor"/>
+          </svg>Écouter un essai
+        </button>
+      </div>
+      <p class="aide">
+        Éteint par défaut. L'essai fait entendre le roulement, le carillon
+        d'annonce et l'avertisseur — le plus fort des trois, donc celui qu'il
+        faut avoir entendu avant. Une page web ne commande pas le volume de
+        l'appareil : au casque et à plein volume, « doux » peut rester fort. On
+        règle avant de tendre l'appareil, jamais pendant.
+      </p>
+    </fieldset>
+
+    <fieldset class="groupe">
+      <legend>Mouvement</legend>
+      <div class="segments" id="seg-mouvement">
+        <label><input type="radio" name="mouvement" value="normal"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M2 16l5-9 5 9 5-9 5 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>normal</span></label>
+        <label><input type="radio" name="mouvement" value="reduit"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M2 13.5l5-3 5 3 5-3 5 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>réduit</span></label>
+      </div>
+      <p class="aide">
+        Un tunnel qui défile peut donner la nausée. « Réduit » calme la paroi,
+        atténue les lampes et supprime l'assombrissement de vitesse. Si
+        l'appareil demande déjà moins d'animations, c'est ce réglage-là qui
+        s'applique au départ.
+      </p>
+    </fieldset>
+
+    <fieldset class="groupe">
+      <legend>Thème</legend>
+      <div class="segments" id="seg-theme">
+        <label><input type="radio" name="theme" value="appareil"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="4.5" width="18" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M8.5 20.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>appareil</span></label>
+        <label><input type="radio" name="theme" value="clair"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4.4" fill="currentColor"/>
+            <path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M5 5l1.9 1.9M17.1 17.1L19 19M19 5l-1.9 1.9M6.9 17.1L5 19"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>clair</span></label>
+        <label><input type="radio" name="theme" value="sombre"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20.5 15.2A9 9 0 0 1 8.8 3.5a9 9 0 1 0 11.7 11.7Z" fill="currentColor"/>
+          </svg>sombre</span></label>
+      </div>
+    </fieldset>
+
+    <div class="panneau-pied">
+      <button type="button" class="btn pousse" id="btn-fermer-reglages">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>Fermer
+      </button>
+    </div>
+
+    <p class="note">
+      On ne peut pas perdre : ni score, ni chronomètre, ni échec. Les portes
+      s'ouvrent même mal arrêté, et on peut toujours repartir doucement pour se
+      recaler.
+    </p>
+  </div>
+</dialog>
+
+<!-- ===================================================================
+     Le choix du trajet : une ligne, une station de départ, une
+     destination. Le sens s'en déduit — il n'y a donc pas de direction à
+     comprendre en plus.
+     =================================================================== -->
+<dialog class="panneau" id="panneau-trajet" aria-label="Choisir un trajet">
+  <div class="panneau-corps">
+    <h2>Trajet</h2>
+    <h3>La ligne</h3>
+    <div class="liste-choix" id="trajet-lignes"></div>
+    <h3>D'où l'on part</h3>
+    <div class="liste-choix" id="trajet-departs"></div>
+    <h3>Où l'on va</h3>
+    <div class="liste-choix" id="trajet-buts"></div>
+
+    <div class="panneau-pied">
+      <button type="button" class="btn marque" id="btn-partir" disabled>En route</button>
+      <button type="button" class="btn pousse" id="btn-fermer-trajet">Fermer</button>
+    </div>
+    <p class="aide">
+      En chemin, les stations marquées d'un anneau sont des correspondances : on
+      y choisit de changer de ligne ou de continuer.
+    </p>
+  </div>
+</dialog>
+
+<!-- ===================================================================
+     L'éditeur de réseau
+     Le réseau livré est inventé, et tout y est modifiable. Un réseau
+     qu'on a nommé soi-même vaut mieux qu'une copie d'un vrai — et c'est
+     lui qui reste entre deux visites.
+     =================================================================== -->
+<dialog class="panneau" id="panneau-editeur" aria-label="Le réseau">
+  <div class="panneau-corps">
+    <h2>Le réseau</h2>
+    <p class="aide">
+      Ce réseau n'existe nulle part : il est inventé, et il est à vous. Renommez
+      les stations, les lignes, changez les couleurs, ajoutez ou retirez des
+      arrêts, changez l'ordre. Tout est enregistré sur cet appareil, et sur lui
+      seul.
+    </p>
+
+    <h3>La ligne à modifier</h3>
+    <div class="liste-choix" id="editeur-lignes"></div>
+
+    <fieldset class="groupe">
+      <legend>Son nom, sa lettre, sa couleur</legend>
+      <div id="editeur-identite"></div>
+      <p class="aide">
+        La lettre est affichée partout où la couleur l'est : une ligne ne doit
+        jamais se reconnaître à sa seule couleur.
+      </p>
+    </fieldset>
+
+    <fieldset class="groupe">
+      <legend>Ses stations, dans l'ordre</legend>
+      <div id="editeur-stations"></div>
+      <p class="aide">
+        Donner à une station le nom d'une station d'une autre ligne crée une
+        correspondance : c'est tout ce qu'il y a à faire, et cela s'affiche sous
+        le nom dès que c'est le cas.
+      </p>
+    </fieldset>
+
+    <div class="panneau-pied">
+      <button type="button" class="btn" id="btn-reseau-livre">Revenir au réseau d'origine</button>
+      <button type="button" class="btn pousse" id="btn-fermer-editeur">Fermer</button>
+    </div>
+    <p class="aide">
+      En refermant, la rame repart du début de la ligne. Il n'y a rien à perdre.
+    </p>
+  </div>
+</dialog>
+
+<script src="js/memoire.js?v=1"></script>
+<script src="js/son.js?v=1"></script>
+<script src="js/reglages.js?v=1"></script>
+<script src="js/reseau.js?v=1"></script>
+<script src="js/metro.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
