@@ -78,11 +78,12 @@ Le tableau de bord, par ordre d'importance :
 | Commande | Rôle |
 |---|---|
 | **Manipulateur** | une seule manette : vers le haut on tracte, vers le bas on freine, crantée des deux côtés, point mort au centre |
-| **Portes** | ouvre et ferme ; n'agit qu'à l'arrêt le long d'un quai |
+| **Portes** | ouvre et ferme ; n'agit qu'à l'arrêt le long d'un quai. À la fermeture, une sonnerie prévient pendant cinq secondes |
 | **Avertisseur** | une trompe à trois notes — sans aucune utilité de jeu, et c'est exactement pourquoi elle est là |
 | **Phares** | veilleuse, phares, route : ils éclairent le tunnel plus ou moins loin |
 | **Vitesse** | chiffrée et visuelle |
 | **Repère** | où le nez de la rame se trouve par rapport à la marque d'arrêt |
+| **Cible** | le triangle doré de la règle : le même signe que le repère peint sur le quai |
 | **Voyants** | à quai, au repère, portes, frein d'arrivée |
 
 **Pourquoi l'avertisseur.** Un relecteur pressé le supprimerait comme inutile.
@@ -201,9 +202,17 @@ accord parfaitement droit sonne comme un orgue. Elle reste la chose la plus
 forte que le jeu produise, donc celle qu'il faut avoir écoutée avant de tendre
 l'appareil à quelqu'un.
 
-La **sonnerie des portes** se déclenche à la fermeture, jamais à l'ouverture.
-Trois notes brèves et régulières : une note isolée s'entend comme une erreur,
-trois s'entendent comme un signal.
+La **sonnerie des portes** se déclenche à la fermeture, jamais à l'ouverture, et
+les portes ne bougent pas tout de suite : elle prévient **pendant cinq
+secondes**, une note par seconde, et le bouton bat au même rythme. C'est ce que
+fait un vrai métro, et ici cela sert deux choses de plus — on entend que quelque
+chose arrive avant de le voir, et on a le temps de changer d'avis : appuyer de
+nouveau pendant l'avertissement rouvre au lieu de fermer.
+
+Une note et un battement par seconde, soit 1 Hz : trois fois sous le seuil
+photosensible, pour le son comme pour le bouton. En **mouvement réduit**, le
+bouton reste allumé au lieu de clignoter — la personne a demandé moins
+d'animations, pas moins d'avertissement.
 
 > **Une page web ne commande pas le volume de l'appareil.** Le plafond borne le
 > signal, pas le niveau à l'oreille. C'est une précaution réelle, pas une
@@ -261,6 +270,15 @@ marche à l'identique sans ce raccourci.
   mouvement, pas des boutons de formulaire.
 - **Jamais la couleur seule.** Une ligne porte sa lettre ; un voyant allumé
   change de couleur *et* de libellé.
+- **Le repère est le même signe partout** : un triangle pointe en bas, doré
+  tant qu'il reste à l'atteindre, vert une fois atteint — peint sur le mur du
+  quai, et posé au centre de la règle du tableau de bord. La ressemblance n'est
+  pas décorative : elle fait qu'il n'y a pas deux choses à apprendre mais une
+  seule, vue depuis le pare-brise ou depuis le tableau de bord. Les deux
+  changent de couleur ensemble, et le voyant « au repère » avec eux — une
+  seule fonction décide, pour que trois affichages ne se contredisent pas d'un
+  demi-mètre. Ces deux couleurs-là ne suivent pas le thème : un signal doit
+  être le même partout.
 - **Le tableau de bord est lisible dans les deux thèmes**, sombre et clair.
 - **Clavier** : les flèches manœuvrent la manette, l'espace les portes, `K`
   l'avertisseur. En Promenade, une flèche prend la main — la prise en main

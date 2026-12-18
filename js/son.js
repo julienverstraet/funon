@@ -386,27 +386,21 @@
   /* ---- Les portes ----
      À l'ouverture, un souffle d'air comprimé et rien d'autre.
 
-     À la fermeture, la SONNERIE : trois notes brèves et régulières avant
-     que les portes bougent. C'est le signal que tout le monde reconnaît
-     sans l'avoir appris, et il n'est pas décoratif — dans un métro, il
-     prévient ; ici, il récompense le geste par quelque chose de net, et
-     il annonce que la rame va pouvoir repartir.
+     À la fermeture, la SONNERIE : UNE note, franche, que le jeu répète
+     une fois par seconde pendant les cinq secondes d'avertissement. Le
+     rythme appartient au jeu et non à ce fichier — c'est lui qui sait
+     combien de temps dure l'avertissement, et c'est lui qui fait battre
+     le bouton sur la même seconde.
 
-     Trois notes et non une seule : une note isolée s'entend comme une
-     erreur, trois s'entendent comme un signal. Elles sont espacées de
-     cent soixante millisecondes, donc jamais superposées — elles ne
-     consomment qu'une voix à la fois sur les six. */
+     Deux voix empilées, la fondamentale et son octave : une note seule à
+     ce volume reste maigre, et c'est ce qui la faisait passer inaperçue.
+     L'octave coûte peu et donne le timbre perçant d'un signal de quai,
+     sans qu'il faille monter le niveau. */
   function sonnerie() {
     if (!actif() || !reveiller()) return;
-    for (var i = 0; i < 3; i++) {
-      (function (k) {
-        setTimeout(function () {
-          if (!actif() || !ctx) return;
-          placeLibre();
-          note('square', 988, 988, 0.11, 0.085);
-        }, k * 160);
-      })(i);
-    }
+    placeLibre();
+    note('square', 988, 988, 0.19, 0.20);
+    note('sine', 1976, 1976, 0.17, 0.075);
   }
 
   function portes(ouvre) {
@@ -432,9 +426,12 @@
     setTimeout(function () { c.viser(4, 0.7); }, 1200);
     setTimeout(function () { c.viser(0, 0); }, 1900);
     setTimeout(function () { c.arreter(); }, 2300);
+    /* Deux notes de la sonnerie, une seconde d'écart : c'est le rythme
+       qu'on entendra vraiment avant que les portes se ferment. */
     setTimeout(sonnerie, 2150);
-    setTimeout(annonce, 2800);
-    setTimeout(avertisseur, 3500);
+    setTimeout(sonnerie, 3150);
+    setTimeout(annonce, 3900);
+    setTimeout(avertisseur, 4600);
   }
 
   global.Son = {

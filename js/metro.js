@@ -64,6 +64,20 @@
   var DECEL_AUTO = 0.78;  /* le freinage que la Promenade s'impose */
 
   var PORTES_DUREE = 1.3; /* secondes, ouverture comme fermeture */
+
+  /* ---- L'avertissement de fermeture ----
+     Les portes ne se ferment pas sur l'appui : une sonnerie prévient
+     pendant cinq secondes, une note par seconde, et le bouton bat au même
+     rythme. C'est ce que fait un vrai métro, et ici cela sert deux choses
+     de plus — on entend que quelque chose arrive avant de le voir, et on a
+     le temps de changer d'avis, puisque appuyer de nouveau pendant
+     l'avertissement rouvre au lieu de fermer.
+
+     Une note par seconde, donc un battement à 1 Hz : très loin des trois
+     éclats par seconde du seuil photosensible, pour le son comme pour le
+     clignotement du bouton. */
+  var PORTES_AVERTISSEMENT = 5;
+  var PORTES_BATTEMENT = 1;
   var ATTENTE_QUAI = 6;   /* en Promenade, le temps d'arrêt portes fermées */
   /* À une correspondance, bien plus long. C'est là que se trouve la
      seule vraie décision du jeu — changer de ligne ou continuer — et
@@ -172,7 +186,7 @@
        accessible et la cible de 44 px, et les réinventerait moins
        bien. */
     var toile, ctx, plan, pctx, pupitre;
-    var manip, poignee, elVitesse, elLimite, elJauge, elNez, elRepereTexte;
+    var manip, poignee, elVitesse, elLimite, elJauge, elNez, elCible, elRepereTexte;
     var vAutorise, vPortes, vQuai, vFrein, vTrop, elVoyants;
     var btnPortes, btnKlaxon, btnPhares;
     var zoneChoix, planEtiquette, planStation, planReste;
@@ -462,6 +476,12 @@
       mot.textContent = 'repère';
       var regle = document.createElement('span');
       regle.className = 'regle';
+      /* La cible porte le MÊME triangle, et la même couleur, que le
+         repère peint sur le quai. C'est ce qui fait qu'on n'a pas deux
+         choses à apprendre mais une seule, vue de deux endroits. */
+      elCible = document.createElement('i');
+      elCible.className = 'cible';
+      regle.appendChild(elCible);
       elNez = document.createElement('i');
       elNez.className = 'nez';
       regle.appendChild(elNez);
@@ -703,8 +723,17 @@
     function basculerPortes() {
       if (!peutManoeuvrerPortes()) return;
       Son.reveiller();
-      if (portes === 'fermees') { portes = 'ouverture'; portesT = 0; Son.portes(true); }
-      else if (portes === 'ouvertes') fermerLesPortes();
+      if (portes === 'fermees') {
+        portes = 'ouverture'; portesT = 0;
+        Son.portes(true);
+      } else if (portes === 'ouvertes') {
+        annoncerFermeture();
+      } else if (portes === 'avertissement') {
+        /* On change d'avis, et il ne se passe rien d'autre. Rien ne se
+           perd jamais ici : un appui de trop ne doit pas condamner à
+           attendre que les portes se ferment puis se rouvrent. */
+        portes = 'ouvertes'; portesT = 0;
+      }
       attente = 0;
       majCommandes();
     }
@@ -713,11 +742,10 @@
        la Promenade qui referme d'elle-même : la sonnerie fait partie de la
        fermeture, pas du bouton. Deux chemins pour le même geste finiraient
        par diverger, et c'est l'un des deux qui serait muet. */
-    function fermerLesPortes() {
-      portes = 'fermeture';
+    function annoncerFermeture() {
+      portes = 'avertissement';
       portesT = 0;
-      Son.sonnerie();
-      Son.portes(false);
+      Son.sonnerie();          /* la première des cinq notes, tout de suite */
     }
 
     /* Les portes ne manœuvrent qu'à l'arrêt, le long d'un quai. Hors
@@ -762,6 +790,17 @@
        ================================================================ */
 
     function tolerance() { return TOLERANCE[mode] || 12; }
+
+    /* La rame est-elle arrêtée au repère de son quai ? Une seule réponse
+       pour les trois choses qui l'affichent — le voyant, la cible de la
+       règle et le triangle peint sur le quai. Trois calculs séparés
+       finiraient par se contredire d'un demi-mètre, et c'est justement le
+       demi-mètre qui intéresse celui qui vise. */
+    function auRepere() {
+      if (iQuai < 0) return false;
+      var a = arrets[iQuai];
+      return !!a && Math.abs(a.pos - x) <= tolerance();
+    }
 
     function limiteCourante() {
       var a = arrets[cible];
@@ -878,6 +917,26 @@
     }
 
     function majPortes(dt) {
+      if (portes === 'avertissement') {
+        /* Une note par seconde. On compte les secondes franchies plutôt
+           que d'accumuler un minuteur à part : à dt variable, un compteur
+           séparé dérive, et la sonnerie finit par ne plus tomber avec le
+           clignotement du bouton. */
+        var avant = Math.floor(portesT / PORTES_BATTEMENT);
+        portesT += dt;
+        if (Math.floor(portesT / PORTES_BATTEMENT) > avant &&
+            portesT < PORTES_AVERTISSEMENT) {
+          Son.sonnerie();
+        }
+        if (portesT >= PORTES_AVERTISSEMENT) {
+          portes = 'fermeture';
+          portesT = 0;
+          Son.portes(false);
+          majCommandes();
+        }
+        return;
+      }
+
       if (portes !== 'ouverture' && portes !== 'fermeture') return;
       portesT += dt;
       if (portesT < PORTES_DUREE) return;
@@ -949,7 +1008,7 @@
              fait pour qui veut le trajet sans la charge. Un trajet
              qu'un bouton arrête définitivement ne serait pas cela. */
           if (portes === 'ouvertes' && attente > ATTENTE_PORTES) {
-            fermerLesPortes();
+            annoncerFermeture();
             attente = 0;
             majCommandes();
           }
@@ -1019,8 +1078,23 @@
         elRepereTexte.textContent = '—';
       }
 
+      /* La cible de la règle et le repère peint sur le quai changent de
+         couleur ENSEMBLE, parce qu'ils disent la même chose. C'est tout
+         le propos de leur ressemblance : on apprend le triangle une fois,
+         sur le tableau de bord ou dans la cabine, et on le reconnaît dans
+         l'autre. */
+      elCible.classList.toggle('atteint', auRepere());
+
+      /* Le bouton bat à la même seconde que la sonnerie. En mouvement
+         réduit il reste allumé au lieu de clignoter : la personne a
+         demandé moins d'animations, pas moins d'avertissement. */
+      if (portes === 'avertissement') {
+        btnPortes.classList.toggle('alerte',
+          Reglages.mouvementReduit() || (portesT % PORTES_BATTEMENT) < PORTES_BATTEMENT / 2);
+      }
+
       allumer(vQuai, iQuai >= 0, false);
-      allumer(vAutorise, iQuai >= 0 && a && Math.abs(a.pos - x) <= tolerance(), false);
+      allumer(vAutorise, auRepere(), false);
       allumer(vPortes, portes !== 'fermees', true);
       allumer(vFrein, freinArrivee, true);
       allumer(vTrop, trop, true);
@@ -1033,8 +1107,12 @@
 
     function majCommandes() {
       var ouvertes = (portes === 'ouvertes' || portes === 'ouverture');
-      btnPortes.setAttribute('aria-pressed', ouvertes ? 'true' : 'false');
-      btnPortes.lastChild.textContent = ouvertes ? 'fermer' : 'ouvrir';
+      var alerte = (portes === 'avertissement');
+      btnPortes.setAttribute('aria-pressed', (ouvertes || alerte) ? 'true' : 'false');
+      /* Le mot dit ce que l'appui fera, pas où l'on en est : pendant
+         l'avertissement, appuyer annule. */
+      btnPortes.lastChild.textContent = alerte ? 'annuler' : (ouvertes ? 'fermer' : 'ouvrir');
+      if (!alerte) btnPortes.classList.remove('alerte');
       btnPhares.lastChild.textContent = ['veilleuse', 'phares', 'route'][phares];
       btnPhares.classList.toggle('actif', phares > 0);
     }
@@ -1604,7 +1682,17 @@
          du quai : la plus avancée doit tomber devant le pare-brise une
          fois la rame arrêtée. */
       for (var jn = 4; jn >= 0; jn--) {
-        var zn = a.pos + 15 - jn * 26;
+        /* Douze mètres après le point d'arrêt pour le plus avancé.
+
+           Le choix n'est pas libre : le repère est posé à dix mètres,
+           plus près de la voie, et un nom placé autour de vingt mètres se
+           projette exactement derrière lui — les deux effets, plus près
+           mais moins loin, se compensent et les deux signes tombent au
+           même endroit de l'écran. À douze mètres, le nom passe
+           franchement à droite du repère. Ce sont les deux choses qu'on
+           regarde en arrivant : elles ne doivent pas se disputer la même
+           place. */
+        var zn = a.pos + 12 - jn * 26;
         if (zn > debut + 4 && zn < fin - 2) texteSurMur(c, a.nom, Xmur, cote, zn, 1.0);
       }
 
@@ -1616,21 +1704,28 @@
          correctement arrêtée — et il n'écrase pas la vue. */
       var dr = (a.pos + 10) - x;
       if (dr > PRES && dr < portee) {
-        var lr = lumiere(dr, 1);
-        var juste = iQuai >= 0 && arrets[iQuai] === a && Math.abs(a.pos - x) <= tolerance();
+        var lr = Math.max(lumiere(dr, 1), 0.55);
+        var juste = (arrets[iQuai] === a) && auRepere();
         var Xr = cote * (W + 0.80);
-        face(c, [[Xr, HQ, dr], [Xr, HQ + 1.9, dr],
-                 [Xr, HQ + 1.9, dr + 0.1], [Xr, HQ, dr + 0.1]],
-             gris(96, 102, 112, lr));
-        /* La marque change de couleur quand la rame est au repère. La
-           précision se récompense ; elle ne se sanctionne jamais. */
-        plaque(c, Xr, HQ + 1.18, HQ + 1.88, dr, 0.42,
-               juste ? '#F2C14E' : Reseau.ligne(ligneIdx).couleur, lr);
-        /* La barre blanche : sans elle, la plaque n'est qu'un
-           rectangle de couleur, et la couleur ne doit jamais porter
-           seule une information. */
-        plaque(c, Xr, HQ + 1.47, HQ + 1.59, dr, 0.30,
-               juste ? '#3A2A06' : '#FFFFFF', lr);
+
+        /* Le mât. */
+        face(c, [[Xr, HQ, dr], [Xr, HQ + 2.3, dr],
+                 [Xr, HQ + 2.3, dr + 0.09], [Xr, HQ, dr + 0.09]],
+             gris(92, 98, 108, lr));
+
+        /* Un panneau sombre derrière le triangle. Sans lui, un repère
+           jaune posé sur un carrelage blanc et très éclairé ne se
+           détache pas — et c'est précisément contre ce mur-là qu'on le
+           regarde. */
+        plaque(c, Xr, HQ + 0.95, HQ + 2.30, dr, 0.72, '#141C26', lr);
+        plaque(c, Xr, HQ + 1.02, HQ + 2.23, dr, 0.65,
+               juste ? '#13331F' : '#2A2412', lr);
+
+        /* Le triangle, pointe en bas : il montre l'endroit. C'est la même
+           forme et la même couleur que la cible de la règle du tableau de
+           bord — on apprend le signe une fois. */
+        triangleRepere(c, Xr, dr, 0.52, HQ + 2.06, HQ + 1.12,
+                       juste ? '#4FD08A' : '#F2C14E', lr);
       }
 
     }
@@ -1658,6 +1753,25 @@
                          Math.max(lumiere(d, 0), 0.45));
         }
       });
+    }
+
+    /* Le triangle du repère, pointe en bas, dans le plan du mur. Il est
+       tracé coin par coin et non en forme toute faite : les trois sommets
+       sont à des profondeurs différentes, donc chacun a sa propre
+       projection. */
+    function triangleRepere(c, X, d, demi, Yhaut, Ybas, couleur, l) {
+      var dG = d - demi, dD = d + demi;
+      if (dG < PRES) return;
+      c.save();
+      c.globalAlpha = Math.max(0.65, Math.min(1, l + 0.3));
+      c.fillStyle = couleur;
+      c.beginPath();
+      c.moveTo(px(X, dG), py(Yhaut, dG));
+      c.lineTo(px(X, dD), py(Yhaut, dD));
+      c.lineTo(px(X, d), py(Ybas, d));
+      c.closePath();
+      c.fill();
+      c.restore();
     }
 
     /* Une plaque sur un mât : un quadrilatère dans le plan du mur,

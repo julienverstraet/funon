@@ -552,26 +552,46 @@ button { font: inherit; color: inherit; }
 .repere .regle {
   position: relative;
   flex: 1 1 auto;
-  height: 14px;
-  border-radius: 7px;
+  height: 20px;
+  border-radius: 6px;
   background: var(--ui-bord);
-  overflow: hidden;
 }
-.repere .regle::after {
-  content: "";
+
+/* ---- La cible, et le repère peint sur le quai ----
+   C'est le même signe aux deux endroits : un triangle pointe en bas,
+   doré tant qu'il reste à l'atteindre, vert une fois atteint. La
+   ressemblance n'est pas décorative — elle fait qu'il n'y a pas deux
+   choses à apprendre mais une seule, vue depuis le pare-brise ou depuis
+   le tableau de bord.
+
+   Ces deux couleurs-là ne suivent pas le thème. Un signal n'est pas un
+   élément d'interface : il doit être le même partout, et il l'est aussi
+   dans la cabine, où rien ne suit le thème. L'ombre portée lui donne le
+   liseré qu'un triangle en bordures CSS ne peut pas avoir, et sans
+   lequel le doré se perdrait sur la règle en thème clair. */
+.repere .cible {
   position: absolute;
-  left: 50%; top: 0; bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ui-bouton-bord-fort);
+  left: 50%; top: -3px;
+  margin-left: -9px;
+  width: 0; height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 13px solid #F2C14E;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .75));
 }
+.repere .cible.atteint { border-top-color: #4FD08A; }
+
+/* Le nez de la rame : une barre, pas un triangle. Ce n'est pas la même
+   chose que la cible, donc ce n'est pas la même forme — c'est ce qui
+   bouge, et il s'agit de l'amener sous le triangle. */
 .repere .nez {
   position: absolute;
-  top: 2px;
-  width: 4px; height: 10px;
-  margin-left: -2px;
+  top: 3px;
+  width: 5px; height: 14px;
+  margin-left: -2.5px;
   border-radius: 2px;
-  background: var(--ui-choisi);
+  background: var(--ui-texte);
+  box-shadow: 0 0 0 1.5px var(--plateau);
 }
 .repere .valeur {
   flex: none;
@@ -645,6 +665,18 @@ button { font: inherit; color: inherit; }
   border-color: var(--ui-choisi);
   box-shadow: inset 0 0 0 1px var(--ui-choisi);
 }
+/* Le bouton des portes pendant l'avertissement : il bat une fois par
+   seconde, au même instant que la sonnerie. Le battement est posé par le
+   code, classe par classe, et non par une animation CSS — ainsi il reste
+   accordé au son, et il peut rester allumé en continu quand la personne a
+   demandé moins d'animations. Une fois par seconde, c'est trois fois sous
+   le seuil photosensible. */
+.cmd.alerte {
+  border-color: var(--ui-note);
+  background: var(--ui-note);
+  color: #16202B;
+}
+
 .cmd:disabled {
   /* Désactivé, jamais caché : une commande qui disparaît laisse croire
      qu'elle n'existe pas. Les portes ne s'ouvrent qu'à l'arrêt, et il
