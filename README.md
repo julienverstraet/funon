@@ -79,7 +79,7 @@ Le tableau de bord, par ordre d'importance :
 |---|---|
 | **Manipulateur** | une seule manette : vers le haut on tracte, vers le bas on freine, crantée des deux côtés, point mort au centre |
 | **Portes** | ouvre et ferme ; n'agit qu'à l'arrêt le long d'un quai |
-| **Avertisseur** | le klaxon — sans aucune utilité de jeu, et c'est exactement pourquoi il est là |
+| **Avertisseur** | une trompe à trois notes — sans aucune utilité de jeu, et c'est exactement pourquoi elle est là |
 | **Phares** | veilleuse, phares, route : ils éclairent le tunnel plus ou moins loin |
 | **Vitesse** | chiffrée et visuelle |
 | **Repère** | où le nez de la rame se trouve par rapport à la marque d'arrêt |
@@ -146,10 +146,25 @@ modifiables, cette règle compte ici double.
 
 ## Les réglages
 
-Quatre, et pas davantage : le **mode de conduite**, le **son**, le
+Cinq : le **mode de conduite**, le **son**, les **annonces de station**, le
 **mouvement**, le **thème**. On les règle une fois, tranquillement, avant de
 tendre l'appareil — jamais pendant. Le jeu est en pause tant que le panneau est
 ouvert.
+
+### Les annonces de station
+
+Au choix : un **carillon**, ou une **voix** qui dit « prochaine station, Clos
+Mûrier », puis le nom de la station où l'on s'arrête et ses correspondances.
+Éteintes par défaut, comme le son.
+
+**La voix lit du texte, pas des enregistrements.** C'est tout l'intérêt ici :
+elle prononcera donc aussi bien les vingt stations livrées que le nom inventé
+il y a deux minutes dans l'éditeur. Un jeu d'annonces pré-enregistrées aurait
+été muet sur tout ce que l'application cherche justement à encourager.
+
+Les annonces sont un réglage à part du son, et ce n'est pas un oubli : la voix
+est celle de l'appareil, elle a son propre volume, et **elle ne passe pas par
+le limiteur du jeu**. Les mêler laisserait croire que « doux » la borne aussi.
 
 ## Sécurité : mouvement, lumière, son
 
@@ -175,8 +190,20 @@ seconde. À vérifier en comptant, jamais à l'œil.
 telle quelle : **un limiteur avant tout le reste**, un gain de sortie fixé dans
 le code, un nombre de voix plafonné, aucune attaque sous dix millisecondes. Le
 danger n'est pas une voix trop forte, c'est leur somme — et Fun'On en empile
-plus que Calm'On : roulement, moteur, freinage, avertisseur et carillon
-d'annonce peuvent jouer ensemble, précisément à l'arrivée au quai.
+plus que Calm'On : roulement, moteur, freinage, trompe, sonnerie des portes et
+carillon d'annonce peuvent jouer ensemble, précisément à l'arrivée au quai.
+
+La **trompe** est un accord de trois notes empilées en quartes, sur une onde
+riche passée dans un filtre qui s'ouvre avec l'attaque, et dont la hauteur
+monte de trois pour cent en soixante millisecondes avant de se poser. C'est
+cette glissade qui fait la différence entre une trompe de train et un bip : un
+accord parfaitement droit sonne comme un orgue. Elle reste la chose la plus
+forte que le jeu produise, donc celle qu'il faut avoir écoutée avant de tendre
+l'appareil à quelqu'un.
+
+La **sonnerie des portes** se déclenche à la fermeture, jamais à l'ouverture.
+Trois notes brèves et régulières : une note isolée s'entend comme une erreur,
+trois s'entendent comme un signal.
 
 > **Une page web ne commande pas le volume de l'appareil.** Le plafond borne le
 > signal, pas le niveau à l'oreille. C'est une précaution réelle, pas une
@@ -192,13 +219,24 @@ d'annonce peuvent jouer ensemble, précisément à l'arrivée au quai.
   téléchargée, pas de CDN, aucun appel réseau une fois la page chargée. Tout
   est dessiné par le code.
 
+**Et la garde sur la voix, qui n'est pas un détail.** « La synthèse vocale du
+navigateur est locale » est une approximation. Chrome expose aussi des voix
+réseau — les « Google… » — qui envoient le texte à prononcer chez Google et
+renvoient l'audio. Avec une voix pareille, le nom de chaque station traversée
+sortirait de l'appareil.
+
+Fun'On écarte donc **toute voix dont le navigateur déclare qu'elle n'est pas
+locale** (`localService === false`), quitte à n'en trouver aucune — auquel cas
+les annonces parlées sont annoncées comme indisponibles, et le carillon reste.
+Mieux vaut un carillon qu'une promesse fausse.
+
 Ce qui est gardé l'est dans le `localStorage` du navigateur, préfixé `funon.` :
 
 | Clé | Contenu |
 |---|---|
 | `funon.reseau` | les lignes, leurs couleurs, leurs stations, dans l'ordre |
 | `funon.mode` | promenade, conduite ou précision |
-| `funon.reglages` | son, mouvement, thème |
+| `funon.reglages` | son, annonces, mouvement, thème |
 | `funon.dernier` | le dernier jeu ouvert |
 
 **Attention au quota partagé.** Les cinq applications de la suite sont servies
@@ -228,6 +266,10 @@ marche à l'identique sans ce raccourci.
   l'avertisseur. En Promenade, une flèche prend la main — la prise en main
   n'est pas réservée au doigt. Le manipulateur est un `role="slider"` avec sa
   valeur dite en français : *traction 2*, *point mort*, *freinage 3*.
+- **Le nom des stations est peint sur le mur du quai**, lettre par lettre et
+  non d'un seul bloc : la projection en perspective d'un plan est une
+  homographie, pas une transformation affine, et une matrice unique fait
+  pencher le nom au lieu de le faire fuir.
 - **Les canevas portent un nom qui dit l'état** — la ligne, la prochaine
   station, le nombre restant — mis à jour à chaque station et non à chaque
   image. La prochaine station et le compte restant sont en plus du **vrai
@@ -244,7 +286,8 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 | `css/app.css` | la palette, les thèmes, la mise en page |
 | `js/memoire.js` | ce qui est gardé, et ce qu'on fait quand l'écriture échoue |
 | `js/son.js` | la chaîne audio et son limiteur |
-| `js/reglages.js` | les quatre réglages |
+| `js/voix.js` | les annonces parlées, et la garde qui écarte les voix réseau |
+| `js/reglages.js` | les cinq réglages |
 | `js/reseau.js` | le réseau et son éditeur |
 | `js/metro.js` | le jeu du métro, et lui seul |
 | `js/app.js` | le sélecteur de jeux, la boucle, le thème |

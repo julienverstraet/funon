@@ -17,11 +17,11 @@
      sur iPhone, où requestFullscreen n'existe pas. Ce n'est pas une
      installation : rien ne passe par un magasin, et l'application marche à
      l'identique sans ce raccourci. -->
-<link rel="manifest" href="manifeste.webmanifest?v=1">
+<link rel="manifest" href="manifeste.webmanifest?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fun'On">
-<link rel="apple-touch-icon" href="icone-180.png?v=1">
+<link rel="apple-touch-icon" href="icone-180.png?v=2">
 
 <!-- Le numéro de version force le navigateur à recharger le fichier quand il
      change, au lieu de garder celui qu'il a en cache. GitHub Pages sert les
@@ -31,7 +31,7 @@
      page : à incrémenter partout d'un coup à chaque mise en ligne. Calm'On a
      déjà livré une fois du CSS neuf contre du JS ancien faute de l'avoir
      fait. -->
-<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/app.css?v=2">
 </head>
 <body>
 
@@ -224,6 +224,47 @@
       </p>
     </fieldset>
 
+    <!-- Les annonces sont à part du son, et ce n'est pas un oubli : la voix
+         est celle de l'appareil, elle a son propre volume, et elle ne passe
+         pas par le limiteur du jeu. Les mêler à un seul réglage laisserait
+         croire que « doux » borne aussi la voix. -->
+    <fieldset class="groupe">
+      <legend>Annonces de station</legend>
+      <div class="segments" id="seg-annonces">
+        <label><input type="radio" name="annonces" value="eteintes"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.2a3.1 3.1 0 0 1 3.1 3.1v5.3a3.1 3.1 0 0 1-6.2 0V6.3A3.1 3.1 0 0 1 12 3.2z" fill="currentColor"/>
+            <path d="M4.5 4.5l15 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>carillon</span></label>
+        <label><input type="radio" name="annonces" value="voix"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.2a3.1 3.1 0 0 1 3.1 3.1v5.3a3.1 3.1 0 0 1-6.2 0V6.3A3.1 3.1 0 0 1 12 3.2z" fill="currentColor"/>
+            <path d="M5.6 11.3a6.4 6.4 0 0 0 12.8 0M12 17.7V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>voix</span></label>
+      </div>
+      <div class="essai">
+        <button type="button" class="btn" id="btn-essai-voix">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 5l12 7-12 7z" fill="currentColor"/>
+          </svg>Entendre une annonce
+        </button>
+      </div>
+      <p class="aide" id="annonces-aide">
+        La voix dit le nom de la prochaine station, puis celui de la station où
+        l'on s'arrête et ses correspondances. Elle lit du texte, pas des
+        enregistrements : elle prononcera donc aussi les noms que vous aurez
+        inventés dans le réseau. C'est la voix installée sur l'appareil — son
+        volume est celui de l'appareil, et il ne passe pas par le limiteur du
+        jeu, contrairement au reste.
+      </p>
+      <p class="note" id="annonces-absentes" hidden>
+        Cet appareil n'a aucune voix française installée qui fonctionne sans
+        Internet. Les annonces parlées sont donc indisponibles ici — le
+        carillon, lui, marche toujours. Fun'On n'emploie jamais de voix qui
+        enverrait le nom des stations sur le réseau.
+      </p>
+    </fieldset>
+
     <fieldset class="groupe">
       <legend>Mouvement</legend>
       <div class="segments" id="seg-mouvement">
@@ -355,11 +396,12 @@
   </div>
 </dialog>
 
-<script src="js/memoire.js?v=1"></script>
-<script src="js/son.js?v=1"></script>
-<script src="js/reglages.js?v=1"></script>
-<script src="js/reseau.js?v=1"></script>
-<script src="js/metro.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
+<script src="js/memoire.js?v=2"></script>
+<script src="js/son.js?v=2"></script>
+<script src="js/voix.js?v=2"></script>
+<script src="js/reglages.js?v=2"></script>
+<script src="js/reseau.js?v=2"></script>
+<script src="js/metro.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>

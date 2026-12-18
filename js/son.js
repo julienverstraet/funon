@@ -297,23 +297,75 @@
   }
 
   /* ---- L'avertisseur ----
-     Deux notes ensemble, une quarte d'écart : c'est ce qui fait qu'un
-     klaxon s'entend comme un klaxon et non comme un bip. Il ne sert à
-     rien dans le trajet, et c'est exactement pourquoi il est là — un
-     bouton dont l'effet est immédiat, sonore et sans conséquence est
-     souvent le premier élément d'une interface dont on s'empare.
+     Une TROMPE, pas un klaxon de voiture. La différence tient en trois
+     choses, et les trois comptent :
 
-     Une seule contrainte : on ne peut pas en faire une mitraillette. Un
-     quart de seconde entre deux coups, et les deux notes comptent pour
-     deux voix sur six. */
+     - un accord, et non deux notes. Trois hauteurs empilées en quartes
+       donnent le timbre épais d'une trompe de train ; deux notes seules
+       s'entendent encore comme un bip ;
+     - une onde riche en harmoniques, pas une sinusoïde. On part donc
+       d'une dent de scie, passée dans un passe-bas qui s'ouvre avec
+       l'attaque : c'est le souffle d'air qui monte en pression ;
+     - un démarrage qui n'est pas net. La hauteur monte de trois pour
+       cent en soixante millisecondes avant de se poser. Sans cette
+       glissade, l'accord sonne comme un orgue ; avec, il sonne comme
+       quelque chose qu'on actionne.
+
+     Il ne sert à rien dans le trajet, et c'est exactement pourquoi il
+     est là — un bouton dont l'effet est immédiat, sonore et sans
+     conséquence est souvent le premier élément d'une interface dont on
+     s'empare.
+
+     Deux contraintes de sécurité, inchangées : on ne peut pas en faire
+     une mitraillette, et l'accord compte pour trois voix sur six — donc
+     il ne peut jamais empiler plus que ce que le limiteur rattrape. */
+  var TROMPE = [
+    { f: 233.1, g: 0.26 },   /* si bémol grave : le corps              */
+    { f: 311.1, g: 0.22 },   /* mi bémol : la quarte au-dessus         */
+    { f: 466.2, g: 0.15 }    /* si bémol aigu : ce qui porte au loin   */
+  ];
+
   function avertisseur() {
     if (!actif() || !reveiller()) return;
     var t = ctx.currentTime;
-    if (t - dernierKlaxon < 0.25) return;
+    if (t - dernierKlaxon < 0.3) return;
     dernierKlaxon = t;
     placeLibre();
-    note('triangle', 311, 311, 0.42, 0.34);
-    note('triangle', 415, 415, 0.42, 0.26);
+
+    var duree = 0.78;
+
+    /* Un passe-bas commun aux trois notes : il s'ouvre en même temps que
+       le son enfle, puis se referme. C'est lui qui fait la montée en
+       pression, bien plus que le volume. */
+    var bouche = ctx.createBiquadFilter();
+    bouche.type = 'lowpass';
+    bouche.Q.value = 0.9;
+    bouche.frequency.setValueAtTime(600, t);
+    bouche.frequency.linearRampToValueAtTime(2900, t + 0.09);
+    bouche.frequency.setTargetAtTime(1500, t + 0.30, 0.25);
+    bouche.connect(filtre);
+
+    for (var i = 0; i < TROMPE.length; i++) {
+      var n = TROMPE[i];
+      var osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(n.f * 0.97, t);
+      osc.frequency.linearRampToValueAtTime(n.f, t + 0.06);
+
+      var gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(n.g, t + 0.030);   /* bien au-delà
+                                                              des 10 ms */
+      gain.gain.setValueAtTime(n.g, t + duree - 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+
+      osc.connect(gain);
+      gain.connect(bouche);
+      osc.start(t);
+      osc.stop(t + duree + 0.05);
+
+      voix.push({ osc: osc, gain: gain, fin: t + duree + 0.05 });
+    }
   }
 
   /* ---- L'annonce de station ----
@@ -332,23 +384,46 @@
   }
 
   /* ---- Les portes ----
-     Un souffle d'air comprimé, et rien d'autre. Court, et différent à
-     l'ouverture et à la fermeture : c'est le genre de détail qu'on ne
-     remarque pas et qui manque quand il n'y est pas. */
+     À l'ouverture, un souffle d'air comprimé et rien d'autre.
+
+     À la fermeture, la SONNERIE : trois notes brèves et régulières avant
+     que les portes bougent. C'est le signal que tout le monde reconnaît
+     sans l'avoir appris, et il n'est pas décoratif — dans un métro, il
+     prévient ; ici, il récompense le geste par quelque chose de net, et
+     il annonce que la rame va pouvoir repartir.
+
+     Trois notes et non une seule : une note isolée s'entend comme une
+     erreur, trois s'entendent comme un signal. Elles sont espacées de
+     cent soixante millisecondes, donc jamais superposées — elles ne
+     consomment qu'une voix à la fois sur les six. */
+  function sonnerie() {
+    if (!actif() || !reveiller()) return;
+    for (var i = 0; i < 3; i++) {
+      (function (k) {
+        setTimeout(function () {
+          if (!actif() || !ctx) return;
+          placeLibre();
+          note('square', 988, 988, 0.11, 0.085);
+        }, k * 160);
+      })(i);
+    }
+  }
+
   function portes(ouvre) {
     if (!actif() || !reveiller()) return;
     var n = nappe('bandpass', ouvre ? 1500 : 1100, 1.2, 0.22);
     n.viser(1);
     setTimeout(function () { n.viser(0); }, ouvre ? 260 : 200);
     setTimeout(function () { n.arreter(); }, 700);
-    if (!ouvre) { placeLibre(); note('sine', 523, 523, 0.22, 0.12); }
   }
 
   /* ---- L'essai ----
-     On règle le niveau avant de tendre l'appareil, jamais pendant. Les
-     trois familles que le jeu produit : le roulement qui enfle, le
-     carillon, et l'avertisseur — le plus fort des trois, donc celui
-     qu'il faut avoir entendu avant. */
+     On règle le niveau avant de tendre l'appareil, jamais pendant. Tout
+     ce que le jeu produit y passe, dans l'ordre où on le rencontre : le
+     roulement qui enfle, le freinage, la sonnerie des portes, le
+     carillon d'annonce, et la trompe — la plus forte de toutes, donc
+     celle qu'il faut absolument avoir entendue avant de tendre
+     l'appareil à quelqu'un. */
   function essai() {
     if (!actif() || !reveiller()) return;
     var c = conduite();
@@ -357,8 +432,9 @@
     setTimeout(function () { c.viser(4, 0.7); }, 1200);
     setTimeout(function () { c.viser(0, 0); }, 1900);
     setTimeout(function () { c.arreter(); }, 2300);
-    setTimeout(annonce, 2200);
-    setTimeout(avertisseur, 3000);
+    setTimeout(sonnerie, 2150);
+    setTimeout(annonce, 2800);
+    setTimeout(avertisseur, 3500);
   }
 
   global.Son = {
@@ -370,6 +446,7 @@
     avertisseur: avertisseur,
     annonce: annonce,
     portes: portes,
+    sonnerie: sonnerie,
     essai: essai
   };
 })(window);

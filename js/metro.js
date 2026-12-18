@@ -206,6 +206,41 @@
     var sons = null;
     var horlogeSon = 0;
     var derniereAnnonce = -1;
+
+    /* ---- Les annonces différées ----
+       Une annonce part toujours un peu après l'événement qui la déclenche,
+       le temps que le carillon finisse ou que la rame se pose. Entre-temps
+       on peut avoir changé de ligne, choisi un autre trajet ou mis le jeu
+       en pause : la voix dirait alors le nom d'une station où l'on n'est
+       plus. Le jeton rend caduque toute annonce préparée avant le
+       changement. */
+    var jeton = 0;
+    var differees = [];
+
+    function parlerBientot(delai, quoi) {
+      if (!Voix.enMarche()) return;
+      var mien = jeton;
+      var t = setTimeout(function () {
+        if (mien === jeton && !enSommeil) quoi();
+      }, delai);
+      differees.push(t);
+      if (differees.length > 8) clearTimeout(differees.shift());
+    }
+
+    /* Le trajet a changé : tout ce qui était préparé ne vaut plus rien. */
+    function annulerAnnonces() {
+      jeton++;
+      differees.forEach(clearTimeout);
+      differees.length = 0;
+      Voix.taire();
+    }
+
+    /* Le jeu s'endort : on fait taire ce qui parle, sans invalider le
+       trajet — c'est « enSommeil » qui retient les annonces préparées, et
+       elles redeviendront valables au réveil si elles le sont encore. */
+    function taireAnnonces() { Voix.taire(); }
+
+    var enSommeil = false;
     var majCadrans = 0;
     var dernierePhrase = '';
 
@@ -543,6 +578,7 @@
       prochaineLampe = -40;
       derniereAnnonce = -1;
       planDefile = 0;
+      annulerAnnonces();
 
       majChoix();
       majPlanTexte(true);
@@ -668,9 +704,20 @@
       if (!peutManoeuvrerPortes()) return;
       Son.reveiller();
       if (portes === 'fermees') { portes = 'ouverture'; portesT = 0; Son.portes(true); }
-      else if (portes === 'ouvertes') { portes = 'fermeture'; portesT = 0; Son.portes(false); }
+      else if (portes === 'ouvertes') fermerLesPortes();
       attente = 0;
       majCommandes();
+    }
+
+    /* La fermeture passe toujours par ici, qu'elle vienne du bouton ou de
+       la Promenade qui referme d'elle-même : la sonnerie fait partie de la
+       fermeture, pas du bouton. Deux chemins pour le même geste finiraient
+       par diverger, et c'est l'un des deux qui serait muet. */
+    function fermerLesPortes() {
+      portes = 'fermeture';
+      portesT = 0;
+      Son.sonnerie();
+      Son.portes(false);
     }
 
     /* Les portes ne manœuvrent qu'à l'arrêt, le long d'un quai. Hors
@@ -844,10 +891,16 @@
       if (!a) return;
 
       /* L'annonce de station : une fois par approche, pas une fois par
-         image. */
+         image. Le carillon d'abord, la voix ensuite — dans cet ordre et
+         avec ce délai, parce qu'une annonce qui commence en même temps
+         que son carillon ne s'entend pas. */
       if (iQuai < 0 && derniereAnnonce !== cible) {
         var reste = a.pos - x;
-        if (reste < 170 && reste > 0) { derniereAnnonce = cible; Son.annonce(); }
+        if (reste < 170 && reste > 0) {
+          derniereAnnonce = cible;
+          Son.annonce();
+          parlerBientot(750, function () { Voix.prochaine(a.nom); });
+        }
       }
 
       var sous = stationSousLaRame();
@@ -859,6 +912,20 @@
           iQuai = sous;
           attente = 0;
           terminus = (sous === arrets.length - 1);
+          var ici = arrets[sous];
+          /* L'annonce d'arrivée dit le nom, et les correspondances quand
+             il y en a. C'est le moment où le réseau qu'on a nommé se fait
+             entendre : la voix lit du texte, donc elle prononce aussi bien
+             « Haute-Garenne » qu'un nom inventé ce matin.
+
+             Dite tout de suite, et non après un délai d'effet : une
+             annonce confiée à un minuteur de quelques centaines de
+             millisecondes disparaît si le jeu se met en pause entre-temps
+             — ce qui arrive dès qu'on passe à une autre fenêtre pendant
+             que la rame s'immobilise. C'est exactement l'annonce qu'il ne
+             faut pas perdre. */
+          if (terminus) Voix.terminus(ici.nom);
+          else Voix.arrivee(ici.nom, ici.corresp);
           majChoix();
           majPlanTexte(true);
         }
@@ -882,8 +949,8 @@
              fait pour qui veut le trajet sans la charge. Un trajet
              qu'un bouton arrête définitivement ne serait pas cela. */
           if (portes === 'ouvertes' && attente > ATTENTE_PORTES) {
-            portes = 'fermeture'; portesT = 0; attente = 0;
-            Son.portes(false);
+            fermerLesPortes();
+            attente = 0;
             majCommandes();
           }
           if (terminus && attente > ATTENTE_TERMINUS && portes === 'fermees') {
@@ -1603,40 +1670,88 @@
       c.restore();
     }
 
-    /* Un texte peint sur un mur vertical. On projette trois coins du
-       pavé qui le contient, et on en tire la transformation affine : le
-       texte suit alors la fuite du mur au lieu de flotter en panneau
-       devant lui. */
+    var POLICE_MUR = '700 100px -apple-system, "Segoe UI", Roboto, sans-serif';
+    var Y_NOM = HQ + 1.52;       /* le haut des lettres, au-dessus du quai */
+    var mesures = {};            /* largeur de chaque lettre, à la taille 100 */
+
+    /* Mesurer coûte cher et le résultat ne change jamais : la police est
+       fixe, et un nom de station ne bouge que quand on le renomme. */
+    function mesurer100(c, texte) {
+      var m = mesures[texte];
+      if (m) return m;
+      c.font = POLICE_MUR;
+      var largeurs = [], total = 0;
+      for (var i = 0; i < texte.length; i++) {
+        var w = c.measureText(texte.charAt(i)).width;
+        largeurs.push(w);
+        total += w;
+      }
+      m = { largeurs: largeurs, total: total };
+      /* Un réseau n'a pas des milliers de noms, mais rien n'empêche d'en
+         essayer des dizaines dans l'éditeur : on borne. */
+      var cles = Object.keys(mesures);
+      if (cles.length > 80) delete mesures[cles[0]];
+      mesures[texte] = m;
+      return m;
+    }
+
+    /* ---- Un nom peint sur le mur du quai ----
+
+       La première version posait UNE seule transformation affine pour tout
+       le nom, bâtie sur trois coins du pavé qui le contient. C'était faux,
+       et cela se voyait : la projection en perspective d'un plan est une
+       HOMOGRAPHIE, pas une transformation affine. Avec une seule matrice,
+       les lettres du bout lointain gardent la hauteur de celles du bout
+       proche — le nom se penche au lieu de fuir, et il se lit comme une
+       étiquette posée de travers plutôt que comme une peinture sur la
+       paroi.
+
+       On dessine donc LETTRE PAR LETTRE, chacune à sa propre distance, donc
+       à sa propre échelle. Sur la largeur d'un caractère, l'écart entre
+       l'affine et l'homographie est invisible ; sur un nom entier, il saute
+       aux yeux. La verticale, elle, reste strictement verticale : un mur de
+       quai est vertical, et aucune lettre ne doit pencher. */
     function texteSurMur(c, texte, Xmur, cote, zCentre, hauteur) {
       if (!texte) return;
 
+      var m = mesurer100(c, texte);
+      if (!(m.total > 0)) return;
+
+      var parMetre = hauteur / 100;
+      var totalM = m.total * parMetre;
+
+      /* Sur le mur de droite, l'écran se lit de loin vers près ; sur celui
+         de gauche, l'inverse. Sans ce retournement, le nom s'écrirait à
+         l'envers d'un côté sur deux. Le nom est centré sur la position
+         demandée, pour que les deux côtés se posent au même endroit du
+         quai. */
+      var pas = (cote > 0) ? -1 : 1;
+      var z = zCentre - pas * totalM / 2;
+
       c.save();
-      c.font = '700 100px -apple-system, "Segoe UI", Roboto, sans-serif';
-      var larg100 = c.measureText(texte).width;
-      if (!(larg100 > 1)) { c.restore(); return; }
-      var largeurM = hauteur * (larg100 / 100);
-
-      /* Sur le mur de droite, l'écran se lit de loin vers près ; sur
-         celui de gauche, l'inverse. Sans ce retournement, le nom
-         s'écrirait à l'envers d'un côté sur deux. Le texte est centré
-         sur la position demandée, pour que les deux côtés se posent au
-         même endroit du quai. */
-      var demi = (cote > 0 ? 1 : -1) * largeurM / 2;
-      var d0 = (zCentre + demi) - x;
-      var d1 = (zCentre - demi) - x;
-      if (d0 < 5 || d1 < 4 || d0 > portee || d1 > portee * 1.2) { c.restore(); return; }
-
-      var Yh = HQ + 1.52;
-      var x0 = px(Xmur, d0), y0 = py(Yh, d0);
-      var x1 = px(Xmur, d1), y1 = py(Yh, d1);
-      var x2 = px(Xmur, d0), y2 = py(Yh - hauteur, d0);
-
-      c.fillStyle = gris(32, 40, 52, Math.max(lumiere(Math.min(d0, d1), 1), 0.45));
-      c.setTransform((x1 - x0) / larg100, (y1 - y0) / larg100,
-                     (x2 - x0) / 100, (y2 - y0) / 100,
-                     x0, y0);
+      c.font = POLICE_MUR;
       c.textBaseline = 'top';
-      c.fillText(texte, 0, 0);
+      c.fillStyle = gris(32, 40, 52,
+        Math.max(lumiere(Math.max(5, zCentre - x), 1), 0.45));
+
+      for (var k = 0; k < texte.length; k++) {
+        var w100 = m.largeurs[k];
+        var wM = w100 * parMetre;
+        var d0 = z - x;
+        var d1 = (z + pas * wM) - x;
+        z += pas * wM;
+
+        if (texte.charAt(k) === ' ') continue;
+        if (d0 < 5 || d1 < 5 || d0 > portee || d1 > portee) continue;
+
+        var x0 = px(Xmur, d0), y0 = py(Y_NOM, d0);
+        c.setTransform(
+          (px(Xmur, d1) - x0) / w100, (py(Y_NOM, d1) - y0) / w100,
+          0, (py(Y_NOM - hauteur, d0) - y0) / 100,
+          x0, y0);
+        c.fillText(texte.charAt(k), 0, 0);
+      }
+
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.restore();
     }
@@ -1912,9 +2027,14 @@
     function arreter() {
       if (sons) { sons.arreter(); sons = null; }
       doigtManip = false;
+      enSommeil = true;
+      /* Une annonce qui continue alors que l'onglet est passé derrière, ou
+         qu'un panneau s'est ouvert, parle dans le vide. */
+      taireAnnonces();
     }
 
     function reprendre() {
+      enSommeil = false;
       if (!sons && Son.actif()) sons = Son.conduite();
     }
 

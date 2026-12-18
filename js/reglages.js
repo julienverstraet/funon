@@ -35,6 +35,7 @@
 
   var reglages = {
     son: 'eteint',          /* éteint par défaut, toujours */
+    annonces: 'eteintes',   /* la voix aussi : rien ne parle sans qu'on l'ait demandé */
     mouvement: 'normal',
     theme: 'appareil'
   };
@@ -63,12 +64,14 @@
     var mouvementDefaut = mouvementReduitSysteme() ? 'reduit' : 'normal';
 
     reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'eteint');
+    reglages.annonces  = valide(garde.annonces, ['eteintes', 'voix'], 'eteintes');
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 
     modeInitial = valide(Memoire.lire('mode', ''), MODES, 'promenade');
 
     Son.regler(reglages.son);
+    Voix.regler(reglages.annonces === 'voix');
     appliquerTheme(reglages.theme);
     return reglages;
   }
@@ -76,6 +79,7 @@
   function enregistrer() {
     Memoire.ecrireObjet('reglages', {
       son: reglages.son,
+      annonces: reglages.annonces,
       mouvement: reglages.mouvement,
       theme: reglages.theme
     });
@@ -133,8 +137,18 @@
   function remplir() {
     cocher('mode', modeInitial);
     cocher('son', reglages.son);
+    cocher('annonces', reglages.annonces);
     cocher('mouvement', reglages.mouvement);
     cocher('theme', reglages.theme);
+
+    /* Sans voix locale en français, le réglage n'aurait aucun effet : on
+       le désactive et on dit pourquoi, plutôt que d'offrir un bouton qui
+       ne fait rien. C'est la même règle que le plein écran sur iPhone. */
+    var possible = Voix.disponible();
+    var cases = document.querySelectorAll('input[name="annonces"]');
+    for (var i = 0; i < cases.length; i++) cases[i].disabled = !possible;
+    $('annonces-absentes').hidden = possible;
+    $('annonces-aide').hidden = !possible;
   }
 
   function surChangement(e) {
@@ -149,6 +163,15 @@
          le son : c'est le bon moment pour réveiller le contexte audio. */
       Son.reveiller();
       Son.regler(reglages.son);
+      enregistrer();
+    } else if (cible.name === 'annonces') {
+      reglages.annonces = cible.value;
+      /* Le geste qui coche « voix » est un vrai geste de la personne :
+         c'est le seul moment où iOS accepte qu'on amorce la synthèse. Les
+         annonces, elles, partiront toutes seules en cours de trajet. */
+      Voix.amorcer();
+      Voix.regler(reglages.annonces === 'voix');
+      if (!Voix.enMarche()) Voix.taire();
       enregistrer();
     } else if (cible.name === 'mouvement') {
       reglages.mouvement = cible.value;
@@ -179,6 +202,22 @@
          douce : on n'a alors rien à faire entendre. */
       Son.reveiller();
       Son.essai();
+    });
+
+    /* Entendre une annonce avant de s'en remettre à elle : la voix est
+       celle de l'appareil, pas la nôtre, et elle peut être bien plus
+       forte que le jeu — son volume ne passe pas par notre limiteur. */
+    $('btn-essai-voix').addEventListener('click', function () {
+      Voix.amorcer();
+      if (!Voix.enMarche()) {
+        reglages.annonces = 'voix';
+        Voix.regler(true);
+        cocher('annonces', 'voix');
+        enregistrer();
+      }
+      Son.reveiller();
+      Son.annonce();
+      setTimeout(function () { Voix.prochaine('Fontaine-aux-Cerfs'); }, 700);
     });
 
     $('btn-fermer-reglages').addEventListener('click', function () { panneau.close(); });

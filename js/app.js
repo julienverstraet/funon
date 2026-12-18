@@ -282,8 +282,14 @@
     /* Le son ne démarre pas tout seul : un contexte audio créé sans
        geste de la personne reste endormi. Le premier contact avec la
        page, quel qu'il soit, est celui qui l'autorise. */
+    /* Le son ne démarre pas tout seul, et la voix non plus : WebKit exige
+       qu'un vrai geste ait amorcé la synthèse avant qu'elle puisse parler
+       d'elle-même — or ici toutes les annonces partent d'elles-mêmes, en
+       cours de trajet. Le premier contact avec la page, quel qu'il soit,
+       est donc le seul moment où on peut les autoriser. */
     document.addEventListener('pointerdown', function () {
       if (Son.actif()) Son.reveiller();
+      if (Voix.enMarche()) Voix.amorcer();
     }, { once: false, passive: true });
 
     $('bandeau-fermer').addEventListener('click', masquerBandeau);
