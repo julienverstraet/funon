@@ -319,6 +319,83 @@
 
   /* ============ Le jeu ============ */
 
+  /* ============ La matière ============
+
+     Jusqu'ici, chaque surface du tunnel était un aplat : une couleur,
+     multipliée par la distance. C'est juste, c'est rapide, et c'est
+     exactement ce qui faisait « dessin vectoriel » plutôt que
+     « tunnel ». Ce qui manquait n'était pas de la géométrie — il y en a
+     déjà beaucoup — mais deux choses qu'un aplat ne sait pas dire : la
+     matière, et la forme de la lumière.
+
+     ---- Pourquoi rien, ici, n'est une image ----
+
+     La tentation, pour texturer, c'est d'embarquer une image — un SVG
+     en base64, par exemple. Trois raisons de ne pas le faire, écrites
+     ici parce que la tentation reviendra :
+
+     1. Le canevas 2D ne sait pas poser une image en perspective.
+        drawImage est affine ; une paroi vue en fuite est une
+        homographie. C'est le mur sur lequel on a déjà buté pour le nom
+        des stations peint sur le quai, qu'il a fallu écrire lettre par
+        lettre.
+
+     2. Tout ici est multiplié par lumiere(distance) : la même paroi
+        passe de cent pour cent à cinq en deux cents mètres. Une image
+        doit être reteintée à chaque tranche ; du code qui dessine n'a
+        qu'un nombre à changer.
+
+     3. Le poids. L'application entière fait deux cent soixante-dix
+        kilo-octets. Une seule texture de béton en base64 en coûterait
+        la moitié à elle seule, et le base64 ajoute un tiers par-dessus.
+        Ce qui suit coûte quelques kilo-octets de code, et fabrique
+        n'importe quelle taille dans n'importe quelle teinte.
+
+     Le SVG reste le bon outil pour les icônes — et elles sont déjà en
+     SVG EN LIGNE, ce qui vaut mieux que du base64 : lisible, modifiable,
+     et qui suit le thème.
+
+     ---- Le mouchetis ----
+
+     Une tuile de taches douces, claires et sombres en nombre égal,
+     fabriquée une seule fois. Elle ne coûte rien au téléchargement et
+     une poignée de kilo-octets en mémoire.
+
+     Elle est volontairement NEUTRE en moyenne : autant de clair que de
+     sombre, pour qu'elle ajoute du grain sans éclaircir ni assombrir ce
+     qu'elle couvre. Et elle est faite de taches de quelques dizaines de
+     pixels, pas de bruit pixel par pixel : ce qui fait lire « béton »,
+     c'est la marbrure, pas le fourmillement — lequel ne ferait que
+     ressembler à une vieille photo poussée en sensibilité. */
+  var MOUCHETIS = 256;        /* côté de la tuile, en pixels */
+  var TACHES = 230;
+  var grainTuile = null;
+
+  function fabriquerGrain() {
+    var t = document.createElement('canvas');
+    t.width = MOUCHETIS; t.height = MOUCHETIS;
+    var g = t.getContext('2d');
+    for (var i = 0; i < TACHES; i++) {
+      var cx = Math.random() * MOUCHETIS, cy = Math.random() * MOUCHETIS;
+      var r = MOUCHETIS * (0.025 + Math.random() * 0.115);
+      var clair = (i % 2) === 0;        /* strictement un sur deux */
+      /* Des taches FRANCHES. La tuile est posée en « overlay », mode qui
+         divise par deux l'écart au gris : une marbrure déjà timide dans
+         la tuile ne se voit plus du tout à l'écran. On fabrique donc le
+         contraste ici, où il est visible et réglable d'un seul nombre,
+         plutôt qu'en remontant l'opacité de la couche — laquelle ferait
+         aussi remonter les raccords entre les deux exemplaires. */
+      var a = 0.12 + Math.random() * 0.22;
+      var teinte = clair ? '255,250,242' : '0,0,0';
+      var d = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      d.addColorStop(0, 'rgba(' + teinte + ',' + a.toFixed(3) + ')');
+      d.addColorStop(1, 'rgba(' + teinte + ',0)');
+      g.fillStyle = d;
+      g.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    return t;
+  }
+
   function creer(hote) {
     var jeu = {};
 
@@ -1039,6 +1116,14 @@
     }
 
     function pas(dt) {
+      /* L'horloge des effets, et la phase de la matière. Celle-ci avance
+         avec les mètres et non avec les secondes : c'est ce qui fait
+         que la paroi s'immobilise quand la rame s'immobilise. */
+      horlogeImage += dt;
+      phaseGrain += (v * dt) / CYCLE_MOUCHETIS;
+      if (phaseGrain >= 1) phaseGrain -= Math.floor(phaseGrain);
+      majPoussiere(dt);
+
       majPortes(dt);
 
       if (mode === 'promenade') conduireSeule();
@@ -1884,7 +1969,13 @@
          quai. Dessinée plus tôt, elle disparaîtrait derrière un mur
          qu'elle masque en réalité. */
       dessinerCroisement(c);
-      if (!reduit) dessinerVitesse(c);
+
+      /* La matière et l'air, par-dessus tout ce qui est solide : le
+         mouchetis marbre les parois comme la rame d'en face, et la
+         poussière flotte devant les deux. Ils sont DANS le tunnel, donc
+         ils tremblent avec lui — voir dessinerCabineVue. */
+      mouchetis(c);
+      dessinerPoussiere(c);
     }
 
     /* Une tranche de quai, d'un côté ou de l'autre du tube. Les deux
@@ -1940,14 +2031,50 @@
       }
 
       /* Un rail droit se projette en segment droit : deux quadrilatères
-         suffisent, du plan rapproché jusqu'au bout de la portée. */
-      var l0 = lumiere(PRES, 0) * 0.9 * eclat;
+         suffisent, du plan rapproché jusqu'au bout de la portée.
+
+         Mais d'un gris CONSTANT, comme ils l'étaient, ils étaient la
+         seule surface du tunnel à désobéir à la lumière : aussi clairs
+         à cent mètres qu'à trois, parce qu'un quadrilatère unique n'a
+         qu'une couleur. Un dégradé le long de leur projection coûte
+         exactement le même quadrilatère et leur rend la distance.
+
+         Le dégradé est tracé en coordonnées d'ÉCRAN, du point proche au
+         point lointain. C'est permis ici, et seulement ici : un rail
+         droit se projette en segment droit, donc l'axe du dégradé tombe
+         pile sur l'axe du rail. Sur une surface courbe, il faudrait
+         revenir aux tranches.
+
+         Par-dessus, un filet plus étroit et plus clair, qui meurt vite :
+         le champignon est poli par les roues, et c'est cette lueur qui
+         file dans le noir — de tout le tunnel, c'est elle qui raconte
+         le mieux qu'on avance. */
       for (var s = -1; s <= 1; s += 2) {
-        face(c, [[axe + s * (VOIE - 0.04), 0.16, PRES],
-                 [axe + s * (VOIE + 0.04), 0.16, PRES],
-                 [axe + s * (VOIE + 0.04), 0.16, portee],
-                 [axe + s * (VOIE - 0.04), 0.16, portee]],
-             gris(128, 136, 148, l0));
+        var Xr = axe + s * VOIE;
+        var xP = px(Xr, PRES), yP = py(0.16, PRES);
+        var xL = px(Xr, portee), yL = py(0.16, portee);
+
+        /* Le rail s'éteint PLUS LENTEMENT que les parois, et ce n'est
+           pas une facilité : un acier poli vu en rasant renvoie la
+           lumière bien au-delà de ce qu'une paroi mate en garde. Sans
+           ce plancher, les rails disparaissaient à vingt mètres et le
+           tunnel perdait ce qui le dit le mieux — deux traits qui
+           convergent. */
+        var g = c.createLinearGradient(xP, yP, xL, yL);
+        g.addColorStop(0, gris(158, 166, 180, lumiere(PRES, 0) * eclat));
+        g.addColorStop(0.30, gris(132, 140, 152,
+                       Math.max(0.46, lumiere(portee * 0.18, 0)) * eclat));
+        g.addColorStop(1, gris(104, 112, 126,
+                       Math.max(0.20, lumiere(portee, 0)) * eclat));
+        face(c, [[Xr - 0.04, 0.16, PRES], [Xr + 0.04, 0.16, PRES],
+                 [Xr + 0.04, 0.16, portee], [Xr - 0.04, 0.16, portee]], g);
+
+        var h = c.createLinearGradient(xP, yP, xL, yL);
+        h.addColorStop(0, 'rgba(238,244,252,' + (0.52 * eclat).toFixed(3) + ')');
+        h.addColorStop(0.20, 'rgba(214,226,240,' + (0.15 * eclat).toFixed(3) + ')');
+        h.addColorStop(1, 'rgba(196,210,228,0)');
+        face(c, [[Xr - 0.017, 0.166, PRES], [Xr + 0.017, 0.166, PRES],
+                 [Xr + 0.017, 0.166, portee], [Xr - 0.017, 0.166, portee]], h);
       }
     }
 
@@ -2458,6 +2585,230 @@
        quand on accélère. Pas de flou en pixels — c'est coûteux, et
        surtout c'est ce qui donne la nausée. Supprimé en mouvement
        réduit. */
+    /* ---- Le mouchetis, posé sur la scène ----
+
+       La tuile n'est pas collée telle quelle : une texture fixe sur une
+       scène qui défile se lit comme de la saleté sur la vitre, et l'œil
+       ne s'y trompe pas une seconde. Elle est donc AGRANDIE depuis le
+       point de fuite, et deux exemplaires se relaient en fondu — l'un
+       grandit pendant que l'autre s'efface. C'est le vieux truc du zoom
+       sans fin, et c'est ce qui donne à la paroi l'air de couler vers
+       nous sans qu'une seule perspective ne soit calculée. Le subterfuge
+       exact que l'on cherchait : de la 2D qui raconte de la 3D.
+
+       Les deux opacités sont des SINUS AU CARRÉ en opposition de phase.
+       Ce n'est pas une coquetterie : sin² + cos² font un, exactement, à
+       tout instant. Avec de simples sinus, la somme oscillerait de un à
+       un virgule quatre et la matière se mettrait à respirer — un
+       battement lent sur toute l'image, le genre de défaut qu'on met
+       une heure à nommer.
+
+       Et la phase avance avec la DISTANCE PARCOURUE, jamais avec le
+       temps : à l'arrêt, la matière s'arrête aussi. */
+    var CYCLE_MOUCHETIS = 17;    /* mètres par doublement */
+    var FORCE_MOUCHETIS = 0.62;
+    var phaseGrain = 0;
+    var horlogeImage = 0;
+
+    function poserMouchetis(c, s, a) {
+      if (a <= 0.003) return;
+      c.globalAlpha = a;
+      c.drawImage(grainTuile, cx - L * s * 0.5, cy - H * s * 0.5, L * s, H * s);
+      c.globalAlpha = 1;
+    }
+
+    /* Le mode de fusion n'est pas un détail de goût, c'est la condition
+       pour que ceci marche du tout. Posé en opacité ordinaire, le
+       mouchetis ÉCLAIRCIT le noir : les taches claires se voient sur le
+       fond sombre, les taches sombres n'ont rien à y assombrir, et le
+       bout du tunnel se voile de gris. Essayé, et c'était du brouillard.
+
+       « overlay » multiplie dans les zones sombres et ne divise que dans
+       les claires : le noir reste noir, et la matière n'apparaît que là
+       où il y a de la lumière pour la révéler. C'est précisément ce que
+       fait une paroi. */
+    function mouchetis(c) {
+      if (!grainTuile) grainTuile = fabriquerGrain();
+      c.globalCompositeOperation = 'overlay';
+      if (Reglages.mouvementReduit()) {
+        /* En mouvement réduit, la matière est là mais elle ne coule pas :
+           une texture qui s'écarte sans fin depuis le centre de l'image
+           est exactement le genre de mouvement d'ensemble qu'on a
+           demandé à ne plus avoir. Une seule couche, immobile. */
+        poserMouchetis(c, 1.5, FORCE_MOUCHETIS);
+      } else {
+        var p = phaseGrain, q = (p + 0.5) % 1;
+        var sp = Math.sin(Math.PI * p), sq = Math.sin(Math.PI * q);
+        poserMouchetis(c, 1 + p, sp * sp * FORCE_MOUCHETIS);
+        poserMouchetis(c, 1 + q, sq * sq * FORCE_MOUCHETIS);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* ---- La poussière ----
+
+       Quarante grains, pas davantage, et c'est ce qui coûte le moins
+       cher de toute cette page pour ce qu'il rapporte. Ils ne bougent
+       PAS : ils sont posés dans le tunnel, à une cote fixe, et c'est la
+       rame qui les rattrape. Leur distance décroît donc toute seule, et
+       la vitesse à laquelle ils défilent est juste sans qu'on ait rien
+       à calculer.
+
+       Ils ne vivent que dans le faisceau, et leur éclat suit la même
+       lumière que les parois : hors du faisceau, il n'y a pas de
+       poussière à voir, il n'y a pas de lumière pour la montrer. */
+    var POUSSIERE = 44;
+    var LOIN_POUSSIERE = 62;
+    var grains = null;
+
+    function nouveauGrain(z) {
+      return { z: z,
+               X: (Math.random() - 0.5) * 5.2,
+               Y: 0.15 + Math.random() * 3.05,
+               phase: Math.random() * 6.283,
+               derive: 0.04 + Math.random() * 0.24 };
+    }
+
+    function semerPoussiere() {
+      grains = [];
+      for (var i = 0; i < POUSSIERE; i++) {
+        grains.push(nouveauGrain(x + PRES + Math.random() * LOIN_POUSSIERE));
+      }
+    }
+
+    function majPoussiere(dt) {
+      if (!grains) { semerPoussiere(); return; }
+      for (var i = 0; i < grains.length; i++) {
+        var g = grains[i];
+        g.Y += g.derive * dt;              /* aspirée, elle monte */
+        if (g.z - x < PRES || g.Y > 3.7) {
+          grains[i] = nouveauGrain(x + LOIN_POUSSIERE * (0.8 + Math.random() * 0.25));
+        }
+      }
+    }
+
+    function dessinerPoussiere(c) {
+      if (!grains || Reglages.mouvementReduit()) return;
+      var t = horlogeImage;
+      for (var i = 0; i < grains.length; i++) {
+        var g = grains[i];
+        var d = g.z - x;
+        if (d < PRES || d > LOIN_POUSSIERE) continue;
+        var l = lumiere(d, 0) * (1 - d / LOIN_POUSSIERE);
+        if (l < 0.035) continue;
+        var sx = px(g.X + Math.sin(t * 0.8 + g.phase) * 0.14, d);
+        var sy = py(g.Y, d);
+        var r = Math.max(0.6, (f / d) * 0.009);
+        c.fillStyle = 'rgba(228,234,242,' + (l * 0.46).toFixed(3) + ')';
+        c.fillRect(sx - r, sy - r, r * 2, r * 2);
+      }
+    }
+
+    /* ---- La forme de la lumière ----
+
+       Jusqu'ici, un phare était une DISTANCE : la même clarté à droite,
+       à gauche, au plafond et devant. Or un phare est un CÔNE. C'est ce
+       seul oubli qui faisait le plus « dessin » : des parois également
+       éclairées jusqu'au bord du cadre, ce qu'aucune lampe ne fait.
+
+       Un dégradé radial sombre, posé sur toute l'image, rend les trois
+       choses à la fois, et c'est pour cela qu'il n'y en a qu'un :
+         — le cône du faisceau, qui s'éteint vers les bords ;
+         — l'ombre des angles, car de près, le raccord de la voûte et du
+           piédroit EST au bord du cadre ;
+         — le vignettage, qui vient avec.
+       Le dégradé n'est pas géométrique, il est en coordonnées d'écran.
+       Il se trouve qu'ici les deux coïncident : ce qui est au bord de
+       l'image est au bord du faisceau, et ce qui est au centre est au
+       loin, où tout est sombre de toute façon.
+
+       En station, il faiblit : la lumière ne vient plus de nous, elle
+       vient du quai, et un quai éclairé ne se vignette pas. */
+    function lumiereDeLImage(c) {
+      var q = quaiA(x + 26);
+      var station = q ? q.t : 0;
+      var force = (0.46 - 0.07 * phares) * (1 - 0.62 * station);
+
+      /* Le cœur du faisceau est LARGE : il ne commence à décroître qu'au
+         tiers de l'image. Serré, il donnait un projecteur de théâtre et
+         mangeait les parois jusqu'à les rendre indistinctes — or ce
+         qu'on cherche ici n'est pas d'assombrir, c'est de DONNER UNE
+         FORME à ce qui était également éclairé partout. */
+      var by = cy + H * 0.05;
+      var g = c.createRadialGradient(cx, by, H * 0.30, cx, by, Math.max(L, H) * 0.80);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.62, 'rgba(0,0,0,' + (force * 0.26).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,' + force.toFixed(3) + ')');
+      c.fillStyle = g;
+      c.fillRect(0, 0, L, H);
+
+      /* Et la voûte juste au-dessus de nous reste noire : un phare
+         éclaire devant, pas au plafond. C'est le détail qui donne au
+         tube son couvercle. */
+      var haut = H * 0.40;
+      var vg = c.createLinearGradient(0, 0, 0, haut);
+      vg.addColorStop(0, 'rgba(0,0,0,' + (0.26 * (1 - 0.65 * station)).toFixed(3) + ')');
+      vg.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = vg;
+      c.fillRect(0, 0, L, haut);
+
+      /* Assombrir les bords suffit à donner la FORME du faisceau, mais
+         pas sa présence : à force de ne retirer que de la lumière,
+         l'image s'enfonce. Une flaque chaude ajoutée au milieu, très
+         faible, rend le cœur du faisceau — et une lampe de rame tire
+         sur le jaune, jamais sur le blanc.
+
+         En « lighter », donc en ADDITION : un phare ajoute de la
+         lumière, il n'en remplace pas. Posée en opacité ordinaire, la
+         même flaque voilerait le tunnel de gris au lieu de l'éclairer. */
+      if (station < 0.85) {
+        /* La flaque est posée là où le faisceau TOUCHE, c'est-à-dire sur
+           le radier une vingtaine de mètres devant — pas au point de
+           fuite, qui est à l'infini et que nos phares n'atteignent
+           évidemment pas. Mise au centre de l'image, elle allumait le
+           fond du tunnel : un faisceau qui porte à quatre-vingts mètres
+           et qui éclaire l'horizon, on voit tout de suite que c'est
+           faux, même sans savoir dire quoi. */
+        var fy = cy + H * 0.12;
+        var chaud = c.createRadialGradient(cx, fy, 0, cx, fy, H * 0.38);
+        var k = (0.052 + 0.016 * phares) * (1 - station);
+        chaud.addColorStop(0, 'rgba(255,234,202,' + k.toFixed(3) + ')');
+        chaud.addColorStop(0.55, 'rgba(255,234,202,' + (k * 0.34).toFixed(3) + ')');
+        chaud.addColorStop(1, 'rgba(255,234,202,0)');
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = chaud;
+        c.fillRect(0, 0, L, H);
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    /* ---- Le tremblement de caisse ----
+
+       Dix lignes, aucun dessin, et c'est peut-être ce qui se sent le
+       plus de toute cette page : une rame ne roule pas sur un rail
+       parfait. Deux sinus rapides de fréquences incommensurables pour
+       le roulement — un seul donnerait un battement reconnaissable, et
+       la cabine se mettrait à vibrer comme un lave-linge — et un sinus
+       lent pour l'embardée en courbe.
+
+       L'amplitude suit la vitesse et s'annule à l'arrêt : une rame à
+       quai est parfaitement immobile, et c'est ce contraste qui fait
+       sentir le reste. En mouvement réduit, rien du tout.
+
+       Elle est en pixels d'écran et non de canevas, donc multipliée par
+       le ratio : sinon l'effet serait deux fois plus petit sur un écran
+       dense, c'est-à-dire sur un téléphone. */
+    function secousse() {
+      if (Reglages.mouvementReduit() || v < 0.4) return null;
+      var t = horlogeImage, r = ratio();
+      var amp = Math.min(1, v / 14) * r;
+      return {
+        dx: (Math.sin(t * 11.3) * 0.55 + Math.sin(t * 17.9) * 0.3) * amp
+            + Math.sin(t * 0.73) * 1.9 * amp,
+        dy: (Math.sin(t * 13.1) * 0.42 + Math.sin(t * 23.7) * 0.2) * amp
+      };
+    }
+
     function dessinerVitesse(c) {
       var t = Math.min(1, v / VMAX);
       if (t < 0.12) return;
@@ -2480,12 +2831,31 @@
       c.fillRect(L - e * 0.8, 0, e * 0.8, H);
     }
 
+    /* L'ordre dit qui tremble et qui ne tremble pas, et ce n'est pas un
+       détail de mise en œuvre : c'est le sujet.
+
+       Le tunnel est le MONDE : il bouge sous nous, donc il reçoit la
+       secousse. La lumière, elle, est accrochée à la cabine — les
+       phares tremblent AVEC nous, donc à l'écran ils ne bougent pas.
+       Le montant du pare-brise non plus, pour la même raison : c'est la
+       cabine, et on ne voit jamais sa propre cabine trembler.
+
+       Mettre la lumière du mauvais côté se voit tout de suite, sans
+       qu'on sache dire pourquoi : le tunnel paraît alors stable et
+       c'est le faisceau qui danse. */
     function dessinerCabineVue() {
       var c = ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.fillStyle = '#05070A';
       c.fillRect(0, 0, L, H);
+
+      var s = secousse();
+      if (s) { c.save(); c.translate(s.dx, s.dy); }
       dessinerTunnel(c);
+      if (s) c.restore();
+
+      lumiereDeLImage(c);
+      if (!Reglages.mouvementReduit()) dessinerVitesse(c);
       dessinerMontant(c);
     }
 

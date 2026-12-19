@@ -102,6 +102,92 @@ la main du joueur est souvent le premier élément appropriable d'une interface.
 Il ne sert à rien dans le trajet ; il sert à découvrir qu'on a prise sur la
 machine.
 
+## La matière et la lumière
+
+Tout le tunnel était fait d'aplats : une couleur, multipliée par la distance.
+C'est juste, c'est rapide, et c'est exactement ce qui le faisait lire comme un
+dessin vectoriel plutôt que comme un tunnel. Ce qui manquait n'était pas de la
+géométrie — il y en a beaucoup — mais deux choses qu'un aplat ne sait pas
+dire : la matière, et la forme de la lumière.
+
+**Rien ici n'est une image, et c'est une décision.** La tentation, pour
+texturer, est d'embarquer un SVG en base64. Trois raisons de ne pas le faire :
+
+- **le canevas 2D ne sait pas poser une image en perspective.** `drawImage` est
+  affine ; une paroi vue en fuite est une homographie. C'est le mur sur lequel
+  on avait déjà buté pour le nom des stations peint sur le quai, qu'il a fallu
+  écrire lettre par lettre ;
+- **tout est multiplié par la lumière.** La même paroi passe de cent pour cent
+  à cinq en deux cents mètres. Une image doit être reteintée à chaque tranche ;
+  du code qui dessine n'a qu'un nombre à changer ;
+- **le poids.** L'application entière fait deux cent soixante-dix kilo-octets.
+  Une seule texture de béton en base64 en coûterait la moitié à elle seule, et
+  le base64 ajoute un tiers par-dessus. Ce qui suit coûte sept kilo-octets de
+  code, commentaires compris, et fabrique n'importe quelle taille dans
+  n'importe quelle teinte.
+
+Le SVG reste le bon outil pour les icônes — et elles sont déjà en SVG *en
+ligne*, ce qui vaut mieux que du base64 : lisible, et qui suit le thème.
+
+**Le mouchetis.** Une tuile de taches douces, claires et sombres en nombre
+strictement égal, fabriquée une fois au premier affichage. Elle n'est pas collée
+telle quelle : une texture fixe sur une scène qui défile se lit comme de la
+saleté sur la vitre, et l'œil ne s'y trompe pas une seconde. Elle est donc
+**agrandie depuis le point de fuite**, deux exemplaires se relayant en fondu —
+l'un grandit pendant que l'autre s'efface. C'est le vieux truc du zoom sans fin,
+et c'est ce qui donne à la paroi l'air de couler vers nous sans qu'une seule
+perspective ne soit calculée : de la 2D qui raconte de la 3D.
+
+Deux détails qui ont demandé d'y revenir. Les opacités sont des **sinus au
+carré** en opposition de phase, parce que sin² + cos² font un exactement : avec
+de simples sinus, la somme oscillait et toute l'image se mettait à respirer. Et
+la tuile est posée en **`overlay`**, pas en opacité ordinaire : posée
+normalement, elle éclaircissait le noir — les taches claires se voyaient sur le
+fond sombre, les taches sombres n'avaient rien à y assombrir, et le bout du
+tunnel se voilait de brouillard. En `overlay`, le noir reste noir et la matière
+n'apparaît que là où il y a de la lumière pour la révéler.
+
+**Le faisceau est un cône.** Un phare était jusqu'ici une *distance* : la même
+clarté à droite, à gauche, au plafond et devant. Un seul dégradé radial sombre,
+posé sur l'image, rend trois choses à la fois — la forme du faisceau, l'ombre
+des angles (car de près, le raccord de la voûte et du piédroit *est* au bord du
+cadre) et le vignettage. Il est doublé d'une flaque chaude **en addition**,
+posée là où le faisceau touche le radier et non au point de fuite, qu'aucun
+phare n'atteint. Assombrir seulement ne suffisait pas : l'image s'enfonçait.
+
+**Le tremblement de caisse.** Dix lignes, aucun dessin, et c'est peut-être ce
+qui se sent le plus : une rame ne roule pas sur un rail parfait. Deux sinus
+rapides de fréquences incommensurables pour le roulement — un seul donnerait un
+battement reconnaissable, et la cabine vibrerait comme un lave-linge — et un
+sinus lent pour l'embardée. L'amplitude suit la vitesse et s'annule à l'arrêt.
+
+**C'est le monde qui tremble, pas la lumière.** Le tunnel reçoit la secousse ;
+les phares et le montant du pare-brise, non, parce qu'ils sont accrochés à la
+cabine et tremblent *avec nous*. Mettre la lumière du mauvais côté se voit tout
+de suite sans qu'on sache dire pourquoi : le tunnel paraît stable et c'est le
+faisceau qui danse.
+
+**La poussière.** Quarante grains, et c'est le meilleur rapport de la page. Ils
+ne bougent pas : ils sont posés dans le tunnel à une cote fixe, et c'est la rame
+qui les rattrape — leur vitesse de défilement est donc juste sans qu'on ait rien
+à calculer.
+
+**Les rails s'éteignent avec la distance**, ce qu'ils ne faisaient pas : un
+quadrilatère unique n'a qu'une couleur, et ils étaient aussi clairs à cent
+mètres qu'à trois. Un dégradé le long de leur projection coûte le même
+quadrilatère. Il est tracé en coordonnées d'écran, ce qui n'est permis que
+parce qu'un rail droit se projette en segment droit — sur une surface courbe, il
+faudrait revenir aux tranches. Ils s'éteignent toutefois **plus lentement que
+les parois** : un acier poli vu en rasant renvoie la lumière bien au-delà de ce
+qu'une paroi mate en garde, et sans ce plancher ils disparaissaient à vingt
+mètres.
+
+En **mouvement réduit** : pas de tremblement, pas de poussière, et le mouchetis
+est là mais ne coule plus.
+
+Mesuré avant et après, même scène, même écran : **144 images par seconde**
+inchangées, pour six appels de dessin de plus par image.
+
 ## Le tunnel, et la rame d'en face
 
 Le tunnel porte **deux voies**, et chaque station **un quai de chaque côté**.
