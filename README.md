@@ -197,6 +197,15 @@ changer de ligne, ou continuer.
 une lettre, affichée partout où la couleur l'est. Les couleurs étant
 modifiables, cette règle compte ici double.
 
+**Les panneaux tiennent dans la zone sûre**, et non dans l'écran. Sur un
+iPhone, « cent pour cent de la hauteur » comprend ce qu'il y a derrière
+l'encoche et derrière la barre d'accueil : *Trajet* et *Réseau*, qui sont les
+panneaux les plus hauts, passaient dessous des deux côtés. Ils retirent
+maintenant les marges système avant de se dimensionner. L'éditeur partait aussi
+en travers, pour une autre raison : une ligne de station fait un numéro, un
+champ et trois boutons de quarante-quatre pixels, et le `fieldset` qui les
+contient refusait de descendre sous cette largeur-là.
+
 ## Les réglages
 
 Cinq : le **mode de conduite**, le **son**, les **annonces de station**, le
@@ -383,7 +392,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 dans le registre `Jeux`, reçoit un élément vide et y construit ce dont il a
 besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
 
-**Cinq pièges à ne pas réintroduire**, documentés dans le code :
+**Sept pièges à ne pas réintroduire**, documentés dans le code :
 
 - **la position vient du temps écoulé, jamais du nombre d'images.** Une rame
   dont l'avance est incrémentée à chaque image roule deux fois plus vite sur un
@@ -414,7 +423,16 @@ besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
   du système n'étaient pas encore arrivées ; « on veut des annonces » devenait
   « il n'y en aura pas », définitivement. La règle vaut au-delà de la voix :
   tout ce que le navigateur livre en différé se demande au moment de s'en
-  servir.
+  servir ;
+- **l'écran n'est pas la zone sûre.** `100svh` compte la hauteur sous
+  l'encoche et sous la barre d'accueil. Une boîte haute calée sur cette
+  valeur passe dessous aux deux bouts, et sur un iPhone cela se voit tout de
+  suite. Les marges système se retirent avant de dimensionner, pas après ;
+- **un `fieldset` ne rétrécit pas tout seul.** Le navigateur lui impose
+  `min-inline-size: min-content` : il garde la largeur de sa ligne la plus
+  longue, quoi qu'on lui donne, et le contenu flexible qu'il abrite n'est
+  jamais sollicité pour se réduire. Un champ qui sait rétrécir ne rétrécit que
+  si son conteneur le lui demande.
 
 ## Mise en ligne
 

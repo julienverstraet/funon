@@ -835,9 +835,23 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Les panneaux ---------- */
 
+/* Un panneau tient dans la ZONE SÛRE, pas dans l'écran. Sur un iPhone,
+   « cent pour cent de la hauteur » comprend ce qu'il y a derrière
+   l'encoche et derrière la barre d'accueil : un panneau haut — et
+   l'éditeur de réseau l'est toujours — passait dessous des deux côtés.
+   Il « débordait du cadre », et c'est exactement ce qu'il faisait.
+
+   On retire donc deux fois la plus grande des marges système, en
+   hauteur comme en largeur : le panneau est centré, chaque bord garde
+   la même réserve, et la plus grande des deux encoches est couverte.
+   Les deux premières déclarations restent pour les navigateurs qui ne
+   savent pas lire max() avec env() — ils gardent l'ancien calcul, qui
+   vaut sur tout appareil sans encoche. */
 dialog.panneau {
   width: min(600px, calc(100vw - 20px));
   max-height: calc(100svh - 24px);
+  width: min(600px, calc(100vw - 20px - 2 * max(var(--safe-gauche), var(--safe-droite))));
+  max-height: calc(100svh - 24px - 2 * max(var(--safe-haut), var(--safe-bas)));
   padding: 0;
   border: 2px solid var(--ui-bord);
   border-radius: var(--rayon);
@@ -846,11 +860,32 @@ dialog.panneau {
 }
 dialog.panneau::backdrop { background: var(--voile); }
 
+/* Le corps défile DANS le panneau, et ne se borne plus lui-même. Il
+   portait sa propre hauteur maximale, calculée sur l'écran entier :
+   deux bornes pour une seule boîte, dont la plus grande l'emportait.
+   Une colonne flex et min-height: 0 suffisent — le panneau donne la
+   hauteur, le corps prend ce qui reste et défile. Le sélecteur porte
+   [open] à dessein : sans lui, « display: flex » battrait le
+   « display: none » que le navigateur applique aux dialogues fermés, et
+   les trois panneaux s'afficheraient en permanence dans la page. */
+dialog.panneau[open] { display: flex; flex-direction: column; }
+
 .panneau-corps {
-  padding: 16px 16px calc(var(--safe-bas) + 16px);
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
   overflow: auto;
-  max-height: calc(100svh - 28px);
 }
+
+/* Un fieldset ne rétrécit pas tout seul : le navigateur lui impose
+   min-inline-size: min-content, et il garde donc la largeur de sa
+   ligne la plus longue au lieu de celle qu'on lui donne. Dans
+   l'éditeur, une ligne de station fait un numéro, un champ et trois
+   boutons de quarante-quatre pixels : trois cent soixante-quatorze
+   pixels incompressibles dans un panneau de trois cent quarante-huit,
+   et tout l'éditeur partait en travers sur un téléphone. Le champ, lui,
+   sait se réduire — encore faut-il que le fieldset le lui demande. */
+.groupe { min-inline-size: 0; }
 .panneau h2 { margin: 0 0 4px; font-size: 20px; }
 .panneau h3 { margin: 14px 0 6px; font-size: 15px; color: var(--ui-texte-fort); }
 .panneau .aide { margin: 8px 0 0; font-size: 13px; color: var(--ui-texte-faible); }
