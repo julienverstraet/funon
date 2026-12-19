@@ -1962,6 +1962,7 @@
       dessinerAnneaux(c);
       dessinerCables(c);
       dessinerStation(c);
+      dessinerPK(c);
       dessinerLimitation(c);
       dessinerLampes(c);
       /* La rame d'en face passe en dernier : elle est plus près de nous
@@ -2000,7 +2001,105 @@
            gris(214, 219, 226, lq));
     }
 
+    /* ---- Les irrégularités du ballast ----
+
+       Le radier était une nappe unie, et une nappe unie n'est pas du
+       ballast — c'est du bitume. On y sème donc une cinquantaine de
+       taches, plus claires ou plus sombres que le fond, de tailles et
+       de places irrégulières.
+
+       Elles sont tirées d'un HASARD REPRODUCTIBLE : un sinus haché,
+       fonction du numéro de la tache, qui redonne toujours le même
+       nombre pour le même numéro. C'est la condition pour qu'elles
+       restent clouées au sol — avec un Math.random() par image, elles
+       grouilleraient, et un sol qui grouille est pire qu'un sol uni.
+       Aucun tableau à garder non plus : la position se recalcule, elle
+       ne se mémorise pas.
+
+       Le pas est irrégulier À DESSEIN, et c'est aussi ce qui les rend
+       sûres : des taches régulièrement espacées redeviendraient un
+       motif qui bat à la vitesse de la rame. Leur contraste reste
+       faible pour la même raison. */
+    function alea(n) {
+      var s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    var PAS_BALLAST = 0.9;
+    var LOIN_BALLAST = 46;    /* au-delà, une tache fait moins d'un pixel */
+
+    /* Cinquante taches, mais QUATRE appels de dessin. Chacune pour soi,
+       c'était cinquante chemins ouverts et refermés par image, et cela
+       se mesurait : la cadence tombait d'un bon tiers. Elles sont donc
+       rangées en quatre casiers de clarté, et chaque casier part en un
+       seul chemin et un seul remplissage.
+
+       Un rectangle d'écran plutôt qu'un quadrilatère projeté, aussi :
+       une tache de vingt centimètres vue à trente mètres fait trois
+       pixels, et personne ne verra jamais que sa perspective a été
+       arrondie. C'est le genre d'économie qu'on ne s'autorise que là où
+       elle ne se voit pas — la même approximation sur une paroi se
+       verrait tout de suite. */
+    var CASIERS = 4;
+
+    function ballast(c) {
+      var fin = Math.min(portee, LOIN_BALLAST);
+      var k0 = Math.floor((x + PRES) / PAS_BALLAST);
+      var k1 = Math.floor((x + fin) / PAS_BALLAST);
+      var casiers = [], i;
+      for (i = 0; i < CASIERS; i++) casiers.push(null);
+
+      for (var k = k1; k >= k0; k--) {
+        var d = (k + alea(k)) * PAS_BALLAST - x;
+        /* Rien en deçà de trois mètres : sous la rame, le radier n'est
+           plus dans le champ, et c'est là que toute approximation de
+           perspective coûte le plus cher. */
+        if (d < 3 || d > fin) continue;
+        var w = 0.09 + alea(k + 1700) * 0.21;
+        /* Entre les deux piédroits, et pas un centimètre au-delà : le
+           radier va de XG à XD, et une tache tirée hors de cet
+           intervalle se posait sur le mur, à mi-hauteur, comme un
+           timbre collé là. On a mis un moment à comprendre ce que
+           faisaient ces petits rectangles sombres sur la paroi. */
+        var Xc = XG + 0.35 + alea(k + 9001) * (XD - XG - 0.7);
+        var lg = Math.min(1, lumiere(d, 0) * (0.70 + alea(k + 555) * 0.66));
+
+        /* La hauteur du rectangle se PROJETTE, elle ne s'estime pas.
+           Estimée — « la largeur, fois un facteur d'écrasement » —, elle
+           tenait la route au loin et explosait de près : à deux mètres,
+           une tache de trente centimètres se dessinait sur cent pixels
+           de haut, c'est-à-dire un gros rectangle sombre posé en
+           travers du bas de l'image, par-dessus le nez de quai et les
+           piédroits. C'était ce que l'on voyait « à travers les parois
+           du quai ».
+
+           Deux soustractions donnent la vraie hauteur : le bord proche
+           moins le bord lointain. Le raccourci ne valait rien et ne
+           faisait rien gagner. */
+        var len = w * 1.7;
+        var yPres = py(0.035, d), yLoin = py(0.035, d + len);
+        var sh = Math.max(1, yPres - yLoin);
+        var sw = Math.max(1, px(Xc + w, d) - px(Xc - w, d));
+        var r = [px(Xc, d) - sw / 2, yLoin, sw, sh];
+        var ic = Math.min(CASIERS - 1, (lg * CASIERS) | 0);
+        if (!casiers[ic]) casiers[ic] = [];
+        casiers[ic].push(r);
+      }
+
+      for (i = 0; i < CASIERS; i++) {
+        var lot = casiers[i];
+        if (!lot) continue;
+        c.fillStyle = gris(38, 41, 48, (i + 0.5) / CASIERS);
+        c.beginPath();
+        for (var j = 0; j < lot.length; j++) {
+          c.rect(lot[j][0], lot[j][1], lot[j][2], lot[j][3]);
+        }
+        c.fill();
+      }
+    }
+
     function dessinerVoie(c) {
+      ballast(c);
       /* La nôtre, puis celle d'en face. Celle d'en face est plus sombre,
          et ce n'est pas un effet de style : le faisceau des phares est
          dirigé vers notre voie. Sans cet écart, les quatre rails se
@@ -2059,9 +2158,14 @@
         face(c, [[axe - 1.3, 0.12, d], [axe + 1.3, 0.12, d],
                  [axe + 1.3, 0.12, d + 0.55], [axe - 1.3, 0.12, d + 0.55]],
              gris(54, 57, 64, lt));
-        face(c, [[axe - 1.3, 0, d], [axe + 1.3, 0, d],
-                 [axe + 1.3, 0.12, d], [axe - 1.3, 0.12, d]],
-             gris(54 + 22 * relief, 57 + 23 * relief, 64 + 24 * relief, lt));
+        /* La face avant ne se dessine qu'en deçà de trente mètres :
+           au-delà, douze centimètres de haut font moins d'un pixel, et
+           on paierait un quadrilatère par traverse pour rien. */
+        if (relief > 0.02 && d < 30) {
+          face(c, [[axe - 1.3, 0, d], [axe + 1.3, 0, d],
+                   [axe + 1.3, 0.12, d], [axe - 1.3, 0.12, d]],
+               gris(54 + 22 * relief, 57 + 23 * relief, 64 + 24 * relief, lt));
+        }
       }
 
       /* Un rail droit se projette en segment droit : deux quadrilatères
@@ -2221,9 +2325,46 @@
       if (!a) return;
       var debut = a.pos - DEPART_QUAI, fin = a.pos + MARGE_NEZ;
 
+      /* ---- On ne voit une station qu'à travers la bouche du tunnel ----
+
+         Le défaut, signalé en jeu : en approche, le carrelage de la
+         station se voyait À TRAVERS les parois du tunnel, de part et
+         d'autre. C'est le propre de l'algorithme du peintre, et cela
+         n'avait rien d'un détail de réglage : les tranches de tunnel se
+         peignent du plus loin au plus près, puis l'habillage du quai se
+         peint PAR-DESSUS TOUT, y compris par-dessus des parois qui sont
+         pourtant devant lui. Le mur de quai est à quatre mètres plus à
+         droite que le piédroit : projeté, il déborde largement de
+         l'ouverture, et ce débord se posait sur le tunnel.
+
+         La parade coûte quatre lignes : on découpe la section du tube à
+         l'entrée de la station, et on n'autorise l'habillage qu'à
+         l'intérieur. C'est exactement ce que fait l'œil — d'ici, une
+         station ne se voit que par le trou au bout du tunnel, et elle
+         s'élargit à mesure qu'on s'en approche parce que ce trou
+         s'élargit.
+
+         Une fois la bouche franchie, plus de découpe : on est dedans,
+         et il n'y a plus rien devant. */
+      var dBouche = (debut - 3) - x;
+      var decoupe = dBouche > PRES;
+      if (decoupe) {
+        section(dBouche, debut - 3, ptsA);
+        c.save();
+        c.beginPath();
+        cheminSection(c, ptsA, false);
+        c.closePath();
+        c.clip();
+      }
+
       /* Celui d'en face d'abord : il est plus loin. */
       habillerQuai(c, a, -1, debut, fin);
       habillerQuai(c, a, 1, debut, fin);
+
+      /* Le repère est lui aussi DANS la station — mât planté sur le
+         quai, à quatre-vingts centimètres au-delà du piédroit — donc il
+         reste à l'intérieur de la découpe. Sorti de là, il traversait le
+         tunnel comme le reste. */
 
       /* ---- Le repère d'arrêt ----
          Posé dix mètres DEVANT le point d'arrêt du nez, et non dessus :
@@ -2237,26 +2378,54 @@
         var juste = (arrets[iQuai] === a) && auRepere();
         var Xr = XD + 0.80;
 
-        /* Le mât. */
+        /* Le mât a maintenant DEUX faces, et c'est tout ce qui le
+           sépare d'un trait. Il n'avait que son flanc, un plan parallèle
+           au regard, qui ne prend la lumière qu'en rasant ; sa face
+           avant, elle, est tournée vers nos phares et les prend de plein
+           fouet. Deux quadrilatères, un montant rond — c'est la même
+           règle que pour les traverses, et elle vaut pour tout ce qui
+           est posé le long de la voie. */
+        var Xr2 = Xr + 0.09;
         face(c, [[Xr, HQ, dr], [Xr, HQ + 2.3, dr],
                  [Xr, HQ + 2.3, dr + 0.09], [Xr, HQ, dr + 0.09]],
-             gris(92, 98, 108, lr));
+             gris(74, 79, 88, lr));
+        face(c, [[Xr, HQ, dr], [Xr2, HQ, dr],
+                 [Xr2, HQ + 2.3, dr], [Xr, HQ + 2.3, dr]],
+             gris(108, 114, 125, lr));
+        /* Un socle : un mât qui sort du quai sans rien autour a l'air
+           planté, pas fixé. */
+        face(c, [[Xr - 0.08, HQ, dr - 0.06], [Xr2 + 0.08, HQ, dr - 0.06],
+                 [Xr2 + 0.08, HQ + 0.11, dr - 0.06], [Xr - 0.08, HQ + 0.11, dr - 0.06]],
+             gris(96, 102, 112, lr));
 
-        /* Un panneau sombre derrière le triangle. Sans lui, un repère
-           jaune posé sur un carrelage blanc et très éclairé ne se
-           détache pas — et c'est précisément contre ce mur-là qu'on le
-           regarde. */
-        plaque(c, Xr, HQ + 0.95, HQ + 2.30, dr, 0.72, '#141C26', lr);
-        plaque(c, Xr, HQ + 1.02, HQ + 2.23, dr, 0.65,
-               juste ? '#13331F' : '#2A2412', lr);
+        /* Le panneau est tourné VERS LA CABINE, et il a rétréci de
+           moitié en y gagnant. Dans le plan du mur, il fallait un mètre
+           et demi de long pour qu'il reste lisible en fuite ; de face,
+           soixante centimètres suffisent et se lisent mieux. Un repère
+           d'arrêt réel est d'ailleurs monté comme cela, perpendiculaire
+           à la paroi, face aux rames qui arrivent.
+
+           Trois épaisseurs : un cadre clair, le fond sombre, puis le
+           champ coloré. Le cadre ne fait que quatre centimètres et il
+           change tout — c'est lui qui fait un objet accroché au mât
+           plutôt qu'une tache peinte derrière. Le fond sombre, lui,
+           reste indispensable : un triangle jaune posé sur un carrelage
+           blanc très éclairé ne se détache pas, et c'est précisément
+           contre ce mur-là qu'on le regarde. */
+        var Xp = Xr + 0.045;           /* centré sur le mât */
+        plaqueFace(c, Xp, HQ + 1.26, HQ + 2.04, dr, 0.33, '#9DA9B8', lr);
+        plaqueFace(c, Xp, HQ + 1.30, HQ + 2.00, dr, 0.29, '#141C26', lr);
+        plaqueFace(c, Xp, HQ + 1.34, HQ + 1.96, dr, 0.25,
+                   juste ? '#13331F' : '#2A2412', lr);
 
         /* Le triangle, pointe en bas : il montre l'endroit. C'est la même
            forme et la même couleur que la cible de la règle du tableau de
            bord — on apprend le signe une fois. */
-        triangleRepere(c, Xr, dr, 0.52, HQ + 2.06, HQ + 1.12,
-                       juste ? '#4FD08A' : '#F2C14E', lr);
+        triangleFace(c, Xp, dr, 0.19, HQ + 1.88, HQ + 1.42,
+                     juste ? '#4FD08A' : '#F2C14E', lr);
       }
 
+      if (decoupe) c.restore();
     }
 
     /* Un quai : le carrelage du mur du fond, les bancs, le nom. « s »
@@ -2312,17 +2481,48 @@
       /* les bancs, du plus loin au plus près */
       var bancs = [];
       for (var zb = debut + 14; zb < fin - 6; zb += 26) bancs.push(zb);
+      /* Un banc était une planche posée en l'air et un bout de pied :
+         vu d'ici, deux rectangles. Il en a maintenant six, et aucun
+         n'est gratuit — dossier, assise, chant de l'assise, deux pieds,
+         et le bout tourné vers nous.
+
+         Les PIEDS et le BOUT sont les seules faces perpendiculaires au
+         regard, donc les seules que nos phares frappent de face : ce
+         sont elles qui font qu'on voit un objet et non un aplat. Tout
+         ce qui longe le quai, assise comprise, ne reçoit la lumière
+         qu'en rasant. C'est la règle qui vaut depuis les traverses, et
+         c'est la raison pour laquelle on dessine ici des bouts plutôt
+         que des longueurs. */
       for (var ib = bancs.length - 1; ib >= 0; ib--) {
         var db = bancs[ib] - x;
         if (db < PRES || db > portee) continue;
         var lb = lumiere(db, 1);
-        var X1 = Xmur - s * 1.5, X2 = Xmur - s * 0.45, X3 = Xmur - s * 1.45;
-        face(c, [[X1, HQ + 0.46, db], [X2, HQ + 0.46, db],
-                 [X2, HQ + 0.46, db + 1.8], [X1, HQ + 0.46, db + 1.8]],
-             gris(126, 104, 78, lb));
-        face(c, [[X3, HQ, db + 0.1], [X3, HQ + 0.46, db + 0.1],
-                 [X3, HQ + 0.46, db + 0.35], [X3, HQ, db + 0.35]],
-             gris(84, 70, 54, lb));
+        var Xa = Xmur - s * 1.52;      /* le bord, côté voie */
+        var Xb = Xmur - s * 0.40;      /* contre le mur */
+        var Ys = HQ + 0.45;
+        var z1 = db, z2 = db + 1.9;
+
+        /* le dossier */
+        face(c, [[Xb, Ys + 0.07, z1], [Xb, Ys + 0.56, z1],
+                 [Xb, Ys + 0.56, z2], [Xb, Ys + 0.07, z2]], gris(112, 92, 68, lb));
+        /* les deux pieds, de face */
+        for (var p = 0; p < 2; p++) {
+          var zp = z1 + 0.18 + p * 1.4;
+          face(c, [[Xa + s * 0.12, HQ, zp], [Xb - s * 0.1, HQ, zp],
+                   [Xb - s * 0.1, Ys, zp], [Xa + s * 0.12, Ys, zp]],
+               gris(78, 82, 90, lb));
+        }
+        /* l'assise, vue de dessus, et son chant côté voie */
+        face(c, [[Xa, Ys, z1], [Xb, Ys, z1], [Xb, Ys, z2], [Xa, Ys, z2]],
+             gris(136, 113, 85, lb));
+        face(c, [[Xa, Ys - 0.08, z1], [Xa, Ys, z1],
+                 [Xa, Ys, z2], [Xa, Ys - 0.08, z2]], gris(94, 77, 58, lb));
+        /* le bout : la tranche de l'assise et celle du dossier */
+        face(c, [[Xa, Ys - 0.08, z1], [Xb, Ys - 0.08, z1],
+                 [Xb, Ys, z1], [Xa, Ys, z1]], gris(158, 132, 100, lb));
+        face(c, [[Xb, Ys + 0.07, z1], [Xb - s * 0.09, Ys + 0.07, z1],
+                 [Xb - s * 0.09, Ys + 0.56, z1], [Xb, Ys + 0.56, z1]],
+             gris(146, 121, 91, lb));
       }
 
       /* Le nom de la station, peint sur le mur du fond et répété le
@@ -2410,22 +2610,55 @@
         if (d1 < PRES || d0 > 240) continue;
         var lv = eclat((Math.max(PRES, d0) + d1) / 2, (z0 + z1) / 2);
 
-        /* la caisse */
-        quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d0, d1, gris(104, 111, 122, lv));
+        /* La caisse, en DÉGRADÉ et non en aplat. Un flanc de huit mètres
+           de long sur trois de haut était la plus grande surface unie de
+           toute l'image : une tôle peinte reçoit la lumière d'une lampe
+           de tunnel par le haut, et le bas de caisse est toujours dans
+           son ombre. Le dégradé est vertical en coordonnées d'écran,
+           calculé à la profondeur du MILIEU de la voiture — une voiture
+           fait huit mètres, et sur huit mètres la hauteur apparente ne
+           change pas assez pour que l'approximation se voie. */
+        var dm = (Math.max(PRES, d0) + d1) / 2;
+        var gc = c.createLinearGradient(0, py(HAUT_RAME, dm), 0, py(BAS_RAME, dm));
+        gc.addColorStop(0, gris(118, 125, 137, lv));
+        gc.addColorStop(0.62, gris(99, 106, 117, lv));
+        gc.addColorStop(1, gris(78, 84, 94, lv));
+        quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d0, d1, gc);
+
+        /* Le listel de pavillon : l'arête du toit prend la lumière,
+           toujours, et c'est elle qui donne à une rame sa ligne. */
+        quadFlanc(c, Xf, HAUT_RAME - 0.11, HAUT_RAME, d0, d1, gris(146, 154, 167, lv));
         /* le bas de caisse, plus sombre : il porte l'ombre du bogie */
         quadFlanc(c, Xf, BAS_RAME, BAS_RAME + 0.30, d0, d1, gris(46, 50, 57, lv));
 
-        /* Quatre baies, puis trois portes. */
+        /* Les bogies, deux par voiture, au quart et aux trois quarts.
+           Deux rectangles noirs sous la caisse, et la rame cesse de
+           flotter : jusqu'ici elle glissait, posée sur rien. */
+        for (var ig = 0; ig < 2; ig++) {
+          var zg = z0 + (0.21 + ig * 0.58) * LONG_VOITURE;
+          quadFlanc(c, Xf - 0.1, 0.18, BAS_RAME + 0.04, zg - x, zg - x + 2.6,
+                    gris(22, 25, 31, lv));
+        }
+
+        /* Quatre baies, puis trois portes — chacune dans son encadrement.
+           Une vitre posée à même la tôle est un trou ; le cadre sombre
+           de six centimètres autour est ce qui en fait une fenêtre. */
         for (var ib = 0; ib < BAIES.length; ib += 2) {
-          quadFlanc(c, Xf, 1.62, 2.44,
-                    z0 + BAIES[ib] * LONG_VOITURE - x,
-                    z0 + BAIES[ib + 1] * LONG_VOITURE - x, vitre);
+          var zv1 = z0 + BAIES[ib] * LONG_VOITURE - x;
+          var zv2 = z0 + BAIES[ib + 1] * LONG_VOITURE - x;
+          quadFlanc(c, Xf, 1.56, 2.50, zv1 - 0.06, zv2 + 0.06, gris(54, 59, 68, lv));
+          quadFlanc(c, Xf, 1.62, 2.44, zv1, zv2, vitre);
         }
         for (var jp = 0; jp < PORTES_V.length; jp++) {
           var za = z0 + (PORTES_V[jp] - DEMI_PORTE) * LONG_VOITURE - x;
           var zb = z0 + (PORTES_V[jp] + DEMI_PORTE) * LONG_VOITURE - x;
-          quadFlanc(c, Xf, BAS_RAME + 0.30, 2.44, za, zb, gris(72, 78, 88, lv));
+          quadFlanc(c, Xf, BAS_RAME + 0.30, 2.50, za - 0.05, zb + 0.05,
+                    gris(58, 63, 72, lv));
+          quadFlanc(c, Xf, BAS_RAME + 0.30, 2.44, za, zb, gris(80, 86, 96, lv));
           quadFlanc(c, Xf, 1.70, 2.38, za, zb, vitrePorte);
+          /* la feuillure centrale : une porte de métro s'ouvre en deux */
+          quadFlanc(c, Xf, BAS_RAME + 0.34, 2.40, (za + zb) / 2 - 0.015,
+                    (za + zb) / 2 + 0.015, gris(44, 48, 56, lv));
         }
 
         /* l'intervalle entre deux voitures */
@@ -2450,6 +2683,30 @@
         face(c, [[axe - 0.84, 2.30, dN], [axe + 0.84, 2.30, dN],
                  [axe + 0.84, 2.56, dN], [axe - 0.84, 2.56, dN]],
              'rgba(' + t.vitre + ',.13)');
+
+        /* La girouette : le bandeau de destination, au-dessus du
+           pare-brise. Elle est ÉCLAIRÉE DE L'INTÉRIEUR, donc elle ne
+           suit pas la lumière de nos phares — c'est la seule chose de
+           cette rame, avec ses feux et ses baies, qui reste aussi
+           claire à cent mètres qu'à dix. C'est précisément ce qui la
+           rend lisible de loin dans un tunnel noir, et c'est pour cela
+           qu'on en met une. */
+        face(c, [[axe - 0.62, 2.63, dN], [axe + 0.62, 2.63, dN],
+                 [axe + 0.62, 2.88, dN], [axe - 0.62, 2.88, dN]],
+             'rgba(18,22,30,.92)');
+        face(c, [[axe - 0.56, 2.67, dN], [axe + 0.56, 2.67, dN],
+                 [axe + 0.56, 2.84, dN], [axe - 0.56, 2.84, dN]],
+             'rgba(' + t.vitre + ',.62)');
+
+        /* Le bandeau du bas de face, sous le pare-brise : une face avant
+           entièrement unie est un carton. */
+        face(c, [[axe - LARG_RAME, 1.52, dN], [axe + LARG_RAME, 1.52, dN],
+                 [axe + LARG_RAME, 1.72, dN], [axe - LARG_RAME, 1.72, dN]],
+             gris(58, 63, 72, Math.max(lf, 0.13)));
+        /* l'attelage et son tablier, en bas */
+        face(c, [[axe - 0.52, BAS_RAME - 0.22, dN], [axe + 0.52, BAS_RAME - 0.22, dN],
+                 [axe + 0.52, BAS_RAME + 0.06, dN], [axe - 0.52, BAS_RAME + 0.06, dN]],
+             gris(34, 38, 45, Math.max(lf, 0.13)));
       }
 
       if (dN > 0.6) feuxCroisement(c, dN, t, reduit);
@@ -2521,6 +2778,59 @@
        tracé coin par coin et non en forme toute faite : les trois sommets
        sont à des profondeurs différentes, donc chacun a sa propre
        projection. */
+    /* ---- Les panneaux tournés vers la cabine ----
+
+       Un panneau dans le plan du mur est vu EN FUITE : à dix mètres, un
+       mètre de panneau ne couvre plus que quelques pixels de large, et
+       le signe qu'il porte est écrasé jusqu'à l'illisible. C'est pour
+       cela qu'un repère d'arrêt, dans un vrai métro, est monté
+       perpendiculairement à la paroi, face aux rames qui arrivent — pas
+       collé dessus.
+
+       Techniquement, c'est aussi le cas le plus simple de toute cette
+       page : un plan à profondeur CONSTANTE se projette sans
+       déformation, à l'échelle f/d près. Pas d'homographie, pas de
+       découpage, pas de lettre par lettre — un seul changement
+       d'échelle et le texte est juste. Le panneau peut donc être deux
+       fois plus petit qu'avant et se lire deux fois mieux. */
+    function plaqueFace(c, Xc, Ybas, Yhaut, d, demi, couleur, l) {
+      if (d < PRES) return;
+      c.save();
+      c.globalAlpha = Math.max(0.55, Math.min(1, l + 0.25));
+      face(c, [[Xc - demi, Ybas, d], [Xc + demi, Ybas, d],
+               [Xc + demi, Yhaut, d], [Xc - demi, Yhaut, d]], couleur);
+      c.restore();
+    }
+
+    function triangleFace(c, Xc, d, demi, Yhaut, Ybas, couleur, l) {
+      if (d < PRES) return;
+      c.save();
+      c.globalAlpha = Math.max(0.65, Math.min(1, l + 0.3));
+      c.fillStyle = couleur;
+      c.beginPath();
+      c.moveTo(px(Xc - demi, d), py(Yhaut, d));
+      c.lineTo(px(Xc + demi, d), py(Yhaut, d));
+      c.lineTo(px(Xc, d), py(Ybas, d));
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+
+    function texteFace(c, texte, Xc, Yc, d, hauteur, couleur) {
+      if (d < PRES) return;
+      var k = (hauteur * (f / d)) / 100;
+      if (k * 100 < 5) return;          /* moins de cinq pixels : illisible */
+      c.save();
+      c.font = POLICE_MUR;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = couleur;
+      c.translate(px(Xc, d), py(Yc, d));
+      c.scale(k, k);
+      c.fillText(texte, 0, 0);
+      c.restore();
+    }
+
     function triangleRepere(c, X, d, demi, Yhaut, Ybas, couleur, l) {
       var dG = d - demi, dD = d + demi;
       if (dG < PRES) return;
@@ -2653,11 +2963,31 @@
 
       var lp = Math.max(lumiere(Math.max(5, zCentre - x), 1), 0.45);
       plaqueDeNom(c, Xmur, zCentre, totalM, hauteur, lp);
+      lettresSurMur(c, texte, m, Xmur, cote, zCentre, hauteur, Y_NOM, 5,
+                    gris(PLAQUE_ENCRE[0], PLAQUE_ENCRE[1], PLAQUE_ENCRE[2], lp));
+    }
+
+    /* L'écriture lettre par lettre, séparée du nom de station parce
+       qu'elle sert aussi aux points kilométriques, et qu'elle servira à
+       tout ce qu'on voudra écrire sur une paroi.
+
+       Pourquoi lettre par lettre : la projection en perspective d'un
+       plan est une HOMOGRAPHIE, pas une transformation affine. Le
+       canevas ne sait poser qu'une matrice affine. Une matrice unique
+       pour tout le mot ferait pencher le mot au lieu de le faire fuir —
+       une lettre à la fois, chacune avec sa propre profondeur, le rend
+       juste à l'œil. C'est le même mur sur lequel butent les textures,
+       et la même parade : découper jusqu'à ce que l'affine suffise. */
+    function lettresSurMur(c, texte, m, Xmur, cote, zCentre, hauteur,
+                           Yhaut, pres, couleur) {
+      var parMetre = hauteur / 100;
+      var pas = (cote > 0) ? -1 : 1;
+      var z = zCentre - pas * (m.total * parMetre) / 2;
 
       c.save();
       c.font = POLICE_MUR;
       c.textBaseline = 'top';
-      c.fillStyle = gris(PLAQUE_ENCRE[0], PLAQUE_ENCRE[1], PLAQUE_ENCRE[2], lp);
+      c.fillStyle = couleur;
 
       for (var k = 0; k < texte.length; k++) {
         var w100 = m.largeurs[k];
@@ -2667,18 +2997,69 @@
         z += pas * wM;
 
         if (texte.charAt(k) === ' ') continue;
-        if (d0 < 5 || d1 < 5 || d0 > portee || d1 > portee) continue;
+        if (d0 < pres || d1 < pres || d0 > portee || d1 > portee) continue;
 
-        var x0 = px(Xmur, d0), y0 = py(Y_NOM, d0);
+        var x0 = px(Xmur, d0), y0 = py(Yhaut, d0);
         c.setTransform(
-          (px(Xmur, d1) - x0) / w100, (py(Y_NOM, d1) - y0) / w100,
-          0, (py(Y_NOM - hauteur, d0) - y0) / 100,
+          (px(Xmur, d1) - x0) / w100, (py(Yhaut, d1) - y0) / w100,
+          0, (py(Yhaut - hauteur, d0) - y0) / 100,
           x0, y0);
         c.fillText(texte.charAt(k), 0, 0);
       }
 
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.restore();
+    }
+
+    /* ---- Les points kilométriques ----
+
+       Tous les cent mètres, sur le piédroit de droite, une petite plaque
+       qui dit où l'on en est. C'est ce qu'il y a dans un vrai tunnel, et
+       cela rend deux services qu'aucun autre élément ne rend ici : entre
+       deux stations, c'est la SEULE chose qui dise qu'on avance — les
+       anneaux et les traverses défilent, mais ils se ressemblent tous —
+       et cela donne au tunnel une longueur, une échelle, au lieu d'un
+       couloir indéfini.
+
+       Tous les cent mètres et pas plus souvent : la portée des phares va
+       de cinquante à cent cinquante mètres, donc on n'en voit jamais
+       plus de deux à la fois, et le plus souvent un seul. C'est là toute
+       la réponse à « sans trop charger » — ce n'est pas une question
+       d'opacité ni de taille, c'est une question d'espacement.
+
+       Aucun dans les stations : le mur y est reculé de quatre mètres, la
+       plaque flotterait dans le vide. */
+    var PAS_PK = 100;
+    var H_PK = 0.34;
+
+    function dessinerPK(c) {
+      var z0 = Math.ceil((x + PRES) / PAS_PK) * PAS_PK;
+      for (var z = z0; z < x + portee; z += PAS_PK) {
+        var d = z - x;
+        if (d < 3.5 || quaiA(z)) continue;
+        /* Ni au-delà de la bouche d'une station en vue : la plaque est
+           sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
+           poserait sinon par-dessus le quai, à travers le mur. */
+        if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
+        var l = Math.max(lumiere(d, 0), 0.10);
+
+        /* De face, elle aussi, et pour la même raison que le repère :
+           dans le plan du piédroit, une plaque est vue en fuite et son
+           chiffre s'écrase. Elle avance de trente centimètres sur la
+           paroi — assez pour se tourner vers nous, pas assez pour
+           empiéter sur quoi que ce soit : le gabarit de la rame
+           s'arrête un mètre plus loin.
+
+           Une console la relie au mur. Sans elle, la plaque flotte, et
+           une plaque qui flotte est pire qu'une plaque illisible. */
+        var Xpk = XD - 0.30;
+        face(c, [[XD, 1.80, d], [Xpk, 1.80, d],
+                 [Xpk, 1.90, d], [XD, 1.90, d]], gris(120, 126, 136, l));
+        plaqueFace(c, Xpk, 1.58, 2.12, d, 0.38, gris(214, 219, 226, l), l);
+        plaqueFace(c, Xpk, 1.62, 2.08, d, 0.34, gris(26, 32, 42, l), l);
+        texteFace(c, (z / 1000).toFixed(1).replace('.', ','), Xpk, 1.85, d,
+                  H_PK, gris(234, 240, 248, Math.max(l, 0.55)));
+      }
     }
 
     function panneauChiffre(c, texte, X, Y, d, l) {

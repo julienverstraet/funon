@@ -217,6 +217,60 @@ différence des deux fait le relief sans une seule ombre.
 > pour mot le compromis d'origine, à ceci près qu'en dessous de deux par
 > seconde, à l'arrêt ou en manœuvre, on voit enfin qu'elles dépassent.
 
+**Les panneaux sont tournés vers la cabine**, et non collés au mur. Un panneau
+dans le plan de la paroi est vu *en fuite* : à dix mètres, un mètre de panneau
+ne couvre plus que quelques pixels de large et le signe qu'il porte s'écrase.
+C'est d'ailleurs pour cela qu'un repère d'arrêt réel est monté
+perpendiculairement à la paroi, face aux rames qui arrivent. Techniquement,
+c'est le cas le plus simple de toute cette page : un plan à profondeur
+*constante* se projette sans déformation, à l'échelle près — pas d'homographie,
+pas de découpage, pas de lettre par lettre. Le repère a donc pu **rétrécir de
+moitié en se lisant mieux**.
+
+**Les points kilométriques.** Tous les cent mètres, une petite plaque sur le
+piédroit droit, avancée de trente centimètres sur sa console. Entre deux
+stations, c'est la seule chose qui dise qu'on avance — les anneaux et les
+traverses défilent mais se ressemblent tous — et cela donne au tunnel une
+longueur plutôt qu'un couloir indéfini. Tous les cent mètres et pas plus
+souvent : la portée des phares va de cinquante à cent cinquante mètres, donc on
+n'en voit jamais plus de deux à la fois. C'est là toute la réponse à « sans trop
+charger » — ce n'est pas une question de taille ni d'opacité, c'est une question
+d'espacement.
+
+**Le ballast a ses irrégularités.** Une cinquantaine de taches semées sur le
+radier, plus claires ou plus sombres que le fond, tirées d'un **hasard
+reproductible** : un sinus haché, fonction du numéro de la tache, qui redonne
+toujours le même nombre pour le même numéro. C'est la condition pour qu'elles
+restent clouées au sol — avec un tirage par image, elles grouilleraient, et un
+sol qui grouille est pire qu'un sol uni. Aucun tableau à garder non plus : la
+position se recalcule, elle ne se mémorise pas.
+
+**Les bancs ont six faces au lieu de deux**, et la rame d'en face a son listel
+de pavillon, ses encadrements de baie, la feuillure de ses portes, ses bogies,
+sa girouette et un dégradé sur la caisse — un flanc de huit mètres sur trois
+était la plus grande surface unie de l'image.
+
+Deux défauts trouvés en chemin, tous deux dus à l'algorithme du peintre :
+
+- **la station se voyait à travers les parois du tunnel.** Les tranches se
+  peignent du plus loin au plus près, puis l'habillage du quai se peignait
+  par-dessus tout, y compris par-dessus des parois pourtant situées devant lui.
+  On découpe maintenant la section du tube à l'entrée de la station et on
+  n'autorise l'habillage qu'à l'intérieur — c'est exactement ce que fait l'œil :
+  d'ici, une station ne se voit que par le trou au bout du tunnel ;
+- **de gros rectangles sombres se posaient en travers du bas de l'image.**
+  C'étaient les taches du ballast : leur hauteur à l'écran était *estimée* au
+  lieu d'être projetée, ce qui tenait au loin et explosait de près. Deux
+  soustractions donnent la vraie hauteur. Le raccourci ne valait rien et ne
+  faisait rien gagner.
+
+> **Cinquante taches, mais quatre appels de dessin.** Chacune pour soi, la
+> cadence tombait de 144 à 85 images par seconde — mesuré, pas supposé. Elles
+> sont rangées en quatre casiers de clarté, et chaque casier part en un seul
+> chemin et un seul remplissage ; on est revenu à 144. C'est la leçon la plus
+> utile de tout ce lot : sur un canevas, ce qui coûte n'est pas la surface
+> peinte, c'est le nombre de fois qu'on ouvre un chemin.
+
 En **mouvement réduit** : pas de tremblement, pas de poussière, et le mouchetis
 est là mais ne coule plus.
 
