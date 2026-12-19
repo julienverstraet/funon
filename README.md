@@ -250,7 +250,23 @@ de pavillon, ses encadrements de baie, la feuillure de ses portes, ses bogies,
 sa girouette et un dégradé sur la caisse — un flanc de huit mètres sur trois
 était la plus grande surface unie de l'image.
 
-Deux défauts trouvés en chemin, tous deux dus à l'algorithme du peintre :
+**Les sorties.** Une par quai, posée trente-quatre mètres avant le point
+d'arrêt pour qu'on la voie en arrivant et non une fois dépassée : un trou sombre
+dans le carrelage, son encadrement, deux marches devinées, et le panneau vert
+qui l'annonce. Ce n'est pas décoratif — c'est ce qui fait d'un quai une station
+plutôt qu'un bout de couloir carrelé : une station est un endroit par où l'on
+*sort*. Dans les tunnels, une **porte de secours** tous les trois cent dix
+mètres, avec son bloc vert et sa flèche. Trois cent dix et non trois cents :
+avec un multiple de cent, chaque porte serait tombée sur un point kilométrique.
+
+Les deux panneaux verts sont **éclairés de l'intérieur** : leur couleur ne passe
+pas par la lumière des phares, et ils portent un halo. Ce n'est pas un effet,
+c'est ce qui fait qu'on les voit — sans halo, un bloc est une tache de quelques
+pixels au fond d'un tunnel noir et sa couleur se perd bien avant qu'on puisse la
+nommer. C'est d'ailleurs le rôle exact d'un bloc de secours : être vu avant la
+porte qu'il signale.
+
+Quatre défauts trouvés en chemin, tous dus à l'algorithme du peintre :
 
 - **la station se voyait à travers les parois du tunnel.** Les tranches se
   peignent du plus loin au plus près, puis l'habillage du quai se peignait
@@ -258,6 +274,18 @@ Deux défauts trouvés en chemin, tous deux dus à l'algorithme du peintre :
   On découpe maintenant la section du tube à l'entrée de la station et on
   n'autorise l'habillage qu'à l'intérieur — c'est exactement ce que fait l'œil :
   d'ici, une station ne se voit que par le trou au bout du tunnel ;
+- **puis sa structure se voyait encore**, dalles et murs du fond, une fois le
+  carrelage corrigé. La raison tient en une phrase : **une tranche de tunnel
+  n'est pas un disque, c'est un anneau**. Elle ne peint que la bande entre deux
+  sections, donc elle ne recouvre rien de ce qui a été peint *hors* de sa
+  silhouette — et un quai, quatre mètres plus large que le tube, déborde
+  justement par là. Les quais sont donc mis de côté pendant la boucle du tunnel
+  et dessinés après, en une passe découpée à la bouche de la station ;
+- **les bancs disparaissaient derrière les noms de station**, qui sont pourtant
+  sur le mur derrière eux. Bancs et noms se dessinaient en deux passes séparées,
+  les noms après. Ils sont maintenant dans une seule liste triée par profondeur,
+  et le défaut ne peut plus revenir quand on ajoutera une poubelle : il suffira
+  de la mettre dans la liste ;
 - **de gros rectangles sombres se posaient en travers du bas de l'image.**
   C'étaient les taches du ballast : leur hauteur à l'écran était *estimée* au
   lieu d'être projetée, ce qui tenait au loin et explosait de près. Deux

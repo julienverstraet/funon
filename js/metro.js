@@ -1901,6 +1901,11 @@
     }
 
     var ptsA = [], ptsB = [], aVue = null;
+    /* Les tranches de quai mises de côté pendant la boucle du tunnel,
+       six nombres chacune. Un tableau réutilisé d'une image à l'autre
+       plutôt qu'un tableau d'objets recréé soixante fois par seconde —
+       le ramasse-miettes n'a rien à faire ici. */
+    var quais = [];
 
     /* La station visible depuis la cabine — celle qu'on vise, ou celle
        qu'on n'a pas encore fini de quitter. Au tout début du trajet, la
@@ -1952,10 +1957,49 @@
         face(c, [[XG, 0, d1], [XD, 0, d1], [XD, 0, d2], [XG, 0, d2]], gris(30, 33, 39, l));
 
         if (iA.pw > 0.01 || iB.pw > 0.01) {
+          /* Les quais ne se dessinent PAS ici, et c'est la seconde
+             moitié de la correction « on voyait la station à travers
+             les parois ». La première ne couvrait que l'habillage —
+             carrelage, noms, bancs ; il restait la structure elle-même,
+             dalles, nez de quai et murs du fond, et elle se voyait
+             encore par les bords du tunnel.
+
+             La raison tient en une phrase : une tranche de tunnel n'est
+             pas un disque, c'est un ANNEAU. Elle ne peint que la bande
+             entre deux sections, donc elle ne recouvre rien de ce qui
+             a été peint HORS de sa propre silhouette. Or un quai est
+             quatre mètres plus large que le tube : projeté de loin, il
+             déborde justement par là, dans les coins de l'image que
+             plus aucune tranche ne viendra repeindre.
+
+             On met donc de côté, et on dessine après, en une passe
+             découpée à la bouche de la station. L'ordre du plus loin au
+             plus près est conservé puisqu'on parcourt la même boucle. */
           var lq = Math.max(l, 0.5 * (iA.q ? iA.q.t : 0));
-          trancheDeQuai(c, 1, iA.pw, iB.pw, d1, d2, l, lq);
-          trancheDeQuai(c, -1, iA.pw, iB.pw, d1, d2, l, lq);
+          quais.push(iA.pw, iB.pw, d1, d2, l, lq);
         }
+      }
+
+      /* La passe des quais, à l'abri de la découpe. */
+      if (quais.length) {
+        var dBouche = aVue ? (aVue.pos - DEPART_QUAI - 3) - x : -1;
+        var coupe = dBouche > PRES;
+        if (coupe) {
+          section(dBouche, aVue.pos - DEPART_QUAI - 3, ptsA);
+          c.save();
+          c.beginPath();
+          cheminSection(c, ptsA, false);
+          c.closePath();
+          c.clip();
+        }
+        for (var iq = 0; iq < quais.length; iq += 6) {
+          trancheDeQuai(c, 1, quais[iq], quais[iq + 1], quais[iq + 2],
+                        quais[iq + 3], quais[iq + 4], quais[iq + 5]);
+          trancheDeQuai(c, -1, quais[iq], quais[iq + 1], quais[iq + 2],
+                        quais[iq + 3], quais[iq + 4], quais[iq + 5]);
+        }
+        if (coupe) c.restore();
+        quais.length = 0;
       }
 
       dessinerVoie(c);
@@ -1963,6 +2007,7 @@
       dessinerCables(c);
       dessinerStation(c);
       dessinerPK(c);
+      dessinerSecours(c);
       dessinerLimitation(c);
       dessinerLampes(c);
       /* La rame d'en face passe en dernier : elle est plus près de nous
@@ -2025,8 +2070,21 @@
       return s - Math.floor(s);
     }
 
-    var PAS_BALLAST = 0.9;
-    var LOIN_BALLAST = 46;    /* au-delà, une tache fait moins d'un pixel */
+    /* Petites et nombreuses plutôt que grosses et rares : c'est ce qui
+       fait la différence entre du ballast et des flaques. Le pas est
+       passé de quatre-vingt-dix à vingt-six centimètres et les tailles
+       ont fondu d'autant — on en sème trois fois plus pour le même prix,
+       parce que le coût est dans le nombre de CHEMINS ouverts et non
+       dans le nombre de rectangles : quatre casiers, quatre chemins,
+       qu'il y en ait cinquante ou deux cents.
+
+       En contrepartie, la portée se raccourcit : une tache plus petite
+       tombe sous le pixel plus tôt, et une tache d'un pixel qui se
+       déplace scintille au lieu de texturer. Celles qui n'ont plus la
+       taille d'être vues ne sont donc pas écrasées à un pixel — elles
+       sont abandonnées. */
+    var PAS_BALLAST = 0.26;
+    var LOIN_BALLAST = 34;
 
     /* Cinquante taches, mais QUATRE appels de dessin. Chacune pour soi,
        c'était cinquante chemins ouverts et refermés par image, et cela
@@ -2055,7 +2113,7 @@
            plus dans le champ, et c'est là que toute approximation de
            perspective coûte le plus cher. */
         if (d < 3 || d > fin) continue;
-        var w = 0.09 + alea(k + 1700) * 0.21;
+        var w = 0.035 + alea(k + 1700) * 0.085;
         /* Entre les deux piédroits, et pas un centimètre au-delà : le
            radier va de XG à XD, et une tache tirée hors de cet
            intervalle se posait sur le mur, à mi-hauteur, comme un
@@ -2076,10 +2134,11 @@
            Deux soustractions donnent la vraie hauteur : le bord proche
            moins le bord lointain. Le raccourci ne valait rien et ne
            faisait rien gagner. */
-        var len = w * 1.7;
+        var len = w * 2.2;
         var yPres = py(0.035, d), yLoin = py(0.035, d + len);
-        var sh = Math.max(1, yPres - yLoin);
-        var sw = Math.max(1, px(Xc + w, d) - px(Xc - w, d));
+        var sh = yPres - yLoin;
+        var sw = px(Xc + w, d) - px(Xc - w, d);
+        if (sw < 1.3 || sh < 0.7) continue;      /* trop petite : elle scintillerait */
         var r = [px(Xc, d) - sw / 2, yLoin, sw, sh];
         var ic = Math.min(CASIERS - 1, (lg * CASIERS) | 0);
         if (!casiers[ic]) casiers[ic] = [];
@@ -2478,9 +2537,26 @@
         }
       }
 
-      /* les bancs, du plus loin au plus près */
-      var bancs = [];
-      for (var zb = debut + 14; zb < fin - 6; zb += 26) bancs.push(zb);
+      /* ---- Le mobilier se dessine du plus loin au plus près ----
+
+         Tous objets confondus, et c'est la correction qui compte ici.
+         Les bancs et les noms se dessinaient en deux passes séparées,
+         les noms après : un nom posé quarante mètres DERRIÈRE un banc
+         venait donc se peindre par-dessus lui, et le banc disparaissait.
+         Signalé en jeu, et c'est exactement le même défaut que la
+         station vue à travers les parois — l'algorithme du peintre ne
+         connaît pas les catégories d'objets, il ne connaît que la
+         profondeur.
+
+         Une seule liste, triée, et le problème ne peut plus revenir
+         quand on ajoutera une poubelle ou un distributeur : il suffira
+         de les mettre dans la liste. Cinq noms et trois bancs au plus —
+         le tri ne coûte rien, et il est refait à chaque image parce que
+         l'ordre, lui, change à chaque mètre. */
+      var meubles = [];
+      for (var zb = debut + 14; zb < fin - 6; zb += 26) {
+        meubles.push({ z: zb + 0.95, banc: true, z0: zb });
+      }
       /* Un banc était une planche posée en l'air et un bout de pied :
          vu d'ici, deux rectangles. Il en a maintenant six, et aucun
          n'est gratuit — dossier, assise, chant de l'assise, deux pieds,
@@ -2493,9 +2569,8 @@
          qu'en rasant. C'est la règle qui vaut depuis les traverses, et
          c'est la raison pour laquelle on dessine ici des bouts plutôt
          que des longueurs. */
-      for (var ib = bancs.length - 1; ib >= 0; ib--) {
-        var db = bancs[ib] - x;
-        if (db < PRES || db > portee) continue;
+      function dessinerBanc(c, db) {
+        if (db < PRES || db > portee) return;
         var lb = lumiere(db, 1);
         var Xa = Xmur - s * 1.52;      /* le bord, côté voie */
         var Xb = Xmur - s * 0.40;      /* contre le mur */
@@ -2550,10 +2625,78 @@
          carreler. */
       var ecart = (s > 0) ? 26 : 36;
       var haut = (s > 0) ? 0.78 : 0.92;
-      for (var jn = 4; jn >= 0; jn--) {
+      for (var jn = 0; jn < 5; jn++) {
         var zn = a.pos + 12 - jn * ecart;
-        if (zn > debut + 4 && zn < fin - 2) texteSurMur(c, a.nom, Xmur, s, zn, haut);
+        if (zn > debut + 4 && zn < fin - 2) meubles.push({ z: zn, nom: true });
       }
+
+      /* La sortie : une seule par quai, bien avant le point d'arrêt,
+         pour qu'on la voie en arrivant et non une fois dépassée. Elle
+         n'est pas décorative — c'est ce qui fait d'un quai une station
+         plutôt qu'un bout de couloir carrelé : une station est un
+         endroit par où l'on SORT. */
+      var zs = a.pos - 34;
+      if (zs > debut + 6 && zs < fin - 6) meubles.push({ z: zs, sortie: true });
+
+      meubles.sort(function (p, q) { return q.z - p.z; });
+      for (var im = 0; im < meubles.length; im++) {
+        var mb = meubles[im];
+        if (mb.banc) dessinerBanc(c, mb.z0 - x);
+        else if (mb.sortie) dessinerSortie(c, Xmur, s, mb.z - x);
+        else texteSurMur(c, a.nom, Xmur, s, mb.z, haut);
+      }
+    }
+
+    /* ---- La sortie d'une station ----
+
+       Un trou sombre dans le carrelage, son encadrement, deux marches
+       devinées dans l'ombre, et le panneau vert qui l'annonce.
+
+       Le panneau est TOURNÉ VERS LA CABINE comme le repère, et il est
+       éclairé de l'intérieur : sa couleur ne passe donc pas par
+       lumiere(). C'est volontaire et c'est juste — un bloc de secours a
+       sa propre batterie, c'est même toute sa raison d'être, et il reste
+       aussi vert au fond d'un quai mal éclairé qu'à deux mètres. Dans
+       l'image, cela lui donne exactement le rôle qu'il a dans la vie :
+       on le voit avant de voir la porte. */
+    /* Le vert d'un bloc de secours, et il est franc à dessein : c'est
+       une couleur normalisée, la seule du tunnel qui veuille dire
+       quelque chose de précis, et la seule qu'on doive reconnaître sans
+       l'avoir cherchée. */
+    var VERT_SORTIE = '#25B763';
+
+    function dessinerSortie(c, Xmur, s, d) {
+      if (d < PRES || d > portee) return;
+      var l = Math.max(lumiere(d, 1), 0.30);
+      var demi = 1.15;
+      var d1 = Math.max(PRES, d - demi), d2 = d + demi;
+      if (d2 <= d1) return;
+
+      /* l'encadrement, puis la baie */
+      face(c, [[Xmur, HQ, d1], [Xmur, HQT - 0.02, d1],
+               [Xmur, HQT - 0.02, d2], [Xmur, HQ, d2]], gris(168, 174, 184, l));
+      var e1 = Math.max(PRES, d - demi + 0.12), e2 = d + demi - 0.12;
+      if (e2 > e1) {
+        face(c, [[Xmur, HQ, e1], [Xmur, HQT - 0.1, e1],
+                 [Xmur, HQT - 0.1, e2], [Xmur, HQ, e2]], gris(26, 30, 38, l));
+        /* Deux marches : rien de plus, et c'est assez. Un rectangle noir
+           est un trou ; deux lignes dedans en font un escalier. */
+        face(c, [[Xmur, HQ + 0.14, e1], [Xmur, HQ + 0.20, e1],
+                 [Xmur, HQ + 0.20, e2], [Xmur, HQ + 0.14, e2]], gris(78, 84, 94, l));
+        face(c, [[Xmur, HQ + 0.34, e1], [Xmur, HQ + 0.40, e1],
+                 [Xmur, HQ + 0.40, e2], [Xmur, HQ + 0.34, e2]], gris(62, 68, 78, l));
+      }
+
+      /* Le panneau, en avant du mur et face à nous. */
+      var Xs = Xmur - s * 0.42;
+      var Yc = HQT - 0.30;
+      face(c, [[Xs - 0.66, Yc - 0.26, d], [Xs + 0.66, Yc - 0.26, d],
+               [Xs + 0.66, Yc + 0.26, d], [Xs - 0.66, Yc + 0.26, d]],
+           'rgba(12,30,20,.95)');
+      face(c, [[Xs - 0.62, Yc - 0.22, d], [Xs + 0.62, Yc - 0.22, d],
+               [Xs + 0.62, Yc + 0.22, d], [Xs - 0.62, Yc + 0.22, d]],
+           VERT_SORTIE);
+      texteFace(c, 'SORTIE', Xs, Yc, d, 0.25, 'rgba(255,255,255,.95)');
     }
 
     /* ---- La rame d'en face ----
@@ -3031,6 +3174,83 @@
        plaque flotterait dans le vide. */
     var PAS_PK = 100;
     var H_PK = 0.34;
+
+    /* ---- La porte de secours ----
+
+       De loin en loin, dans le piédroit de droite : un vantail, son
+       encadrement, sa barre anti-panique, et au-dessus le bloc vert qui
+       l'annonce. Trois cent dix mètres entre deux, et le nombre n'est
+       pas rond à dessein — avec un multiple de cent, chaque porte serait
+       tombée sur un point kilométrique et les deux se seraient
+       empilés.
+
+       « Parfois » voulait dire cela : assez rare pour qu'on la remarque,
+       assez régulière pour qu'on finisse par les attendre. Entre deux
+       stations il y en a une ou deux, jamais plus.
+
+       Le bloc est éclairé de l'intérieur, donc sa couleur ne passe pas
+       par lumiere() : c'est toute la raison d'être d'un bloc de secours,
+       et c'est ce qui fait qu'on le voit bien avant la porte — exactement
+       comme dans un vrai tunnel, où le vert flotte dans le noir sans
+       qu'on distingue encore ce qu'il signale. */
+    var PAS_SECOURS = 310;
+
+    function dessinerSecours(c) {
+      var z0 = Math.ceil((x + PRES) / PAS_SECOURS) * PAS_SECOURS;
+      for (var z = z0; z < x + portee; z += PAS_SECOURS) {
+        var d = z - x;
+        if (d < 3 || quaiA(z)) continue;
+        if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
+        var l = Math.max(lumiere(d, 0), 0.08);
+
+        /* l'encadrement et le vantail, dans le plan du piédroit */
+        plaque(c, XD, 0.06, 2.24, d, 0.62, gris(136, 142, 152, l), l);
+        plaque(c, XD, 0.12, 2.16, d, 0.55, gris(44, 50, 60, l), l);
+        /* la barre anti-panique, en travers */
+        plaque(c, XD, 1.02, 1.12, d, 0.50, gris(158, 164, 174, l), l);
+
+        /* Le bloc vert, face à nous, juste au-dessus — avec son halo.
+
+           Le halo n'est pas un effet : c'est ce qui fait qu'on le voit.
+           Sans lui, le bloc est une tache de quelques pixels au fond
+           d'un tunnel noir, et sa couleur se perd dans le gris ambiant
+           bien avant qu'on puisse la nommer. Avec lui, le vert flotte
+           dans le noir et s'annonce de loin — exactement ce que fait un
+           bloc de secours dans un vrai tunnel, et exactement ce qu'on
+           attend de lui. C'est le même traitement que les lampes de
+           service et que les feux des rames croisées : dans le noir, un
+           point ne se voit que s'il déborde. */
+        var Xb = XD - 0.22, Yb = 2.44;
+        var sxb = px(Xb, d), syb = py(Yb, d);
+        var rb = Math.max(2.2, (f / d) * 0.42);
+        var hg = c.createRadialGradient(sxb, syb, 0, sxb, syb, rb);
+        hg.addColorStop(0, 'rgba(52,224,126,.52)');
+        hg.addColorStop(0.35, 'rgba(46,200,112,.22)');
+        hg.addColorStop(1, 'rgba(40,180,100,0)');
+        c.fillStyle = hg;
+        c.beginPath(); c.arc(sxb, syb, rb, 0, 6.2832); c.fill();
+
+        face(c, [[Xb - 0.48, Yb - 0.25, d], [Xb + 0.48, Yb - 0.25, d],
+                 [Xb + 0.48, Yb + 0.25, d], [Xb - 0.48, Yb + 0.25, d]],
+             'rgba(8,24,16,.95)');
+        face(c, [[Xb - 0.44, Yb - 0.21, d], [Xb + 0.44, Yb - 0.21, d],
+                 [Xb + 0.44, Yb + 0.21, d], [Xb - 0.44, Yb + 0.21, d]],
+             VERT_SORTIE);
+        /* La flèche : un fût et une pointe. Deux formes, et le signe se
+           lit encore à dix pixels de large — ce qu'aucun pictogramme de
+           personnage ne ferait. */
+        face(c, [[Xb - 0.28, Yb - 0.055, d], [Xb + 0.05, Yb - 0.055, d],
+                 [Xb + 0.05, Yb + 0.055, d], [Xb - 0.28, Yb + 0.055, d]],
+             'rgba(255,255,255,.95)');
+        c.fillStyle = 'rgba(255,255,255,.95)';
+        c.beginPath();
+        c.moveTo(px(Xb + 0.03, d), py(Yb + 0.18, d));
+        c.lineTo(px(Xb + 0.30, d), py(Yb, d));
+        c.lineTo(px(Xb + 0.03, d), py(Yb - 0.18, d));
+        c.closePath();
+        c.fill();
+      }
+    }
 
     function dessinerPK(c) {
       var z0 = Math.ceil((x + PRES) / PAS_PK) * PAS_PK;
