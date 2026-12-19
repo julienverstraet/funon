@@ -355,18 +355,29 @@ rame d'en face et jusqu'à la poussière traversaient les murs dans les courbes.
 Le tube, lui, se masque tout seul — ses tranches se peignent du plus loin au
 plus près. Ce qui vient ensuite n'a pas cette chance.
 
-La parade est le **couloir** : l'intersection des sections du tube qu'on
-traverse pour arriver jusqu'à l'objet. D'ici, un objet à soixante mètres ne se
-voit que par le trou que laissent toutes les sections comprises entre lui et
+La parade est le **couloir** : d'ici, un objet à soixante mètres ne se voit que
+par le trou que laissent toutes les sections du tube comprises entre lui et
 nous — et en courbe, ce trou se ferme. C'est aussi la raison pour laquelle on ne
-voit pas loin dans une courbe réelle. Les objets sont donc dessinés en **cinq
-groupes de profondeur**, chacun derrière un couloir un peu plus étroit que le
-précédent, les découpes s'ajoutant les unes aux autres. Le premier groupe n'en a
-aucune : en deçà d'une douzaine de mètres aucune paroi ne s'interpose, et un
-objet proche est justement celui qu'une découpe trop zélée ferait disparaître
-sous le nez. Chaque groupe n'hérite que des sections **plus proches que lui** —
-un objet à vingt mètres découpé par la section de quarante disparaîtrait à
-moitié sans raison.
+voit pas loin dans une courbe réelle.
+
+**Ce n'est pas une découpe, c'est un test**, et il a fallu deux versions pour y
+arriver. La première découpait le canevas, tranche de profondeur par tranche de
+profondeur. C'était juste et c'était incomplet : seuls les objets *posés* —
+lampes, panneaux — passaient par là, en laissant dehors la voie, les anneaux et
+les câbles, qui traversaient donc les parois exactement comme le reste. Ce qui
+est dessiné après le tube doit **tout** passer par le couloir, sans exception.
+
+La seconde version se passe de découpe. Ce qui ferme le couloir en courbe, c'est
+le décalage **latéral** — rien ne bouge en hauteur. Il suffit donc de retenir,
+pour quelques profondeurs jalons, le bord gauche et le bord droit du tube à
+l'écran, et d'en garder le plus restrictif à mesure qu'on s'enfonce : deux
+tableaux de quatre nombres, calculés une fois par image. Vérifier qu'un objet
+est visible devient alors **deux comparaisons**. C'est exact pour tout ce qui
+est petit — une lampe, un caillou, un grain de poussière, une traverse — et pour
+ce qui est long, un rail ou un câble, on teste segment par segment, ce qui
+revient au même. La station garde une vraie découpe : sa structure est trop
+grande pour un test par point, et elle a de toute façon besoin de celle de sa
+bouche.
 
 **Ce qui a dû être découpé.** Tout ce qui court sur une grande longueur — les
 rails, le caniveau, les joints horizontaux du carrelage — était dessiné d'un

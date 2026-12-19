@@ -1945,6 +1945,11 @@
       c.fillStyle = couleur;
       for (var i = 0; i < n; i++) {
         var v = (i === n - 1) ? d2 : u * pas;
+        /* Segment par segment : en courbe, la moitié lointaine d'un rail
+           est derrière la paroi quand sa moitié proche est encore en
+           vue. Tester le ruban entier le ferait disparaître d'un bloc. */
+        var m = (u + v) / 2;
+        if (horsCouloir(px((Xa + Xb) / 2, m), m)) { u = v; continue; }
         c.beginPath();
         c.moveTo(px(Xa, u), py(Ya, u));
         c.lineTo(px(Xb, u), py(Yb, u));
@@ -2070,6 +2075,7 @@
       portee = PORTEE[phares];
       aVue = arretEnVue();
       majCourbe();
+      majCouloir();
 
       /* Les tranches sont découpées en PROGRESSION GÉOMÉTRIQUE et non
          en mètres : une tranche lointaine couvre alors à l'écran la
@@ -2129,8 +2135,15 @@
         var dBouche = aVue ? (aVue.pos - DEPART_QUAI - 3) - x : -1;
         var coupe = dBouche > PRES;
         if (coupe) {
-          section(dBouche, aVue.pos - DEPART_QUAI - 3, ptsA);
           c.save();
+          /* Le couloir AUSSI, et c'est ce qui manquait : la bouche de
+             la station seule suffisait en ligne droite, où elle est la
+             section la plus étroite du trajet. En courbe elle est
+             décalée et déborde des sections qu'on traverse pour y
+             arriver — et la structure du quai repassait par-dessus les
+             parois. Les deux découpes se cumulent. */
+          bandeCouloir(c, dBouche);
+          section(dBouche, aVue.pos - DEPART_QUAI - 3, ptsA);
           c.beginPath();
           cheminSection(c, ptsA, false);
           c.closePath();
@@ -2146,9 +2159,25 @@
         quais.length = 0;
       }
 
-      dessinerVoie(c);
-      dessinerAnneaux(c);
-      dessinerCables(c);
+      /* ---- Tout ce qui vient après le tube, par tranches ----
+
+         Et « tout » veut dire tout : la voie, les anneaux, les câbles,
+         les panneaux, les lampes, la poussière. La première version ne
+         faisait passer par le couloir que les objets posés — lampes et
+         panneaux — en laissant la voie et les anneaux dehors. Ils
+         traversaient donc les parois exactement comme le reste, et
+         c'est ce qu'on voyait encore : deux rails et des anneaux qui
+         continuaient tranquillement par-dessus le mur intérieur d'une
+         courbe. Ce qui est dessiné après le tube doit TOUT passer par
+         le couloir, sans exception — c'est la seule règle qui tienne.
+
+         Les tranches vont du plus loin au plus près, comme les tranches
+         du tube lui-même. Chacune reprend la découpe à zéro dans son
+         propre save() : on ne peut pas élargir une découpe, seulement
+         la resserrer, donc on ne peut pas aller du plus près au plus
+         loin en la cumulant. Dix découpes par image au lieu de quatre,
+         et c'est le prix de l'ordre juste. */
+      dessinerCouche(c, PRES, 1e9);
       dessinerStation(c);
 
       /* ---- Ce qu'on ne voit pas parce que la paroi est devant ----
@@ -2177,19 +2206,14 @@
          douzaine de mètres, aucune paroi ne s'interpose — et un objet
          proche est justement celui qu'une découpe trop zélée ferait
          disparaître sous le nez. */
-      dessinerObjets(c, PRES, JALONS[0]);
-      c.save();
-      for (var ij = 0; ij < JALONS.length; ij++) {
-        /* Chaque groupe n'hérite que des sections qu'on traverse POUR
-           L'ATTEINDRE, jamais des suivantes : un objet à vingt mètres
-           découpé par la section de quarante disparaîtrait à moitié
-           sans raison. Les découpes s'ajoutent donc une par une, dans
-           le même save(), à mesure qu'on s'enfonce. */
-        couloirJusque(c, ij, ij + 1);
-        dessinerObjets(c, JALONS[ij],
-                       (ij + 1 < JALONS.length) ? JALONS[ij + 1] : 1e9);
-      }
-      c.restore();
+      /* La rame d'en face passe en dernier : elle est plus près de nous
+         que le quai d'en face, dont elle cache le bas quand elle est à
+         quai. Dessinée plus tôt, elle disparaîtrait derrière un mur
+         qu'elle masque en réalité. Elle est rangée d'après son NEZ, qui
+         est son point le plus proche, et bornée au plan rapproché :
+         quand elle nous dépasse, son nez est DERRIÈRE nous et sa
+         distance devient négative. */
+      dessinerCroisement(c);
 
 
       /* La matière et l'air, par-dessus tout ce qui est solide : le
@@ -2203,17 +2227,70 @@
        section pour en faire une découpe. Géométriques, comme tout ce
        qui parle de profondeur ici. */
     var JALONS = [13, 27, 48, 82];
+    var bordG = [], bordD = [];
 
-    function couloirJusque(c, i0, i1, dMax) {
-      for (var i = i0; i < i1; i++) {
-        if (JALONS[i] >= portee) return;
-        if (dMax !== undefined && JALONS[i] >= dMax) return;
-        section(JALONS[i], x + JALONS[i], ptsA);
-        c.beginPath();
-        cheminSection(c, ptsA, false);
-        c.closePath();
-        c.clip();
+    /* ---- Le couloir, et pourquoi ce n'est plus une découpe ----
+
+       Première version : une découpe de canevas par tranche de
+       profondeur, cumulées. C'était juste, et c'était inutilisable —
+       dix découpes de polygone par image ont fait tomber la cadence de
+       144 à 30. Une découpe oblige le navigateur à construire un
+       masque ; ce n'est pas une opération de dessin parmi d'autres,
+       c'est la plus chère de toutes.
+
+       Deuxième version, celle-ci : pas de découpe du tout, un TEST. Ce
+       qui ferme le couloir en courbe, c'est le décalage LATÉRAL — rien
+       ne bouge en hauteur. Il suffit donc de retenir, pour chaque
+       jalon, le bord gauche et le bord droit du tube à l'écran, et d'en
+       garder le plus restrictif au fur et à mesure qu'on s'enfonce.
+       Deux tableaux de quatre nombres, calculés une fois par image.
+
+       Vérifier qu'un objet est visible devient alors deux comparaisons.
+       Un lampadaire, un caillou, un grain de poussière, une traverse :
+       chacun demande si son abscisse à l'écran tient dans le couloir à
+       sa profondeur. C'est exact pour tout ce qui est petit, et c'est
+       presque tout ; pour ce qui est long — un rail, un câble — on
+       teste segment par segment, ce qui revient au même.
+
+       Le seul endroit qui garde une vraie découpe est la station : sa
+       structure est trop grande pour un test par point, et elle a de
+       toute façon besoin de la découpe de sa bouche. */
+    function majCouloir() {
+      var g = -1e9, d = 1e9;
+      for (var i = 0; i < JALONS.length; i++) {
+        if (JALONS[i] < portee) {
+          g = Math.max(g, px(XG, JALONS[i]));
+          d = Math.min(d, px(XD, JALONS[i]));
+        }
+        bordG[i] = g;
+        bordD[i] = d;
       }
+    }
+
+    /* Vrai si l'objet est derrière une paroi. « sx » est son abscisse à
+       l'écran, « d » sa distance. */
+    function horsCouloir(sx, d) {
+      var i = -1;
+      for (var k = 0; k < JALONS.length; k++) {
+        if (d > JALONS[k]) i = k; else break;
+      }
+      if (i < 0) return false;          /* plus proche que le premier jalon */
+      return sx < bordG[i] || sx > bordD[i];
+    }
+
+    /* Pour la station, le couloir devient une simple BANDE VERTICALE
+       posée en découpe. Un rectangle coûte à peu près rien là où quatre
+       polygones coûtaient cher, et il dit la même chose : en courbe,
+       c'est le décalage latéral qui ferme la vue, pas la hauteur. */
+    function bandeCouloir(c, d) {
+      var i = -1;
+      for (var k = 0; k < JALONS.length; k++) {
+        if (d > JALONS[k]) i = k; else break;
+      }
+      if (i < 0) return;
+      c.beginPath();
+      c.rect(bordG[i], 0, Math.max(0, bordD[i] - bordG[i]), H);
+      c.clip();
     }
 
     /* Tout ce qui est posé dans le tunnel et qui n'est pas le tunnel.
@@ -2226,17 +2303,14 @@
        qu'il ne devrait. Elle fait quatre-vingts mètres et le couloir ne
        change guère sur cette longueur ; la découper voiture par voiture
        coûterait cinq découpes pour un pixel. */
-    function dessinerObjets(c, dMin, dMax) {
+    function dessinerCouche(c, dMin, dMax) {
+      dessinerVoie(c, dMin, dMax);
+      dessinerAnneaux(c, dMin, dMax);
+      dessinerCables(c, dMin, dMax);
       dessinerPK(c, dMin, dMax);
       dessinerSecours(c, dMin, dMax);
       dessinerLimitation(c, dMin, dMax);
       dessinerLampes(c, dMin, dMax);
-      /* Bornée au plan rapproché : quand elle nous dépasse, son nez est
-         DERRIÈRE nous et sa distance devient négative. Sans ce garde-fou
-         elle ne tombait dans aucun groupe et disparaissait d'un coup au
-         moment précis du croisement — le seul moment où on la regarde. */
-      var dRef = croise ? Math.max(PRES, croise.z - x) : -1;
-      if (croise && dRef >= dMin && dRef < dMax) dessinerCroisement(c);
       dessinerPoussiere(c, dMin, dMax);
     }
 
@@ -2316,8 +2390,8 @@
        verrait tout de suite. */
     var CASIERS = 4;
 
-    function ballast(c) {
-      var fin = Math.min(portee, LOIN_BALLAST);
+    function ballast(c, dMin, dMax) {
+      var fin = Math.min(portee, LOIN_BALLAST, dMax);
       var k0 = Math.floor((x + PRES) / PAS_BALLAST);
       var k1 = Math.floor((x + fin) / PAS_BALLAST);
       var casiers = [], i;
@@ -2328,7 +2402,7 @@
         /* Rien en deçà de trois mètres : sous la rame, le radier n'est
            plus dans le champ, et c'est là que toute approximation de
            perspective coûte le plus cher. */
-        if (d < 3 || d > fin) continue;
+        if (d < 3 || d > fin || d < dMin) continue;
         var w = 0.035 + alea(k + 1700) * 0.085;
         /* Entre les deux piédroits, et pas un centimètre au-delà : le
            radier va de XG à XD, et une tache tirée hors de cet
@@ -2355,7 +2429,9 @@
         var sh = yPres - yLoin;
         var sw = px(Xc + w, d) - px(Xc - w, d);
         if (sw < 1.3 || sh < 0.7) continue;      /* trop petite : elle scintillerait */
-        var r = [px(Xc, d) - sw / 2, yLoin, sw, sh];
+        var sxc = px(Xc, d);
+        if (horsCouloir(sxc, d)) continue;
+        var r = [sxc - sw / 2, yLoin, sw, sh];
         var ic = Math.min(CASIERS - 1, (lg * CASIERS) | 0);
         if (!casiers[ic]) casiers[ic] = [];
         casiers[ic].push(r);
@@ -2373,18 +2449,18 @@
       }
     }
 
-    function dessinerVoie(c) {
-      ballast(c);
+    function dessinerVoie(c, dMin, dMax) {
+      ballast(c, dMin, dMax);
       /* La nôtre, puis celle d'en face. Celle d'en face est plus sombre,
          et ce n'est pas un effet de style : le faisceau des phares est
          dirigé vers notre voie. Sans cet écart, les quatre rails se
          liraient comme une seule voie démesurément large. */
-      uneVoie(c, 0, 1);
-      uneVoie(c, -ENTREVOIE, 0.74);
-      caniveau(c);
+      uneVoie(c, 0, 1, dMin, dMax);
+      uneVoie(c, -ENTREVOIE, 0.74, dMin, dMax);
+      caniveau(c, dMin, dMax);
     }
 
-    function uneVoie(c, axe, eclat) {
+    function uneVoie(c, axe, eclat, dMin, dMax) {
       /* Les traverses d'abord : elles passent sous les rails.
 
          Celles d'en face s'arrêtent à soixante mètres. Au-delà elles font
@@ -2400,6 +2476,8 @@
       for (var z = zF; z >= z0; z -= ECART_TRAVERSE) {
         var d = z - x;
         if (d < PRES || d > loin) continue;
+        if (d < dMin || d >= dMax) continue;
+        if (horsCouloir(px(axe, d), d)) continue;
         /* Faible contraste, volontairement : une traverse qui passe
            huit fois par seconde doit rester une texture, et jamais un
            clignotement.
@@ -2462,6 +2540,13 @@
          le champignon est poli par les roues, et c'est cette lueur qui
          file dans le noir — de tout le tunnel, c'est elle qui raconte
          le mieux qu'on avance. */
+      /* Les rails sont bornés à la tranche de profondeur en cours : en
+         courbe, un rail dessiné d'un bout à l'autre traverse les parois
+         comme le reste. Le dégradé, lui, garde les deux VRAIS bouts du
+         rail : chaque tranche y puise la part qui la concerne, et le
+         rail reste d'une seule teinte continue d'un bout à l'autre. */
+      var rd1 = Math.max(PRES, dMin), rd2 = Math.min(portee, dMax);
+      if (rd2 <= rd1) return;
       for (var s = -1; s <= 1; s += 2) {
         var Xr = axe + s * VOIE;
         var xP = px(Xr, PRES), yP = py(0.16, PRES);
@@ -2485,13 +2570,13 @@
                        Math.max(0.46, lumiere(portee * 0.18, 0)) * eclat));
         g.addColorStop(1, gris(104, 112, 126,
                        Math.max(0.20, lumiere(portee, 0)) * eclat));
-        ruban(c, Xr - 0.04, 0.16, Xr + 0.04, 0.16, PRES, portee, g, 9);
+        ruban(c, Xr - 0.04, 0.16, Xr + 0.04, 0.16, rd1, rd2, g, 5);
 
         var h = c.createLinearGradient(xP, yP, xL, yL);
         h.addColorStop(0, 'rgba(238,244,252,' + (0.52 * eclat).toFixed(3) + ')');
         h.addColorStop(0.20, 'rgba(214,226,240,' + (0.15 * eclat).toFixed(3) + ')');
         h.addColorStop(1, 'rgba(196,210,228,0)');
-        ruban(c, Xr - 0.017, 0.166, Xr + 0.017, 0.166, PRES, portee, h, 9);
+        ruban(c, Xr - 0.017, 0.166, Xr + 0.017, 0.166, rd1, rd2, h, 5);
       }
     }
 
@@ -2502,19 +2587,23 @@
        Il n'est pas décoratif : c'est lui qui sépare les deux voies à
        l'œil. Sans rien entre elles, le ballast forme une seule nappe et
        la voie d'en face n'a plus de bord. */
-    function caniveau(c) {
+    function caniveau(c, dMin, dMax) {
       var Xb = XC + 0.34, Ht = 0.30;
       var l0 = lumiere(PRES, 0) * 0.8;
-      ruban(c, XC - 0.34, Ht, Xb, Ht, PRES, portee, gris(72, 76, 84, l0), 9);
-      ruban(c, Xb, 0, Xb, Ht, PRES, portee, gris(44, 47, 53, l0), 9);
+      var d1 = Math.max(PRES, dMin), d2 = Math.min(portee, dMax);
+      if (d2 <= d1) return;
+      ruban(c, XC - 0.34, Ht, Xb, Ht, d1, d2, gris(72, 76, 84, l0), 5);
+      ruban(c, Xb, 0, Xb, Ht, d1, d2, gris(44, 47, 53, l0), 5);
     }
 
-    function dessinerAnneaux(c) {
+    function dessinerAnneaux(c, dMin, dMax) {
       var z0 = Math.ceil((x + PRES) / ECART_VOUSSOIR) * ECART_VOUSSOIR;
       var zF = z0 + Math.floor(portee / ECART_VOUSSOIR) * ECART_VOUSSOIR;
       for (var z = zF; z >= z0; z -= ECART_VOUSSOIR) {
         var d = z - x;
         if (d < PRES || d > portee) continue;
+        if (d < dMin || d >= dMax) continue;
+        if (horsCouloir(px(XC, d), d)) continue;
         var info = section(d, z, ptsA);
         c.strokeStyle = gris(88, 95, 106, lumiere(d, info.q ? info.q.t : 0));
         c.lineWidth = Math.max(1, (f / d) * 0.05);
@@ -2524,7 +2613,7 @@
       }
     }
 
-    function dessinerCables(c) {
+    function dessinerCables(c, dMin, dMax) {
       var l = lumiere(portee * 0.3, 0);
       for (var s = -1; s <= 1; s += 2) {
         for (var h = 0; h < 2; h++) {
@@ -2540,6 +2629,11 @@
           var premier = true;
           for (var z = Math.ceil((x + PRES) / 4) * 4; z < x + portee; z += 4) {
             var d = z - x;
+            /* Un pas de marge de chaque côté : la ligne brisée est
+               découpée en tranches comme le reste, et sans ce
+               recouvrement il resterait un trou de quatre mètres à
+               chaque frontière. */
+            if (d < dMin - 4.5 || d > dMax + 4.5) { premier = true; continue; }
             /* Là où la paroi s'ouvre sur les quais, il n'y a plus de
                paroi pour porter un câble : le trait s'interrompt, puis
                reprend de l'autre côté de la station. Sans cela, les
@@ -2552,6 +2646,7 @@
                ressemble à rien */
             var fl = 0.07 * Math.sin((z % ECART_VOUSSOIR) / ECART_VOUSSOIR * Math.PI);
             var sx = px(X, d), sy = py(Y - fl, d);
+            if (horsCouloir(sx, d)) { premier = true; continue; }
             if (premier) { c.moveTo(sx, sy); premier = false; } else c.lineTo(sx, sy);
           }
           c.stroke();
@@ -2568,6 +2663,7 @@
         if (d < PRES || d > portee * 1.6) continue;
         if (d < dMin || d >= dMax) continue;
         var sx = px(lampes[i].cote > 0 ? (XD - 0.14) : (XG + 0.14), d);
+        if (horsCouloir(sx, d)) continue;
         var sy = py(LAMPE_HAUTEUR, d);
         var r = Math.max(1.2, (f / d) * (reduit ? 0.055 : 0.085));
         var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4);
@@ -2635,7 +2731,7 @@
            des sections qu'on traverse pour y arriver. Les deux
            découpes se cumulent, et c'est leur intersection qui est
            juste. */
-        couloirJusque(c, 0, JALONS.length, dBouche);
+        bandeCouloir(c, dBouche);
         section(dBouche, debut - 3, ptsA);
         c.beginPath();
         cheminSection(c, ptsA, false);
@@ -2987,6 +3083,11 @@
         var d0 = z0 - x, d1 = z1 - x;
         if (d1 < PRES || d0 > 240) continue;
         var lv = eclat((Math.max(PRES, d0) + d1) / 2, (z0 + z1) / 2);
+        /* Voiture par voiture : en courbe, l'arrière d'une rame de
+           quatre-vingts mètres est derrière la paroi quand son nez est
+           encore en vue. */
+        var dmv = (Math.max(PRES, d0) + d1) / 2;
+        if (horsCouloir(px(Xf, dmv), dmv)) continue;
 
         /* La caisse, en DÉGRADÉ et non en aplat. Un flanc de huit mètres
            de long sur trois de haut était la plus grande surface unie de
@@ -3081,7 +3182,7 @@
       }
 
       /* La face avant, et le pare-brise de l'autre conducteur. */
-      if (dN > PRES) {
+      if (dN > PRES && !horsCouloir(px(axe, dN), dN)) {
         var lf = eclat(dN, croise.z);
         face(c, [[axe - LARG_RAME, BAS_RAME, dN], [axe + LARG_RAME, BAS_RAME, dN],
                  [axe + LARG_RAME, HAUT_RAME, dN], [axe - LARG_RAME, HAUT_RAME, dN]],
@@ -3211,7 +3312,11 @@
         }
       }
 
-      if (dN > 0.6) feuxCroisement(c, dN, t, reduit);
+      /* Les feux sont ce qu'on voit d'elle à trois cents mètres, donc
+         aussi ce qui se voyait le plus à travers les parois. */
+      if (dN > 0.6 && !horsCouloir(px(axe, dN), dN)) {
+        feuxCroisement(c, dN, t, reduit);
+      }
     }
 
     /* Un pan du flanc : X constant, donc un quadrilatère étalé en
@@ -3270,6 +3375,7 @@
       [a.pos - 262, a.pos - 232].forEach(function (z) {
         var d = z - x;
         if (d < dMin || d >= dMax) return;
+        if (horsCouloir(px(XD - 0.14, d), d)) return;
         if (d > PRES * 2 && d < portee) {
           panneauChiffre(c, String(a.limite), XD - 0.14, 1.95, d,
                          Math.max(lumiere(d, 0), 0.45));
@@ -3561,6 +3667,7 @@
         var d = z - x;
         if (d < dMin || d >= dMax) continue;
         if (d < 3 || quaiA(z)) continue;
+        if (horsCouloir(px(XD - 0.22, d), d)) continue;
         if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
         var l = Math.max(lumiere(d, 0), 0.08);
 
@@ -3619,6 +3726,7 @@
         var d = z - x;
         if (d < dMin || d >= dMax) continue;
         if (d < 3.5 || quaiA(z)) continue;
+        if (horsCouloir(px(XD - 0.30, d), d)) continue;
         /* Ni au-delà de la bouche d'une station en vue : la plaque est
            sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
            poserait sinon par-dessus le quai, à travers le mur. */
@@ -3781,6 +3889,7 @@
         var l = lumiere(d, 0) * (1 - d / LOIN_POUSSIERE);
         if (l < 0.035) continue;
         var sx = px(g.X + Math.sin(t * 0.8 + g.phase) * 0.14, d);
+        if (horsCouloir(sx, d)) continue;
         var sy = py(g.Y, d);
         var r = Math.max(0.6, (f / d) * 0.009);
         c.fillStyle = 'rgba(228,234,242,' + (l * 0.46).toFixed(3) + ')';
