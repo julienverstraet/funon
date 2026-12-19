@@ -306,6 +306,58 @@ Mesuré avant et après, même scène, même écran : **144 images par seconde**
 inchangées, pour six appels de dessin de plus par image. L'application passe de
 272 à 289 kilo-octets, dont onze de commentaires.
 
+## La courbe
+
+Un tunnel droit se reconnaît à ceci qu'on en voit le bout. C'est ce qui
+manquait le plus : quatre-vingts mètres de couloir rectiligne, répétés d'une
+station à l'autre, et le trajet devient une seule image qu'on regarde pendant
+dix minutes. **La ligne tourne maintenant**, et elle change de main.
+
+**On ne construit pas une ligne courbe.** Tout le jeu — les stations, les quais,
+la rame d'en face, les distances, le point d'arrêt — vit sur un axe droit repéré
+par une seule cote, et il n'était pas question d'y toucher pour un effet
+d'image. Ce qui est calculé, c'est uniquement le **décalage latéral de ce que
+l'on voit**, par rapport à la direction où l'on regarde. Pour une courbure
+connue, l'écart à la distance *d* est l'intégrale double de la courbure :
+
+```
+ecart(d) = ∫₀ᵈ (d − u) · k(x + u) du
+```
+
+Avec une courbure sinusoïdale, cette intégrale a une forme close — trois
+cosinus, dont deux ne dépendent que de la position de la rame et se calculent
+une fois par image. **La ligne n'existe nulle part : elle est une fonction.**
+Rien à mémoriser, rien à tenir à jour, et le décalage s'ajoute dans la seule
+fonction de projection — donc tout le suit sans qu'on ait rien à lui dire : les
+quais, les panneaux, la poussière, la rame d'en face.
+
+**Le réglage a demandé d'y revenir, et c'est la partie instructive.** Avec une
+longueur d'onde courte — cent quatre-vingts mètres, le double de la portée des
+phares —, la courbure changeait si vite dans le champ de vision que les deux
+termes de l'intégrale se compensaient presque : il restait *six pixels* d'écart
+au bout du tunnel. La courbe existait dans les nombres et pas dans l'image. Il
+faut que la courbure soit à peu près **constante sur la distance qu'on voit** :
+quatre cents mètres de longueur d'onde pour cent cinquante de portée. On
+retrouve alors le cas d'école — un écart qui croît comme le carré de la
+distance, donc un décalage à l'écran qui croît linéairement — et le tunnel fuit
+visiblement sur le côté. Rayon le plus serré : deux cent trente-cinq mètres,
+une vraie valeur de métro.
+
+**On ne voit plus le bout, et rien n'a été ajouté pour cela.** Les tranches
+lointaines sont simplement poussées hors du cadre, et les tranches proches,
+peintes après, les recouvrent. L'occlusion vient de l'ordre du peintre. C'est
+exactement ce que fait une courbe réelle — la paroi intérieure masque la suite —
+et cela n'a coûté aucune géométrie.
+
+**Ce qui a dû être découpé.** Tout ce qui court sur une grande longueur — les
+rails, le caniveau, les joints horizontaux du carrelage — était dessiné d'un
+seul quadrilatère du plan rapproché au bout de la portée. C'était juste tant que
+la voie était droite ; en courbe, un quadrilatère unique coupe à travers le
+tunnel comme une corde coupe un arc. Ils sont découpés en neuf segments, en
+progression géométrique comme les tranches du tube. Les câbles, eux, étaient
+déjà des lignes brisées échantillonnées tous les quatre mètres : ils ont suivi
+sans rien changer.
+
 ## Le tunnel, et la rame d'en face
 
 Le tunnel porte **deux voies**, et chaque station **un quai de chaque côté**.

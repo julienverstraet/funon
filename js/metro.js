@@ -1810,8 +1810,120 @@
       if (plan.width !== pl || plan.height !== ph) { plan.width = pl; plan.height = ph; }
     }
 
-    function px(X, d) { return cx + (X * f) / d; }
+    /* ================================================================
+       La courbe
+       ================================================================
+
+       Un tunnel droit se reconnaît à ceci qu'on en voit le bout. C'est
+       ce qui manquait le plus : quatre-vingts mètres de couloir
+       rectiligne, répétés d'une station à l'autre, et le trajet devient
+       une seule image qu'on regarde pendant dix minutes.
+
+       ---- Ce qu'on calcule, et ce qu'on ne calcule pas ----
+
+       On ne construit PAS une ligne courbe. Tout le jeu — les stations,
+       les quais, la rame d'en face, les distances — vit sur un axe droit
+       repéré par une seule cote z, et il n'était pas question d'y
+       toucher pour un effet d'image. Ce qui est calculé, c'est
+       uniquement le DÉCALAGE LATÉRAL de ce que l'on voit, par rapport à
+       la direction où l'on regarde.
+
+       Pour une courbure k(z) connue, l'écart latéral à la distance d
+       vaut l'intégrale double de la courbure :
+
+           ecart(d) = ∫₀^d (d−u) · k(x+u) du
+
+       Avec une courbure sinusoïdale, cette intégrale a une forme close
+       — trois cosinus, dont deux ne dépendent que de la position de la
+       rame et se calculent une fois par image. C'est tout le calcul.
+       Pas de table, pas de points mémorisés, rien à tenir à jour : la
+       ligne n'existe nulle part, elle est une fonction.
+
+       ---- Pourquoi le terme linéaire est juste ----
+
+       L'écart contient un terme qui croît avec d. On pourrait le croire
+       faux — une sinusoïde ne devrait pas dériver. Il est juste : il
+       mesure l'écart par rapport à la tangente AU POINT OÙ L'ON EST.
+       Quand on est au milieu d'une courbe, la voie devant s'écarte bel
+       et bien régulièrement de la direction du regard. C'est ce terme
+       qui fait que le tunnel fuit sur le côté au lieu de serpenter sur
+       place, et c'est lui qui donne l'impression de tourner.
+
+       ---- Pourquoi on ne voit plus le bout ----
+
+       Rien n'a été ajouté pour fermer la vue : les tranches lointaines
+       sont simplement poussées hors du cadre, et les tranches proches,
+       peintes après, les recouvrent. L'occlusion vient toute seule de
+       l'ordre du peintre. C'est exactement ce que fait une courbe
+       réelle — la paroi intérieure masque la suite — et cela n'a coûté
+       aucune géométrie. */
+    /* Le réglage a demandé d'y revenir, et la raison mérite d'être
+       écrite. Avec une longueur d'onde courte — cent quatre-vingts
+       mètres, soit le double de la portée des phares —, la courbure
+       changeait tellement vite dans le champ de vision que les deux
+       termes de l'intégrale se compensaient presque : il restait six
+       pixels d'écart au bout du tunnel. La courbe existait dans les
+       nombres et pas dans l'image.
+
+       Il faut donc que la courbure soit à peu près CONSTANTE sur la
+       distance qu'on voit : quatre cents mètres de longueur d'onde pour
+       cent cinquante de portée. On retrouve alors le cas d'école — un
+       écart qui croît comme le carré de la distance, donc un décalage
+       à l'écran qui croît linéairement — et le tunnel fuit visiblement
+       sur le côté.
+
+       Le rayon le plus serré est de deux cent trente-cinq mètres. C'est
+       une vraie valeur de métro, et elle donne au bout du tunnel un
+       écart d'environ un cinquième de la largeur de l'image. */
+    var COURBE_L = 420;                    /* longueur d'onde de la courbure */
+    var COURBE_A = 1 / 235;                /* courbure maximale : 1 / rayon */
+    var courbeCos = 1, courbeSin = 0;
+
+    /* À appeler une fois par image, avant tout dessin : les deux termes
+       qui ne dépendent que de la position de la rame. */
+    function majCourbe() {
+      courbeCos = Math.cos(x / COURBE_L);
+      courbeSin = Math.sin(x / COURBE_L);
+    }
+
+    function devers(d) {
+      return COURBE_A * (COURBE_L * COURBE_L *
+                         (courbeCos - Math.cos((x + d) / COURBE_L))
+                         - COURBE_L * d * courbeSin);
+    }
+
+    function px(X, d) { return cx + ((X + devers(d)) * f) / d; }
     function py(Y, d) { return cy - ((Y - OEIL) * f) / d; }
+
+    /* ---- Un ruban le long de la voie ----
+
+       Tout ce qui court sur une grande longueur — un rail, le caniveau,
+       un joint de carrelage — était dessiné d'un seul quadrilatère, du
+       plan rapproché au bout de la portée. C'était juste tant que la
+       voie était droite ; en courbe, un quadrilatère unique coupe à
+       travers le tunnel comme une corde coupe un arc.
+
+       On le découpe donc, en progression géométrique comme les tranches
+       du tube : les segments proches sont courts, les lointains longs,
+       et chacun couvre à l'écran à peu près la même longueur. Huit
+       suffisent — au-delà, la corde est déjà plus fine que le trait. */
+    function ruban(c, Xa, Ya, Xb, Yb, d1, d2, couleur, n) {
+      if (d2 <= d1) return;
+      var pas = Math.pow(d2 / d1, 1 / n);
+      var u = d1;
+      c.fillStyle = couleur;
+      for (var i = 0; i < n; i++) {
+        var v = (i === n - 1) ? d2 : u * pas;
+        c.beginPath();
+        c.moveTo(px(Xa, u), py(Ya, u));
+        c.lineTo(px(Xb, u), py(Yb, u));
+        c.lineTo(px(Xb, v), py(Yb, v));
+        c.lineTo(px(Xa, v), py(Ya, v));
+        c.closePath();
+        c.fill();
+        u = v;
+      }
+    }
 
     function lumiere(d, quai) {
       var l = 1 - d / portee;
@@ -1926,6 +2038,7 @@
       var reduit = Reglages.mouvementReduit();
       portee = PORTEE[phares];
       aVue = arretEnVue();
+      majCourbe();
 
       /* Les tranches sont découpées en PROGRESSION GÉOMÉTRIQUE et non
          en mètres : une tranche lointaine couvre alors à l'écran la
@@ -2257,21 +2370,25 @@
            ce plancher, les rails disparaissaient à vingt mètres et le
            tunnel perdait ce qui le dit le mieux — deux traits qui
            convergent. */
+        /* Le dégradé reste tracé entre les deux BOUTS du rail, même si
+           le rail n'est plus droit : c'est une corde, et chaque segment
+           y puise la part qui le recouvre. L'écart entre la corde et
+           l'arc ne change que l'endroit exact où le rail s'assombrit,
+           de quelques pour cent — personne ne peut le voir, et cela
+           économise huit dégradés par rail. */
         var g = c.createLinearGradient(xP, yP, xL, yL);
         g.addColorStop(0, gris(158, 166, 180, lumiere(PRES, 0) * eclat));
         g.addColorStop(0.30, gris(132, 140, 152,
                        Math.max(0.46, lumiere(portee * 0.18, 0)) * eclat));
         g.addColorStop(1, gris(104, 112, 126,
                        Math.max(0.20, lumiere(portee, 0)) * eclat));
-        face(c, [[Xr - 0.04, 0.16, PRES], [Xr + 0.04, 0.16, PRES],
-                 [Xr + 0.04, 0.16, portee], [Xr - 0.04, 0.16, portee]], g);
+        ruban(c, Xr - 0.04, 0.16, Xr + 0.04, 0.16, PRES, portee, g, 9);
 
         var h = c.createLinearGradient(xP, yP, xL, yL);
         h.addColorStop(0, 'rgba(238,244,252,' + (0.52 * eclat).toFixed(3) + ')');
         h.addColorStop(0.20, 'rgba(214,226,240,' + (0.15 * eclat).toFixed(3) + ')');
         h.addColorStop(1, 'rgba(196,210,228,0)');
-        face(c, [[Xr - 0.017, 0.166, PRES], [Xr + 0.017, 0.166, PRES],
-                 [Xr + 0.017, 0.166, portee], [Xr - 0.017, 0.166, portee]], h);
+        ruban(c, Xr - 0.017, 0.166, Xr + 0.017, 0.166, PRES, portee, h, 9);
       }
     }
 
@@ -2285,10 +2402,8 @@
     function caniveau(c) {
       var Xb = XC + 0.34, Ht = 0.30;
       var l0 = lumiere(PRES, 0) * 0.8;
-      face(c, [[XC - 0.34, Ht, PRES], [Xb, Ht, PRES], [Xb, Ht, portee],
-               [XC - 0.34, Ht, portee]], gris(72, 76, 84, l0));
-      face(c, [[Xb, 0, PRES], [Xb, Ht, PRES], [Xb, Ht, portee], [Xb, 0, portee]],
-           gris(44, 47, 53, l0));
+      ruban(c, XC - 0.34, Ht, Xb, Ht, PRES, portee, gris(72, 76, 84, l0), 9);
+      ruban(c, Xb, 0, Xb, Ht, PRES, portee, gris(44, 47, 53, l0), 9);
     }
 
     function dessinerAnneaux(c) {
@@ -2530,9 +2645,16 @@
           gj.addColorStop(1, gris(172, 179, 188, lumiere(dh2, 1)));
           c.strokeStyle = gj;
           c.lineWidth = Math.max(1, (f / Math.max(dh1, 4)) * 0.009);
+          /* Une ligne brisée et non un segment : en courbe, le joint
+             suit le mur, et un segment unique le traverserait. Dix
+             points pour quatre-vingts mètres — le mur n'est pas un
+             rail, il n'a pas besoin de plus. */
           c.beginPath();
-          c.moveTo(xa, ya);
-          c.lineTo(xb, yb);
+          for (var ij = 0; ij <= 10; ij++) {
+            var dj = dh1 + (dh2 - dh1) * (ij / 10);
+            if (ij === 0) c.moveTo(px(Xmur, dj), py(yj, dj));
+            else c.lineTo(px(Xmur, dj), py(yj, dj));
+          }
           c.stroke();
         }
       }
