@@ -2226,7 +2226,15 @@
     /* Les jalons du couloir : les profondeurs auxquelles on relève une
        section pour en faire une découpe. Géométriques, comme tout ce
        qui parle de profondeur ici. */
-    var JALONS = [13, 27, 48, 82];
+    /* Les jalons sont resserrés par rapport au premier essai, et le
+       pourquoi se calcule. Le bord du tube à l'écran, à la profondeur s,
+       vaut à peu près XD·f/s + k·s·f/2 : le premier terme décroît avec
+       la distance, le second croît. La borne la plus serrée n'est donc
+       NI tout près NI tout loin, elle est au minimum de cette somme —
+       vers trente-cinq mètres pour une courbe de deux cent trente-cinq
+       mètres de rayon. Un jalon posé juste là vaut mieux que trois
+       posés ailleurs. */
+    var JALONS = [10, 19, 34, 55, 90];
     var bordG = [], bordD = [];
 
     /* ---- Le couloir, et pourquoi ce n'est plus une découpe ----
@@ -2276,6 +2284,25 @@
       }
       if (i < 0) return false;          /* plus proche que le premier jalon */
       return sx < bordG[i] || sx > bordD[i];
+    }
+
+    /* ---- Et pour ce qui est LARGE ----
+
+       Un test par point suffit à une lampe ou à un caillou. Il ne suffit
+       pas à un anneau, qui fait toute la largeur du tube, ni à une
+       traverse, qui en fait la moitié : leur CENTRE pouvait être dans le
+       couloir pendant que leur bord dépassait tranquillement derrière la
+       paroi. C'est ce qui restait à voir — un centimètre de structure en
+       avance dans les virages, et un centimètre d'anneau, c'est tout
+       l'anneau puisqu'il n'est qu'un trait.
+
+       On exige donc des objets larges que leurs DEUX bords tiennent. Ils
+       disparaissent un peu tôt plutôt qu'un peu tard, et c'est le bon
+       sens de l'erreur : une structure qui s'arrête un mètre trop tôt au
+       fond d'une courbe ne se remarque pas, une structure qui traverse
+       un mur se remarque tout de suite. */
+    function horsCouloirLarge(sxG, sxD, d) {
+      return horsCouloir(sxG, d) || horsCouloir(sxD, d);
     }
 
     /* Pour la station, le couloir devient une simple BANDE VERTICALE
@@ -2477,7 +2504,7 @@
         var d = z - x;
         if (d < PRES || d > loin) continue;
         if (d < dMin || d >= dMax) continue;
-        if (horsCouloir(px(axe, d), d)) continue;
+        if (horsCouloirLarge(px(axe - 1.3, d), px(axe + 1.3, d), d)) continue;
         /* Faible contraste, volontairement : une traverse qui passe
            huit fois par seconde doit rester une texture, et jamais un
            clignotement.
@@ -2603,7 +2630,7 @@
         var d = z - x;
         if (d < PRES || d > portee) continue;
         if (d < dMin || d >= dMax) continue;
-        if (horsCouloir(px(XC, d), d)) continue;
+        if (horsCouloirLarge(px(XG, d), px(XD, d), d)) continue;
         var info = section(d, z, ptsA);
         c.strokeStyle = gris(88, 95, 106, lumiere(d, info.q ? info.q.t : 0));
         c.lineWidth = Math.max(1, (f / d) * 0.05);
@@ -3087,7 +3114,7 @@
            quatre-vingts mètres est derrière la paroi quand son nez est
            encore en vue. */
         var dmv = (Math.max(PRES, d0) + d1) / 2;
-        if (horsCouloir(px(Xf, dmv), dmv)) continue;
+        if (horsCouloirLarge(px(axe - LARG_RAME, dmv), px(Xf, dmv), dmv)) continue;
 
         /* La caisse, en DÉGRADÉ et non en aplat. Un flanc de huit mètres
            de long sur trois de haut était la plus grande surface unie de
@@ -3182,7 +3209,8 @@
       }
 
       /* La face avant, et le pare-brise de l'autre conducteur. */
-      if (dN > PRES && !horsCouloir(px(axe, dN), dN)) {
+      if (dN > PRES &&
+          !horsCouloirLarge(px(axe - LARG_RAME, dN), px(axe + LARG_RAME, dN), dN)) {
         var lf = eclat(dN, croise.z);
         face(c, [[axe - LARG_RAME, BAS_RAME, dN], [axe + LARG_RAME, BAS_RAME, dN],
                  [axe + LARG_RAME, HAUT_RAME, dN], [axe - LARG_RAME, HAUT_RAME, dN]],
@@ -3314,7 +3342,8 @@
 
       /* Les feux sont ce qu'on voit d'elle à trois cents mètres, donc
          aussi ce qui se voyait le plus à travers les parois. */
-      if (dN > 0.6 && !horsCouloir(px(axe, dN), dN)) {
+      if (dN > 0.6 &&
+          !horsCouloirLarge(px(axe - 0.86, dN), px(axe + 0.86, dN), dN)) {
         feuxCroisement(c, dN, t, reduit);
       }
     }
@@ -3667,7 +3696,7 @@
         var d = z - x;
         if (d < dMin || d >= dMax) continue;
         if (d < 3 || quaiA(z)) continue;
-        if (horsCouloir(px(XD - 0.22, d), d)) continue;
+        if (horsCouloirLarge(px(XD - 0.66, d), px(XD, d), d)) continue;
         if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
         var l = Math.max(lumiere(d, 0), 0.08);
 
@@ -3726,7 +3755,7 @@
         var d = z - x;
         if (d < dMin || d >= dMax) continue;
         if (d < 3.5 || quaiA(z)) continue;
-        if (horsCouloir(px(XD - 0.30, d), d)) continue;
+        if (horsCouloirLarge(px(XD - 0.68, d), px(XD, d), d)) continue;
         /* Ni au-delà de la bouche d'une station en vue : la plaque est
            sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
            poserait sinon par-dessus le quai, à travers le mur. */

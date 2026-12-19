@@ -372,12 +372,28 @@ le décalage **latéral** — rien ne bouge en hauteur. Il suffit donc de reteni
 pour quelques profondeurs jalons, le bord gauche et le bord droit du tube à
 l'écran, et d'en garder le plus restrictif à mesure qu'on s'enfonce : deux
 tableaux de quatre nombres, calculés une fois par image. Vérifier qu'un objet
-est visible devient alors **deux comparaisons**. C'est exact pour tout ce qui
-est petit — une lampe, un caillou, un grain de poussière, une traverse — et pour
-ce qui est long, un rail ou un câble, on teste segment par segment, ce qui
-revient au même. La station garde une vraie découpe : sa structure est trop
-grande pour un test par point, et elle a de toute façon besoin de celle de sa
-bouche.
+est visible devient alors **deux comparaisons**. Pour ce qui est long, un rail
+ou un câble, on teste segment par segment, ce qui revient au même. La station
+garde une vraie découpe : sa structure est trop grande pour un test par point,
+et elle a de toute façon besoin de celle de sa bouche.
+
+**Et pour ce qui est large, on teste les deux bords.** Un test par point suffit
+à une lampe ou à un caillou ; il ne suffit pas à un anneau, qui fait toute la
+largeur du tube, ni à une traverse, qui en fait la moitié. Leur *centre* pouvait
+être dans le couloir pendant que leur bord dépassait derrière la paroi — c'est
+ce qui restait à voir, un centimètre de structure en avance dans les virages.
+Et un centimètre d'anneau, c'est tout l'anneau, puisqu'il n'est qu'un trait. On
+exige donc des objets larges que leurs deux bords tiennent : ils disparaissent
+un peu tôt plutôt qu'un peu tard, et c'est le bon sens de l'erreur — une
+structure qui s'arrête un mètre trop tôt au fond d'une courbe ne se remarque
+pas, une structure qui traverse un mur se remarque tout de suite.
+
+Les jalons, enfin, se calculent plutôt qu'ils ne se devinent. Le bord du tube à
+l'écran, à la profondeur *s*, vaut à peu près `XD·f/s + k·s·f/2` : le premier
+terme décroît avec la distance, le second croît. **La borne la plus serrée n'est
+donc ni tout près ni tout loin** — elle est au minimum de cette somme, vers
+trente-cinq mètres pour une courbe de deux cent trente-cinq mètres de rayon. Un
+jalon posé juste là vaut mieux que trois posés ailleurs.
 
 **Ce qui a dû être découpé.** Tout ce qui court sur une grande longueur — les
 rails, le caniveau, les joints horizontaux du carrelage — était dessiné d'un
