@@ -122,9 +122,9 @@ texturer, est d'embarquer un SVG en base64. Trois raisons de ne pas le faire :
   du code qui dessine n'a qu'un nombre à changer ;
 - **le poids.** L'application entière fait deux cent soixante-dix kilo-octets.
   Une seule texture de béton en base64 en coûterait la moitié à elle seule, et
-  le base64 ajoute un tiers par-dessus. Ce qui suit coûte sept kilo-octets de
-  code, commentaires compris, et fabrique n'importe quelle taille dans
-  n'importe quelle teinte.
+  le base64 ajoute un tiers par-dessus. Ce qui suit coûte **six kilo-octets de
+  code** — dix-sept avec ses commentaires, qui se compressent à presque rien —
+  et fabrique n'importe quelle taille dans n'importe quelle teinte.
 
 Le SVG reste le bon outil pour les icônes — et elles sont déjà en SVG *en
 ligne*, ce qui vaut mieux que du base64 : lisible, et qui suit le thème.
@@ -186,7 +186,8 @@ En **mouvement réduit** : pas de tremblement, pas de poussière, et le moucheti
 est là mais ne coule plus.
 
 Mesuré avant et après, même scène, même écran : **144 images par seconde**
-inchangées, pour six appels de dessin de plus par image.
+inchangées, pour six appels de dessin de plus par image. L'application passe de
+272 à 289 kilo-octets, dont onze de commentaires.
 
 ## Le tunnel, et la rame d'en face
 
