@@ -411,6 +411,30 @@
     setTimeout(function () { n.arreter(); }, 700);
   }
 
+  /* ---- Le croisement ----
+     Une rame qui passe à cinquante centimètres, ce n'est pas un moteur :
+     c'est de l'air déplacé, donc du bruit filtré. Le niveau et la
+     brillance sont visés par le jeu à chaque image, comme pour le
+     roulement, et pour la même raison : entre deux rames arrêtées côte à
+     côte et deux rames lancées à soixante, la durée d'un croisement varie
+     du simple au vingtuple. Une enveloppe fixée ici serait tantôt trop
+     courte, tantôt interminable — et surtout, elle ne saurait pas que les
+     deux rames peuvent très bien ne pas bouger.
+
+     Ce n'est pas une voix : elle ne compte pas dans la polyphonie, et
+     elle vit aussi longtemps que la partie. */
+  function croisement() {
+    var n = nappe('bandpass', 620, 0.75, 0.30);
+    return {
+      /* niveau : 0 à 1. brillance : 0 à 1, l'aigu du frôlement. */
+      viser: function (niveau, brillance) {
+        n.viser(niveau);
+        n.couper(420 + 2300 * Math.max(0, Math.min(1, brillance)));
+      },
+      arreter: function () { n.arreter(); }
+    };
+  }
+
   /* ---- L'essai ----
      On règle le niveau avant de tendre l'appareil, jamais pendant. Tout
      ce que le jeu produit y passe, dans l'ordre où on le rencontre : le
@@ -440,6 +464,7 @@
     regler: regler,
     actif: actif,
     conduite: conduite,
+    croisement: croisement,
     avertisseur: avertisseur,
     annonce: annonce,
     portes: portes,

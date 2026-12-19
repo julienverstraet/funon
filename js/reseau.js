@@ -193,14 +193,12 @@
     return 430 + (h % 471);          /* de 430 à 900 mètres */
   }
 
-  /* De quel côté se trouve le quai, en entrant dans la station. Tiré du
-     nom, donc stable : la même station présente toujours le même quai,
-     et deux stations voisines ne sont pas forcément du même côté. */
-  function coteQuai(nom) {
-    var h = 5381;
-    for (var i = 0; i < nom.length; i++) h = ((h << 5) + h + nom.charCodeAt(i)) >>> 0;
-    return (h & 1) ? 1 : -1;         /* 1 : à droite, -1 : à gauche */
-  }
+  /* Il y avait ici un « coteQuai » qui tirait du nom le côté du quai,
+     pour qu'une station présente toujours le même. Il n'a plus d'objet :
+     le tunnel porte deux voies et chaque station a un quai de chaque
+     côté. Ce n'est pas une suppression par propreté — une fonction qui
+     renvoie un côté là où les deux en sont un finirait par être relue
+     comme si elle disait quelque chose. */
 
   /* Blanc ou presque noir sur une couleur de ligne. Les couleurs sont
      modifiables, donc le contraste du texte ne peut pas être décidé une
@@ -506,7 +504,6 @@
     indexDeLigne: indexDeLigne,
     correspondances: correspondances,
     longueur: longueur,
-    coteQuai: coteQuai,
     surCouleur: surCouleur,
     pastille: pastille,
     brancher: brancher,

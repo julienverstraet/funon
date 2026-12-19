@@ -78,7 +78,7 @@ Le tableau de bord, par ordre d'importance :
 | Commande | Rôle |
 |---|---|
 | **Manipulateur** | une seule manette : vers le haut on tracte, vers le bas on freine, crantée des deux côtés, point mort au centre |
-| **Portes** | ouvre et ferme ; n'agit qu'à l'arrêt le long d'un quai. À la fermeture, une sonnerie prévient pendant cinq secondes |
+| **Portes** | ouvre et ferme ; n'agit qu'à l'arrêt le long d'un quai. À la fermeture, une sonnerie prévient pendant cinq secondes. En Promenade, elles s'ouvrent seules à chaque station |
 | **Avertisseur** | une trompe à trois notes — sans aucune utilité de jeu, et c'est exactement pourquoi elle est là |
 | **Phares** | veilleuse, phares, route : ils éclairent le tunnel plus ou moins loin |
 | **Vitesse** | chiffrée et visuelle |
@@ -92,14 +92,42 @@ la main du joueur est souvent le premier élément appropriable d'une interface.
 Il ne sert à rien dans le trajet ; il sert à découvrir qu'on a prise sur la
 machine.
 
+## Le tunnel, et la rame d'en face
+
+Le tunnel porte **deux voies**, et chaque station **un quai de chaque côté**.
+Les métros français roulent à droite — c'est l'inverse des lignes SNCF, héritées
+des Anglais : la voie d'en face est donc toujours à gauche, et notre quai à
+droite. La cabine reste au centre de sa propre voie et non du tunnel, si bien
+que la voûte n'est pas centrée dans le pare-brise de près et s'y recentre avec
+la distance : c'est ce que voit un conducteur assis d'un côté.
+
+**On croise des rames.** Une à la fois, et ce n'est pas un décor qui défile :
+elle a sa propre conduite, dessert toutes les stations et s'y arrête. Deux
+règles étaient possibles — en faire passer une à intervalles réguliers, ou lui
+donner une conduite. C'est la seconde, et la raison tient en une phrase : une
+rame qui ne fait que filer dans le noir passe en deux secondes et on n'en garde
+rien, tandis qu'une rame arrêtée de l'autre côté des voies, éclairée et portes
+ouvertes, se regarde. En prime, les croisements tombent à des endroits variés
+au lieu de tomber toujours au même tiers de tunnel.
+
+**Leurs feux sont bleu azur ou rose violet, à tour de rôle** — une alternance,
+et non un tirage au sort : le hasard donne deux fois la même couleur une fois
+sur deux, et ne se lit alors plus comme une intention. On les voit venir de très
+loin, bien avant la caisse : trois taches de couleur au fond d'un tunnel noir,
+c'est tout ce qu'il y a à voir d'une rame à trois cents mètres, et c'est ce qui
+fait qu'on la voit *venir* au lieu de la voir *apparaître*.
+
 ## Les trois modes
 
 Réglables à tout moment, et aucun n'est présenté comme supérieur aux autres.
 **Pas de déverrouillage, pas de progression entre les modes.**
 
-- **Promenade** — la rame conduit seule et s'arrête d'elle-même aux quais. Il
-  reste à ouvrir les portes, klaxonner, allumer les phares. Pour qui veut le
-  trajet sans la charge. *C'est le mode par défaut.*
+- **Promenade** — la rame conduit seule, s'arrête d'elle-même aux quais **et
+  les dessert** : elle se pose, ouvre les portes, attend le temps qu'on
+  descende, fait sonner l'avertissement, referme et repart. Il reste à
+  klaxonner, allumer les phares, rouvrir les portes si l'on veut — rouvrir
+  annule le départ. Pour qui veut le trajet sans la charge. *C'est le mode par
+  défaut.*
 - **Conduite** — la manette répond, la zone d'arrêt est large et indulgente.
 - **Précision** — zone d'arrêt étroite, et des limitations de vitesse
   signalées dans le tunnel.
@@ -175,9 +203,9 @@ dont deux ne se voient pas en l'essayant cinq minutes sur un bureau.
 **Le mouvement.** Un tunnel qui défile peut donner la nausée, et le public
 concerné y est souvent plus sensible. `prefers-reduced-motion` est respecté, et
 un réglage explicite — *Mouvement : réduit* — calme la paroi, atténue les
-lampes et supprime l'assombrissement de vitesse. Il n'y a **aucun flou de
-vitesse en pixels** : c'est coûteux, et c'est précisément ce qui donne la
-nausée.
+lampes et les feux des rames croisées, et supprime l'assombrissement de
+vitesse. Il n'y a **aucun flou de vitesse en pixels** : c'est coûteux, et c'est
+précisément ce qui donne la nausée.
 
 **La lumière.** Les lampes de service qui défilent sont un clignotement.
 Au-delà de **trois éclats par seconde** on entre dans le seuil photosensible de
@@ -314,7 +342,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 dans le registre `Jeux`, reçoit un élément vide et y construit ce dont il a
 besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
 
-**Deux pièges à ne pas réintroduire**, documentés dans le code :
+**Quatre pièges à ne pas réintroduire**, documentés dans le code :
 
 - **la position vient du temps écoulé, jamais du nombre d'images.** Une rame
   dont l'avance est incrémentée à chaque image roule deux fois plus vite sur un
@@ -322,7 +350,23 @@ besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
 - **une rame ne rattrape pas le temps perdu.** C'est l'inverse de Time'On : un
   minuteur doit se resynchroniser sur l'horloge quand l'onglet revient au
   premier plan, une rame doit reprendre où elle en était — sinon elle se
-  téléporte de trois stations.
+  téléporte de trois stations ;
+- **un compteur de pauses se nourrit de fronts, jamais d'états.** Les raisons
+  de s'arrêter se comptent — un panneau ouvert pendant que l'onglet passe
+  derrière ne doit pas relancer la rame en se refermant. Mais le compteur
+  recevait `document.hidden` tel quel : deux `visibilitychange` de suite
+  annonçant la même chose l'incrémentaient deux fois et ne le décrémentaient
+  qu'une, et la rame restait immobile pour toujours, sans la moindre erreur à
+  lire nulle part. Ce défaut était bien là, et il a fallu le chercher ;
+- **on ne roule pas vers le point qu'on occupe.** La station visée ne
+  basculait vers la suivante qu'une fois le quai franchi, soixante-dix mètres
+  plus loin. À quai, la conduite automatique visait donc la station où elle se
+  trouvait déjà, restait immobile, et ne franchissait jamais les soixante-dix
+  mètres qui l'auraient libérée. **La Promenade ne quittait jamais la deuxième
+  station du trajet** — la première marchait, et elle seule, parce qu'un trajet
+  s'ouvre avec la cible déjà posée sur la suivante. La bascule a lieu
+  maintenant quand la rame est *autorisée* à partir, et non quand elle est
+  partie.
 
 ## Mise en ligne
 

@@ -275,8 +275,21 @@
     }
     global.addEventListener('orientationchange', function () { setTimeout(ajuster, 250); });
 
+    /* « pause » compte les raisons de s'arrêter, et un compteur se
+       nourrit de FRONTS, jamais d'états. Lui passer document.hidden tel
+       quel était un défaut réel, et il se voyait : deux
+       « visibilitychange » de suite annonçant la même chose — cela
+       arrive, notamment dans une vue intégrée qui masque et réaffiche sa
+       page — incrémentaient deux fois le compteur et ne le
+       décrémentaient qu'une. La rame restait alors immobile pour
+       toujours, sans la moindre erreur à lire nulle part.
+
+       On ne transmet donc que les vrais changements. */
+    var cachee = document.hidden;
     document.addEventListener('visibilitychange', function () {
-      pause(document.hidden);
+      if (document.hidden === cachee) return;
+      cachee = document.hidden;
+      pause(cachee);
     });
 
     /* Le son ne démarre pas tout seul : un contexte audio créé sans

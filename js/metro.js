@@ -78,21 +78,63 @@
      clignotement du bouton. */
   var PORTES_AVERTISSEMENT = 5;
   var PORTES_BATTEMENT = 1;
-  var ATTENTE_QUAI = 6;   /* en Promenade, le temps d'arrêt portes fermées */
+
+  /* ---- La desserte d'un quai, en Promenade ----
+
+     Les portes s'ouvrent D'ELLES-MÊMES. La première version ne le
+     faisait pas, et c'était un trou : une Promenade entière ne montrait
+     jamais la seule chose qu'on fasse vraiment à une station. La rame
+     s'arrêtait portes closes, attendait six secondes et repartait — ni
+     sonnerie, ni souffle d'air, ni personne qui descend.
+
+     Quatre temps, dans cet ordre : la rame se pose, les portes
+     s'ouvrent, elles restent ouvertes le temps qu'on descende, la
+     sonnerie prévient et elles se referment, puis la rame repart.
+
+     Le temps d'arrêt est désormais celui des PORTES OUVERTES, et non
+     plus celui d'une rame immobile toutes portes closes : c'est ce
+     qu'est un temps d'arrêt. */
+  var POSE_QUAI = 1.5;    /* arrêtée, avant que les portes ne s'ouvrent */
+  var ATTENTE_QUAI = 6;   /* portes ouvertes : le temps qu'on descende */
   /* À une correspondance, bien plus long. C'est là que se trouve la
      seule vraie décision du jeu — changer de ligne ou continuer — et
      six secondes ne suffisent pas à lire deux noms de terminus, à se
      décider et à appuyer. Repartir avant que la personne ait choisi
      revient à ne pas lui avoir proposé. */
-  var ATTENTE_CORRESP = 20;
-  var ATTENTE_PORTES = 15;/* portes laissées ouvertes : la rame referme */
-  var ATTENTE_TERMINUS = 11;
+  var ATTENTE_CORRESP = 15;
+  var REPRISE_QUAI = 1.4; /* portes refermées, avant de repartir */
+  var ATTENTE_TERMINUS = 6;
 
-  /* ============ Le tunnel ============ */
+  /* ============ Le tunnel ============
 
-  var W   = 2.55;   /* demi-largeur du tube, mètres */
+     ---- Deux voies, et pourquoi la cabine n'est pas au milieu ----
+
+     La première version avait un tube à voie unique, avec un quai d'un
+     seul côté qui changeait de station en station. C'était faux de deux
+     manières : un métro a deux voies, et un voyageur sur le quai d'en
+     face fait partie de ce qu'on voit par le pare-brise.
+
+     Le tunnel porte donc les deux voies. Les métros français roulent à
+     DROITE — c'est l'inverse des lignes SNCF, héritées des Anglais — donc
+     la voie d'en face est à notre gauche, et notre quai à notre droite.
+     Rien ne varie d'une station à l'autre : ce qui change de côté, c'est
+     le trajet quand il repart dans l'autre sens, et la rame est alors sur
+     l'autre voie, ce qui revient au même dessin.
+
+     La cabine reste à l'origine (X = 0), sur l'axe de NOTRE voie : c'est
+     la seule façon de garder une projection simple. L'axe du tube, lui,
+     est décalé à gauche, donc la voûte n'est pas centrée sur l'écran de
+     près — elle s'y recentre avec la distance, exactement comme pour un
+     vrai conducteur assis d'un côté. */
+
+  var W   = 2.45;   /* du centre d'une voie à son piédroit, mètres */
+  var ENTREVOIE = 3.15;        /* d'un axe de voie à l'autre */
+  var XD  = W;                 /* le piédroit de droite : notre côté */
+  var XG  = -(ENTREVOIE + W);  /* celui de gauche, derrière l'autre voie */
+  var XC  = -ENTREVOIE / 2;    /* l'axe du tube, entre les deux voies */
+  var RX  = (XD - XG) / 2;     /* sa demi-largeur */
   var HM  = 2.62;   /* hauteur des piédroits : au-dessus, la voûte */
-  var HV  = 3.58;   /* hauteur de la clé de voûte */
+  var HV  = 4.30;   /* hauteur de la clé de voûte */
   var HQ  = 1.05;   /* hauteur du quai au-dessus du rail */
   var HQT = 2.62;   /* hauteur de l'ouverture sur le quai */
   var PQ  = 4.40;   /* profondeur du quai */
@@ -135,6 +177,75 @@
      vraie différence qu'ils font, et elle se voit tout de suite. */
   var PORTEE = [52, 92, 148];
 
+  /* ============ La rame d'en face ============
+
+     ---- La règle, puisqu'il fallait en choisir une ----
+
+     Deux possibilités se valaient : faire passer une rame à intervalles
+     réguliers, ou lui donner sa propre petite conduite. C'est la seconde
+     qui est retenue, et pour une raison précise : une rame qui ne fait
+     que filer dans le tunnel ne se voit jamais. Elle passe en deux
+     secondes, de nuit, et on n'en garde rien. Une rame qui S'ARRÊTE aux
+     stations se voit arrêtée, éclairée, portes ouvertes, de l'autre côté
+     des voies — et c'est là qu'on la regarde vraiment.
+
+     Elle dessert donc toutes les stations, comme la nôtre, avec la même
+     courbe de freinage. Cela coûte une vingtaine de lignes de conduite
+     automatique, et cela donne en prime des croisements à des endroits
+     variés au lieu d'un croisement toujours au même tiers du tunnel.
+
+     Une seule à la fois : deux rames en vue coûteraient le double et ne
+     se verraient pas mieux. Elle naît loin devant, bien au-delà de ce
+     que les phares atteignent — personne ne doit la voir apparaître —
+     puis elle vient à nous, et elle est oubliée dès qu'elle est passée.
+
+     ---- Les teintes ----
+
+     Les feux d'une rame croisée sont bleu azur ou rose violet, À TOUR DE
+     RÔLE et non au hasard : une alternance se remarque, un tirage au sort
+     donne deux fois la même couleur une fois sur deux et ne se lit plus
+     comme une intention. */
+  var LONG_VOITURE = 16.4;   /* une voiture, mètres */
+  var VOITURES = 5;
+  var LONG_RAME = LONG_VOITURE * VOITURES;
+  var LARG_RAME = 1.30;      /* demi-largeur de caisse */
+  var BAS_RAME = 0.42;       /* le bas de la caisse au-dessus du rail */
+  var HAUT_RAME = 3.05;      /* le pavillon */
+  var VMAX_CROISE = 15.5;    /* 56 km/h : elle non plus ne court pas */
+  var DECEL_CROISE = 0.85;
+  var ARRET_CROISE = 7;      /* son temps d'arrêt à quai */
+  /* L'attente avant la suivante. Mesuré en jeu, cela donne un croisement
+     toutes les cinquante à soixante-dix secondes : à peu près un par
+     interstation, puisqu'elle s'arrête aux mêmes quais que nous et que
+     ce sont ses arrêts, et non cette attente, qui font l'essentiel du
+     délai. */
+  var REPOS_CROISE = [8, 26];
+  var LOIN_CROISE = 430;     /* où elle naît, devant nous */
+
+  /* Le feu, son halo, et la vitre : la même teinte décline les trois,
+     sinon les feux ont une couleur et la rame une autre. */
+  var TEINTES = [
+    { feu: '#E8F7FF', halo: '120,202,255', vitre: '198,230,255' },
+    { feu: '#FFEDFB', halo: '228,146,255', vitre: '240,208,255' }
+  ];
+
+  /* Le découpage d'un flanc de voiture, en fractions de sa longueur :
+     trois portes, et les quatre baies entre elles. Des fractions et non
+     des mètres, pour qu'allonger une voiture ne déplace rien d'autre.
+     Calculé une fois — c'est une constante, et la recalculer vingt-cinq
+     fois par image ferait travailler le ramasse-miettes pour rien. */
+  var PORTES_V = [0.18, 0.50, 0.82];
+  var DEMI_PORTE = 0.043;
+  var BAIES = (function () {
+    var b = [0.045];
+    for (var i = 0; i < PORTES_V.length; i++) {
+      b.push(PORTES_V[i] - DEMI_PORTE);
+      b.push(PORTES_V[i] + DEMI_PORTE);
+    }
+    b.push(0.955);
+    return b;
+  })();
+
   function borne(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
   /* ============ La vignette du sélecteur ============
@@ -143,15 +254,25 @@
      n'aura rien à déclarer ailleurs. */
   function vignette(c, l, h) {
     c.clearRect(0, 0, l, h);
-    c.fillStyle = '#10151C';
+    c.fillStyle = '#121A24';
     c.fillRect(0, 0, l, h);
 
     var cx = l / 2, cy = h * 0.52;
+    var Yf = cy + h * 0.02;          /* la hauteur des feux */
+
+    /* Trois anneaux de tunnel, le plus proche en premier.
+
+       La première version les traçait fins et presque transparents, et
+       la vignette paraissait éteinte. Elle est dessinée dans un carré de
+       trente-deux pixels de côté : à cette taille, un trait d'un pixel à
+       seize pour cent d'opacité ne se voit tout bonnement pas. Les
+       traits sont donc épais et clairs, et le plus proche est le plus
+       net — c'est lui que le phare éclaire. */
     for (var i = 3; i >= 1; i--) {
       var k = i / 3;
-      var ww = l * 0.40 * k, hh = h * 0.34 * k;
-      c.strokeStyle = 'rgba(190,205,225,' + (0.16 + 0.26 * (1 - k)) + ')';
-      c.lineWidth = Math.max(1, l * 0.022 * (1 - k * 0.6));
+      var ww = l * 0.42 * k, hh = h * 0.35 * k;
+      c.strokeStyle = 'rgba(208,224,246,' + (0.34 + 0.44 * k) + ')';
+      c.lineWidth = Math.max(1.5, l * 0.055 * k);
       c.beginPath();
       c.moveTo(cx - ww, cy + hh);
       c.lineTo(cx - ww, cy - hh * 0.25);
@@ -159,19 +280,33 @@
       c.lineTo(cx + ww, cy + hh);
       c.stroke();
     }
-    c.strokeStyle = 'rgba(150,165,185,.5)';
-    c.lineWidth = Math.max(1, l * 0.02);
+
+    /* Les rails, aussi épais que l'anneau le plus proche : ils partent
+       du bas de l'image, donc de l'endroit le plus éclairé. */
+    c.strokeStyle = 'rgba(198,212,234,.88)';
+    c.lineWidth = Math.max(1.5, l * 0.050);
+    c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(cx - l * 0.28, h); c.lineTo(cx - l * 0.035, cy + h * 0.06);
-    c.moveTo(cx + l * 0.28, h); c.lineTo(cx + l * 0.035, cy + h * 0.06);
+    c.moveTo(cx - l * 0.30, h); c.lineTo(cx - l * 0.035, Yf + h * 0.05);
+    c.moveTo(cx + l * 0.30, h); c.lineTo(cx + l * 0.035, Yf + h * 0.05);
     c.stroke();
-    c.fillStyle = '#FFD9A8';
+
+    /* Le halo : c'est lui qui fait d'une tache claire une lumière. */
+    var g = c.createRadialGradient(cx, Yf, 0, cx, Yf, l * 0.30);
+    g.addColorStop(0, 'rgba(255,226,170,.60)');
+    g.addColorStop(0.5, 'rgba(255,212,140,.22)');
+    g.addColorStop(1, 'rgba(255,200,120,0)');
+    c.fillStyle = g;
     c.beginPath();
-    c.arc(cx - l * 0.085, cy + h * 0.02, l * 0.055, 0, 6.2832);
+    c.arc(cx, Yf, l * 0.30, 0, 6.2832);
     c.fill();
-    c.beginPath();
-    c.arc(cx + l * 0.085, cy + h * 0.02, l * 0.055, 0, 6.2832);
-    c.fill();
+
+    c.fillStyle = '#FFEFD2';
+    for (var s = -1; s <= 1; s += 2) {
+      c.beginPath();
+      c.arc(cx + s * l * 0.090, Yf, l * 0.068, 0, 6.2832);
+      c.fill();
+    }
   }
 
   /* ============ Le jeu ============ */
@@ -213,11 +348,28 @@
     var portesT = 0;
     var phares = 1;
     var attente = 0;
+    /* Où en est la desserte du quai sous la rame :
+         « rien »    — à quai, les portes n'ont pas encore servi ;
+         « encours » — elles sont ouvertes, ou en train de s'ouvrir ou de
+                       se refermer ;
+         « faite »   — le cycle a eu lieu : la rame peut repartir ;
+         « sautee »  — il n'y en aura pas ici. C'est le cas de la station
+                       de départ, où l'on vient d'appuyer sur « Partir » :
+                       faire regarder un quai pendant quinze secondes
+                       répondrait à côté de la question posée. */
+    var desserte = 'sautee';
     var freinArrivee = false;
     var mode = 'promenade';
     var doigtManip = false;
 
+    /* La rame d'en face : une seule à la fois, décrite en tête de
+       fichier. « repos » est le temps qui reste avant la suivante. */
+    var croise = null;
+    var croiseRepos = 0;
+    var croiseN = 0;
+
     var sons = null;
+    var bruitCroise = null;
     var horlogeSon = 0;
     var derniereAnnonce = -1;
 
@@ -569,7 +721,6 @@
           pos: pos,
           index: i,
           corresp: Reseau.correspondances(nom, idxLigne),
-          cote: Reseau.coteQuai(nom),
           limite: 0
         });
         precedent = nom;
@@ -592,7 +743,14 @@
       terminus = arrets.length <= 1;
       portes = 'fermees'; portesT = 0;
       attente = 0;
+      desserte = 'sautee';
       freinArrivee = false;
+      /* La rame d'en face appartenait à l'ancien trajet : ses arrêts
+         étaient calés sur des positions qui n'existent plus. La première
+         du nouveau trajet arrive assez tôt pour être rencontrée pendant
+         le premier interstation, et assez tard pour qu'on soit parti. */
+      croise = null;
+      croiseRepos = 7;
       lampes = [];
       compteurLampe = 0;
       prochaineLampe = -40;
@@ -641,7 +799,16 @@
 
     function rendreLaMain() {
       mode = 'promenade';
-      attente = 0;
+      /* « attente » n'est délibérément PAS remis à zéro, et c'est le
+         correctif d'un défaut qui se voyait : en rendant la main à une
+         rame dont on avait laissé les portes ouvertes, on repartait pour
+         une vingtaine de secondes d'immobilité — le temps d'arrêt
+         redémarrait de zéro, puis venaient les cinq secondes
+         d'avertissement et la fermeture.
+
+         Ce compteur mesure le temps passé à CE quai-ci. Rendre la main
+         n'est pas un événement du quai : cela ne doit donc rien effacer,
+         et la rame repart aussitôt si elle avait déjà fini d'attendre. */
       majChoix();
     }
 
@@ -725,6 +892,7 @@
       Son.reveiller();
       if (portes === 'fermees') {
         portes = 'ouverture'; portesT = 0;
+        desserte = 'encours';
         Son.portes(true);
       } else if (portes === 'ouvertes') {
         annoncerFermeture();
@@ -802,6 +970,56 @@
       return !!a && Math.abs(a.pos - x) <= tolerance();
     }
 
+    /* ---- Quitter un quai ----
+
+       « cible » est la station vers laquelle la rame roule. La règle
+       d'origine ne la faisait basculer qu'une fois le quai franchi,
+       soixante-dix mètres au-delà du point d'arrêt. C'était un
+       enfermement, et il se voyait : à quai, « cible » désignait encore
+       la station où l'on se trouve, donc la conduite automatique visait
+       le point qu'elle occupait déjà, donc elle restait immobile, donc
+       elle ne franchissait jamais les soixante-dix mètres qui auraient
+       fait basculer la cible. La Promenade ne quittait jamais la
+       DEUXIÈME station du trajet — la première marchait, et seulement
+       elle, parce que le trajet s'ouvre avec la cible déjà posée sur la
+       suivante.
+
+       La bascule a donc lieu au moment où la rame est AUTORISÉE à
+       partir, et non quand elle est partie. La règle des soixante-dix
+       mètres reste quand même en place, un peu plus bas : elle couvre
+       le cas où l'on traverse une station sans s'y arrêter, où aucun
+       départ de quai n'a lieu. */
+    function viserLaSuivante() {
+      if (iQuai < 0 || cible > iQuai || iQuai + 1 >= arrets.length) return false;
+      cible = iQuai + 1;
+      majChoix();
+      majPlanTexte(true);
+      return true;
+    }
+
+    /* Le temps d'arrêt à ce quai-ci : les portes ouvertes, le temps
+       qu'on descende. */
+    function patience() {
+      var ici = arrets[iQuai];
+      return (ici && ici.corresp.length) ? ATTENTE_CORRESP : ATTENTE_QUAI;
+    }
+
+    /* La Promenade peut-elle repartir ? Deux cas, et il faut les deux.
+
+       Après un cycle de portes, la rame ne doit plus qu'une courte pose :
+       le temps d'arrêt a eu lieu, portes ouvertes, et le refaire
+       attendre serait l'immobiliser deux fois pour la même raison.
+
+       À la station de départ il n'y a pas eu de cycle, et la rame doit
+       alors le temps d'arrêt entier : sans cela, appuyer sur « Partir »
+       ferait s'ébranler la rame avant qu'on ait eu le temps de regarder
+       le quai où l'on se trouve. */
+    function pretAPartir() {
+      if (desserte === 'faite') return attente >= REPRISE_QUAI;
+      if (desserte === 'sautee') return attente >= patience();
+      return false;          /* à faire, ou en cours : on ne part pas */
+    }
+
     function limiteCourante() {
       var a = arrets[cible];
       if (!a || mode !== 'precision' || !a.limite) return 0;
@@ -818,6 +1036,7 @@
       if (mode === 'promenade') conduireSeule();
       physique(dt);
       semerLampes();
+      majCroisement(dt);
       majArrivee(dt);
       majPlanDefile(dt);
 
@@ -825,9 +1044,17 @@
          soixante : chaque appel programme une automation sur le graphe
          audio, et il n'y a rien à gagner à en poser trois fois trop. */
       horlogeSon -= dt;
-      if (sons && horlogeSon <= 0) {
+      if (horlogeSon <= 0) {
         horlogeSon = 0.05;
-        sons.viser(v, cran < 0 ? -cran / CRANS : 0);
+        if (sons) sons.viser(v, cran < 0 ? -cran / CRANS : 0);
+        if (bruitCroise) {
+          /* Deux rames arrêtées côte à côte ne font aucun bruit d'air :
+             le niveau suit la proximité ET la vitesse de rapprochement.
+             C'est la somme des deux vitesses qui compte, pas la nôtre. */
+          var p = proximiteCroise();
+          var vr = croise ? (v + croise.v) : 0;
+          bruitCroise.viser(p * Math.min(1, vr / 9), p * Math.min(1, vr / 26));
+        }
       }
 
       /* La poignée glisse au lieu de sauter : en Promenade elle bouge
@@ -846,14 +1073,18 @@
        physique, même rame, même tout. C'est ce qui permet de prendre la
        main au milieu d'un freinage sans que rien ne saute. */
     function conduireSeule() {
+      /* C'est ICI que la station suivante devient la cible — à l'instant
+         où la rame est autorisée à quitter son quai, et non plus
+         soixante-dix mètres après l'avoir quitté. Voir « viserLaSuivante »
+         : c'est le défaut qui immobilisait la Promenade dès la deuxième
+         station du trajet. */
+      if (iQuai >= 0 && portes === 'fermees' && pretAPartir()) viserLaSuivante();
+
       var a = arrets[cible];
       var vCible;
 
-      var ici = arrets[iQuai];
-      var patience = (ici && ici.corresp.length) ? ATTENTE_CORRESP : ATTENTE_QUAI;
-
       if (!a || terminus || portes !== 'fermees' ||
-          (iQuai >= 0 && attente < patience)) {
+          (iQuai >= 0 && !pretAPartir())) {
         vCible = 0;
       } else {
         /* Les limitations ne sont pas prises en compte ici, et c'est
@@ -940,8 +1171,16 @@
       if (portes !== 'ouverture' && portes !== 'fermeture') return;
       portesT += dt;
       if (portesT < PORTES_DUREE) return;
-      portes = (portes === 'ouverture') ? 'ouvertes' : 'fermees';
+      var fermait = (portes === 'fermeture');
+      portes = fermait ? 'fermees' : 'ouvertes';
       portesT = 0;
+      if (fermait && desserte === 'encours') {
+        /* La desserte est faite, et le compteur repart d'ici. Ce qui
+           reste à attendre est le temps de pose avant de s'ébranler, et
+           non un temps d'arrêt qui vient d'avoir lieu. */
+        desserte = 'faite';
+        attente = 0;
+      }
       majCommandes();
     }
 
@@ -970,6 +1209,7 @@
         if (iQuai !== sous) {
           iQuai = sous;
           attente = 0;
+          desserte = 'rien';      /* les portes n'ont pas encore servi */
           terminus = (sous === arrets.length - 1);
           var ici = arrets[sous];
           /* L'annonce d'arrivée dit le nom, et les correspondances quand
@@ -989,6 +1229,12 @@
           majPlanTexte(true);
         }
       } else if (iQuai >= 0 && (v > 0.3 || sous < 0)) {
+        /* La rame s'ébranle : si la cible n'a pas déjà basculé, elle le
+           fait maintenant. En conduite manuelle, c'est ce passage-ci qui
+           s'en charge — la personne appuie sur la manette, et rien ne
+           l'en empêche, alors que la conduite automatique, elle, ne peut
+           pas partir vers un point qu'elle occupe déjà. */
+        viserLaSuivante();
         iQuai = -1;
         attente = 0;
         majChoix();
@@ -999,20 +1245,34 @@
         attente += dt;
 
         if (mode === 'promenade') {
-          /* La Promenade conduit, donc elle repart. Deux temporisations,
-             et toutes deux sont des rythmes de métro, pas des
-             chronomètres : on ne perd rien à les laisser filer, et
-             rouvrir les portes annule le départ.
+          /* La Promenade DESSERT le quai : elle pose la rame, ouvre les
+             portes, attend, fait sonner l'avertissement, referme, puis
+             repart. Les quatre temps sont décrits en tête de fichier.
 
-             La seconde existe pour une raison précise : ce mode est
-             fait pour qui veut le trajet sans la charge. Un trajet
-             qu'un bouton arrête définitivement ne serait pas cela. */
-          if (portes === 'ouvertes' && attente > ATTENTE_PORTES) {
+             Rouvrir les portes à la main annule le départ, et c'est
+             voulu : ce mode est fait pour qui veut le trajet sans la
+             charge, pas pour qui veut être pressé. Les temporisations
+             sont des rythmes de métro et non des chronomètres — on ne
+             perd rien à les laisser filer. */
+          if (desserte === 'rien') {
+            if (portes === 'fermees' && attente > POSE_QUAI) basculerPortes();
+            /* Le garde-fou. Rien ne doit pouvoir immobiliser la rame
+               pour toujours : si les portes n'ont pas pu s'ouvrir — et
+               je ne vois pas par quel chemin, ce qui est précisément la
+               raison de ces trois lignes — la desserte est déclarée
+               sautée, et le trajet continue. */
+            if (attente > POSE_QUAI + 8) desserte = 'sautee';
+          } else if (desserte === 'encours' && portes === 'ouvertes' &&
+                     attente > patience()) {
             annoncerFermeture();
             attente = 0;
             majCommandes();
           }
-          if (terminus && attente > ATTENTE_TERMINUS && portes === 'fermees') {
+
+          /* Au terminus, la rame repart dans l'autre sens — mais une fois
+             le quai desservi, pas pendant. */
+          if (terminus && (desserte === 'faite' || desserte === 'sautee') &&
+              attente > ATTENTE_TERMINUS && portes === 'fermees') {
             repartirInverse();
             return;
           }
@@ -1040,6 +1300,87 @@
         prochaineLampe += Math.max(LAMPE_ECART_M, v * LAMPE_ECART_S);
       }
       while (lampes.length && lampes[0].z < x - 10) lampes.shift();
+    }
+
+    /* ---- La conduite de la rame d'en face ----
+       La même forme que la Promenade, en plus court : viser la vitesse
+       que permet la distance au prochain quai, s'y arrêter, attendre,
+       repartir. Elle ignore les portes, les annonces et les limitations —
+       rien de tout cela ne se voit depuis notre cabine. */
+
+    function arretCroise(a) {
+      /* Elle roule dans l'autre sens, donc son point d'arrêt est à
+         l'autre bout du quai, avec la même marge de nez que le nôtre. */
+      return a.pos - DEPART_QUAI + MARGE_NEZ;
+    }
+
+    function lancerCroisement() {
+      croise = {
+        z: x + LOIN_CROISE + Math.random() * 240,
+        v: VMAX_CROISE,
+        pause: 0,
+        teinte: croiseN % TEINTES.length,
+        i: -1
+      };
+      croiseN++;
+      /* Le quai qu'elle desservira ensuite. Les arrêts sont rangés dans
+         NOTRE sens : elle les parcourt donc à l'envers, en partant du
+         dernier dont le point d'arrêt soit encore devant elle. */
+      for (var k = arrets.length - 1; k >= 0; k--) {
+        if (arretCroise(arrets[k]) < croise.z - 30) { croise.i = k; break; }
+      }
+    }
+
+    function majCroisement(dt) {
+      if (!croise) {
+        croiseRepos -= dt;
+        if (croiseRepos <= 0) lancerCroisement();
+        return;
+      }
+
+      if (croise.pause > 0) {
+        croise.pause -= dt;
+        croise.v = 0;
+      } else {
+        /* Plus de quai devant elle : elle file. Le tunnel continue
+           au-delà du terminus, et de toute façon personne ne peut voir
+           d'où elle vient. */
+        var but = (croise.i >= 0) ? arretCroise(arrets[croise.i]) : -1e9;
+        var reste = croise.z - but;
+        var vc = Math.min(VMAX_CROISE,
+                          Math.sqrt(2 * DECEL_CROISE * Math.max(0, reste)));
+        croise.v += (vc - croise.v) * Math.min(1, dt * 1.7);
+        croise.z -= croise.v * dt;
+        /* Elle dépasse son point d'arrêt de vingt centimètres, parce que
+           la vitesse suit la consigne avec un retard. Personne ne peut le
+           vérifier de l'autre côté des voies, et corriger la position
+           d'un coup se verrait, lui. */
+        if (reste <= 0.45 && croise.v < 0.6) {
+          croise.v = 0;
+          croise.pause = ARRET_CROISE;
+          croise.i--;
+        }
+      }
+
+      /* Passée, oubliée : on ne fait pas marche arrière, donc personne
+         ne la reverra jamais. */
+      if (croise.z + LONG_RAME < x - 25) {
+        croise = null;
+        croiseRepos = REPOS_CROISE[0] +
+                      Math.random() * (REPOS_CROISE[1] - REPOS_CROISE[0]);
+      }
+    }
+
+    /* De combien la rame d'en face est-elle proche, de 0 à 1 ? Les deux
+       rames sont des segments de voie : elles se frôlent dès que ces
+       segments se chevauchent, et la cabine est à l'origine du nôtre. */
+    function proximiteCroise() {
+      if (!croise) return 0;
+      var dN = croise.z - x, dQ = dN + LONG_RAME;
+      var ecart = (dN <= 0 && dQ >= -LONG_RAME) ? 0
+                : (dN > 0 ? dN : -(dQ + LONG_RAME));
+      var p = 1 - ecart / 60;
+      return p > 0 ? p * p : 0;
     }
 
     /* ================================================================
@@ -1408,11 +1749,15 @@
       c.fill();
     }
 
-    /* L'ouverture sur le quai, à une position donnée de la voie. Elle
+    /* L'ouverture sur les quais, à une position donnée de la voie. Elle
        s'évase sur trois mètres au lieu de s'ouvrir d'un coup : on voit
        la bouche de la station arriver, et le polygone garde toujours le
        même nombre de points — donc la bande entre deux tranches se
-       remplit sans cas particulier. */
+       remplit sans cas particulier.
+
+       Les deux côtés s'ouvrent ensemble, et de la même largeur : une
+       station est une seule boîte, pas deux demi-stations qu'il faudrait
+       tenir d'accord. */
     function quaiA(zAbs) {
       var a = aVue;
       if (!a) return null;
@@ -1420,35 +1765,36 @@
       if (zAbs < debut - 3 || zAbs > fin + 3) return null;
       var t = Math.min((zAbs - (debut - 3)) / 3, (fin + 3 - zAbs) / 3, 1);
       if (t <= 0) return null;
-      return { t: t, cote: a.cote, arret: a };
+      return { t: t, arret: a };
     }
 
     /* La section du tube à une distance donnée, éventuellement ouverte
-       sur un quai. Les points vont du pied gauche au pied droit, par la
-       voûte ; le sol referme. */
+       sur les quais. Les points vont du pied gauche au pied droit, par
+       la voûte ; le sol referme. La voûte est tracée autour de l'axe du
+       TUBE et non de la cabine : c'est ce décalage qui fait qu'on se
+       sent assis d'un côté. */
     function section(d, zAbs, sortie) {
       var q = quaiA(zAbs);
       var pw = q ? PQ * q.t : 0;
-      var cote = q ? q.cote : 1;
       sortie.length = 0;
 
       function pt(X, Y) { sortie.push(px(X, d), py(Y, d)); }
 
-      pt(-W, 0);
-      if (pw > 0.01 && cote < 0) {
-        pt(-W, HQ); pt(-W - pw, HQ); pt(-W - pw, HQT); pt(-W, HQT);
+      pt(XG, 0);
+      if (pw > 0.01) {
+        pt(XG, HQ); pt(XG - pw, HQ); pt(XG - pw, HQT); pt(XG, HQT);
       }
-      pt(-W, HM);
-      for (var i = 0; i <= 8; i++) {
-        var th = Math.PI * (1 - i / 8);
-        pt(W * Math.cos(th), HM + (HV - HM) * Math.sin(th));
+      pt(XG, HM);
+      for (var i = 0; i <= 10; i++) {
+        var th = Math.PI * (1 - i / 10);
+        pt(XC + RX * Math.cos(th), HM + (HV - HM) * Math.sin(th));
       }
-      pt(W, HM);
-      if (pw > 0.01 && cote > 0) {
-        pt(W, HQT); pt(W + pw, HQT); pt(W + pw, HQ); pt(W, HQ);
+      pt(XD, HM);
+      if (pw > 0.01) {
+        pt(XD, HQT); pt(XD + pw, HQT); pt(XD + pw, HQ); pt(XD, HQ);
       }
-      pt(W, 0);
-      return { pw: pw, cote: cote, q: q };
+      pt(XD, 0);
+      return { pw: pw, q: q };
     }
 
     function cheminSection(c, pts, inverse) {
@@ -1508,26 +1854,14 @@
         c.closePath();
         c.fill();
 
-        /* Le ballast, plus sombre que les piédroits. */
-        face(c, [[-W, 0, d1], [W, 0, d1], [W, 0, d2], [-W, 0, d2]], gris(30, 33, 39, l));
+        /* Le ballast, plus sombre que les piédroits. Il couvre les deux
+           voies d'un seul tenant : il n'y a qu'un radier. */
+        face(c, [[XG, 0, d1], [XD, 0, d1], [XD, 0, d2], [XG, 0, d2]], gris(30, 33, 39, l));
 
         if (iA.pw > 0.01 || iB.pw > 0.01) {
-          var s = iA.pw > 0.01 ? iA.cote : iB.cote;
-          var w1 = s * (W + iA.pw), w2 = s * (W + iB.pw);
           var lq = Math.max(l, 0.5 * (iA.q ? iA.q.t : 0));
-
-          /* la dalle du quai */
-          face(c, [[s * W, HQ, d1], [w1, HQ, d1], [w2, HQ, d2], [s * W, HQ, d2]],
-               gris(150, 152, 158, lq));
-          /* la bande d'éveil, au bord */
-          face(c, [[s * W, HQ, d1], [s * (W + 0.5), HQ, d1],
-                   [s * (W + 0.5), HQ, d2], [s * W, HQ, d2]], gris(205, 170, 60, lq));
-          /* le nez de quai, sous la dalle */
-          face(c, [[s * W, 0, d1], [s * W, HQ, d1], [s * W, HQ, d2], [s * W, 0, d2]],
-               gris(44, 47, 53, l));
-          /* le mur du fond, carrelé */
-          face(c, [[w1, HQ, d1], [w1, HQT, d1], [w2, HQT, d2], [w2, HQ, d2]],
-               gris(214, 219, 226, lq));
+          trancheDeQuai(c, 1, iA.pw, iB.pw, d1, d2, l, lq);
+          trancheDeQuai(c, -1, iA.pw, iB.pw, d1, d2, l, lq);
         }
       }
 
@@ -1537,31 +1871,92 @@
       dessinerStation(c);
       dessinerLimitation(c);
       dessinerLampes(c);
+      /* La rame d'en face passe en dernier : elle est plus près de nous
+         que le quai d'en face, dont elle cache le bas quand elle est à
+         quai. Dessinée plus tôt, elle disparaîtrait derrière un mur
+         qu'elle masque en réalité. */
+      dessinerCroisement(c);
       if (!reduit) dessinerVitesse(c);
     }
 
+    /* Une tranche de quai, d'un côté ou de l'autre du tube. Les deux
+       quais d'une station passent par le même code : deux copies
+       finiraient par ne plus avoir la même bande d'éveil. « s » est la
+       direction vers l'extérieur — vers le mur du fond. */
+    function trancheDeQuai(c, s, pw1, pw2, d1, d2, l, lq) {
+      var bord = (s > 0) ? XD : XG;          /* le nez de quai */
+      var w1 = bord + s * pw1, w2 = bord + s * pw2;
+
+      /* la dalle */
+      face(c, [[bord, HQ, d1], [w1, HQ, d1], [w2, HQ, d2], [bord, HQ, d2]],
+           gris(150, 152, 158, lq));
+      /* la bande d'éveil, au bord */
+      face(c, [[bord, HQ, d1], [bord + s * 0.5, HQ, d1],
+               [bord + s * 0.5, HQ, d2], [bord, HQ, d2]], gris(205, 170, 60, lq));
+      /* le nez de quai, sous la dalle */
+      face(c, [[bord, 0, d1], [bord, HQ, d1], [bord, HQ, d2], [bord, 0, d2]],
+           gris(44, 47, 53, l));
+      /* le mur du fond, carrelé */
+      face(c, [[w1, HQ, d1], [w1, HQT, d1], [w2, HQT, d2], [w2, HQ, d2]],
+           gris(214, 219, 226, lq));
+    }
+
     function dessinerVoie(c) {
-      /* Les traverses d'abord : elles passent sous les rails. */
+      /* La nôtre, puis celle d'en face. Celle d'en face est plus sombre,
+         et ce n'est pas un effet de style : le faisceau des phares est
+         dirigé vers notre voie. Sans cet écart, les quatre rails se
+         liraient comme une seule voie démesurément large. */
+      uneVoie(c, 0, 1);
+      uneVoie(c, -ENTREVOIE, 0.74);
+      caniveau(c);
+    }
+
+    function uneVoie(c, axe, eclat) {
+      /* Les traverses d'abord : elles passent sous les rails.
+
+         Celles d'en face s'arrêtent à soixante mètres. Au-delà elles font
+         moins d'un pixel de haut : les dessiner doublerait le coût de la
+         voie sans rien ajouter à l'image. */
+      var loin = (eclat < 1) ? Math.min(portee, 60) : portee;
       var z0 = Math.ceil((x + PRES) / ECART_TRAVERSE) * ECART_TRAVERSE;
-      var zF = z0 + Math.floor(portee / ECART_TRAVERSE) * ECART_TRAVERSE;
+      var zF = z0 + Math.floor(loin / ECART_TRAVERSE) * ECART_TRAVERSE;
       for (var z = zF; z >= z0; z -= ECART_TRAVERSE) {
         var d = z - x;
-        if (d < PRES || d > portee) continue;
+        if (d < PRES || d > loin) continue;
         /* Faible contraste, volontairement : une traverse qui passe
            huit fois par seconde doit rester une texture, et jamais un
            clignotement. */
-        face(c, [[-1.3, 0.02, d], [1.3, 0.02, d], [1.3, 0.02, d + 0.55], [-1.3, 0.02, d + 0.55]],
-             gris(52, 55, 61, lumiere(d, 0)));
+        face(c, [[axe - 1.3, 0.02, d], [axe + 1.3, 0.02, d],
+                 [axe + 1.3, 0.02, d + 0.55], [axe - 1.3, 0.02, d + 0.55]],
+             gris(52, 55, 61, lumiere(d, 0) * eclat));
       }
 
       /* Un rail droit se projette en segment droit : deux quadrilatères
          suffisent, du plan rapproché jusqu'au bout de la portée. */
-      var l0 = lumiere(PRES, 0) * 0.9;
+      var l0 = lumiere(PRES, 0) * 0.9 * eclat;
       for (var s = -1; s <= 1; s += 2) {
-        face(c, [[s * (VOIE - 0.04), 0.16, PRES], [s * (VOIE + 0.04), 0.16, PRES],
-                 [s * (VOIE + 0.04), 0.16, portee], [s * (VOIE - 0.04), 0.16, portee]],
+        face(c, [[axe + s * (VOIE - 0.04), 0.16, PRES],
+                 [axe + s * (VOIE + 0.04), 0.16, PRES],
+                 [axe + s * (VOIE + 0.04), 0.16, portee],
+                 [axe + s * (VOIE - 0.04), 0.16, portee]],
              gris(128, 136, 148, l0));
       }
+    }
+
+    /* Le caniveau à câbles, entre les deux voies. Un prisme droit, donc
+       deux quadrilatères comme pour un rail — et le seul qui compte est
+       celui de son flanc droit, le seul que la cabine voie.
+
+       Il n'est pas décoratif : c'est lui qui sépare les deux voies à
+       l'œil. Sans rien entre elles, le ballast forme une seule nappe et
+       la voie d'en face n'a plus de bord. */
+    function caniveau(c) {
+      var Xb = XC + 0.34, Ht = 0.30;
+      var l0 = lumiere(PRES, 0) * 0.8;
+      face(c, [[XC - 0.34, Ht, PRES], [Xb, Ht, PRES], [Xb, Ht, portee],
+               [XC - 0.34, Ht, portee]], gris(72, 76, 84, l0));
+      face(c, [[Xb, 0, PRES], [Xb, Ht, PRES], [Xb, Ht, portee], [Xb, 0, portee]],
+           gris(44, 47, 53, l0));
     }
 
     function dessinerAnneaux(c) {
@@ -1588,19 +1983,21 @@
              horizontale, quelle que soit la distance, et ne ressemble
              plus à rien. */
           var Y = 1.45 + h * 0.28;
-          var X = s * (W - 0.10);
+          var X = (s > 0) ? (XD - 0.10) : (XG + 0.10);
           c.strokeStyle = gris(70, 74, 82, l);
           c.lineWidth = Math.max(1, (f / (portee * 0.5)) * 0.02);
           c.beginPath();
           var premier = true;
           for (var z = Math.ceil((x + PRES) / 4) * 4; z < x + portee; z += 4) {
             var d = z - x;
-            /* Là où la paroi s'ouvre sur le quai, il n'y a plus de
+            /* Là où la paroi s'ouvre sur les quais, il n'y a plus de
                paroi pour porter un câble : le trait s'interrompt, puis
                reprend de l'autre côté de la station. Sans cela, les
-               câbles traversent le carrelage comme deux rampes. */
+               câbles traversent le carrelage comme deux rampes. Les deux
+               parois s'ouvrant ensemble, les quatre câbles s'arrêtent
+               ensemble. */
             var q = quaiA(z);
-            if (q && q.cote === s && q.t > 0.25) { premier = true; continue; }
+            if (q && q.t > 0.25) { premier = true; continue; }
             /* une flèche entre deux supports : un câble tendu droit ne
                ressemble à rien */
             var fl = 0.07 * Math.sin((z % ECART_VOUSSOIR) / ECART_VOUSSOIR * Math.PI);
@@ -1619,7 +2016,7 @@
       for (var i = lampes.length - 1; i >= 0; i--) {
         var d = lampes[i].z - x;
         if (d < PRES || d > portee * 1.6) continue;
-        var sx = px(lampes[i].cote * (W - 0.14), d);
+        var sx = px(lampes[i].cote > 0 ? (XD - 0.14) : (XG + 0.14), d);
         var sy = py(LAMPE_HAUTEUR, d);
         var r = Math.max(1.2, (f / d) * (reduit ? 0.055 : 0.085));
         var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4);
@@ -1637,64 +2034,27 @@
       }
     }
 
-    /* ---- Le quai : carrelage, nom, bancs, repère ---- */
+    /* ---- Les quais : carrelage, nom, bancs, repère ----
+
+       Deux quais, et ils ne portent pas la même chose.
+
+       Le nôtre porte le repère d'arrêt : il ne s'adresse qu'à nous, et
+       un repère peint en face ne voudrait rien dire.
+
+       Celui d'en face porte le nom écrit plus grand et moins souvent.
+       Plus grand parce qu'il est plus loin — cinq mètres de plus, donc
+       des lettres plus petites à l'écran à taille égale. Moins souvent
+       parce qu'une fois la rame arrêtée, c'est LUI qu'on lit : le nom de
+       notre propre quai est alors à un mètre du pare-brise, étiré sur
+       toute la largeur de l'écran et illisible. */
     function dessinerStation(c) {
       var a = aVue;
       if (!a) return;
       var debut = a.pos - DEPART_QUAI, fin = a.pos + MARGE_NEZ;
 
-      var cote = a.cote;
-      var Xmur = cote * (W + PQ);
-
-      /* le carrelage : des joints verticaux tous les 1,2 m */
-      var zd = Math.ceil(Math.max(debut, x + PRES) / 1.2) * 1.2;
-      var zf = Math.min(fin, x + portee);
-      for (var z = zf; z >= zd; z -= 1.2) {
-        var d = z - x;
-        if (d < PRES) continue;
-        c.strokeStyle = gris(176, 182, 190, lumiere(d, 1));
-        c.lineWidth = Math.max(1, (f / d) * 0.012);
-        c.beginPath();
-        c.moveTo(px(Xmur, d), py(HQ, d));
-        c.lineTo(px(Xmur, d), py(HQT, d));
-        c.stroke();
-      }
-
-      /* les bancs, du plus loin au plus près */
-      var bancs = [];
-      for (var zb = debut + 14; zb < fin - 6; zb += 26) bancs.push(zb);
-      for (var ib = bancs.length - 1; ib >= 0; ib--) {
-        var db = bancs[ib] - x;
-        if (db < PRES || db > portee) continue;
-        var lb = lumiere(db, 1);
-        face(c, [[cote * (W + PQ - 1.5), HQ + 0.46, db], [cote * (W + PQ - 0.45), HQ + 0.46, db],
-                 [cote * (W + PQ - 0.45), HQ + 0.46, db + 1.8], [cote * (W + PQ - 1.5), HQ + 0.46, db + 1.8]],
-             gris(126, 104, 78, lb));
-        face(c, [[cote * (W + PQ - 1.45), HQ, db + 0.1], [cote * (W + PQ - 1.45), HQ + 0.46, db + 0.1],
-                 [cote * (W + PQ - 1.45), HQ + 0.46, db + 0.35], [cote * (W + PQ - 1.45), HQ, db + 0.35]],
-             gris(84, 70, 54, lb));
-      }
-
-      /* Le nom de la station, peint sur le mur du fond et répété le
-         long du quai — comme partout, et pour la même raison : on
-         arrive rarement en face d'une seule pancarte. Les positions
-         sont comptées depuis le point d'arrêt, et non depuis le début
-         du quai : la plus avancée doit tomber devant le pare-brise une
-         fois la rame arrêtée. */
-      for (var jn = 4; jn >= 0; jn--) {
-        /* Douze mètres après le point d'arrêt pour le plus avancé.
-
-           Le choix n'est pas libre : le repère est posé à dix mètres,
-           plus près de la voie, et un nom placé autour de vingt mètres se
-           projette exactement derrière lui — les deux effets, plus près
-           mais moins loin, se compensent et les deux signes tombent au
-           même endroit de l'écran. À douze mètres, le nom passe
-           franchement à droite du repère. Ce sont les deux choses qu'on
-           regarde en arrivant : elles ne doivent pas se disputer la même
-           place. */
-        var zn = a.pos + 12 - jn * 26;
-        if (zn > debut + 4 && zn < fin - 2) texteSurMur(c, a.nom, Xmur, cote, zn, 1.0);
-      }
+      /* Celui d'en face d'abord : il est plus loin. */
+      habillerQuai(c, a, -1, debut, fin);
+      habillerQuai(c, a, 1, debut, fin);
 
       /* ---- Le repère d'arrêt ----
          Posé dix mètres DEVANT le point d'arrêt du nez, et non dessus :
@@ -1706,7 +2066,7 @@
       if (dr > PRES && dr < portee) {
         var lr = Math.max(lumiere(dr, 1), 0.55);
         var juste = (arrets[iQuai] === a) && auRepere();
-        var Xr = cote * (W + 0.80);
+        var Xr = XD + 0.80;
 
         /* Le mât. */
         face(c, [[Xr, HQ, dr], [Xr, HQ + 2.3, dr],
@@ -1730,6 +2090,194 @@
 
     }
 
+    /* Un quai : le carrelage du mur du fond, les bancs, le nom. « s »
+       donne le côté — 1 le nôtre, -1 celui d'en face. */
+    function habillerQuai(c, a, s, debut, fin) {
+      var Xmur = (s > 0) ? (XD + PQ) : (XG - PQ);
+
+      /* le carrelage : des joints verticaux tous les 1,2 m */
+      var zd = Math.ceil(Math.max(debut, x + PRES) / 1.2) * 1.2;
+      var zf = Math.min(fin, x + portee);
+      for (var z = zf; z >= zd; z -= 1.2) {
+        var d = z - x;
+        if (d < PRES) continue;
+        c.strokeStyle = gris(176, 182, 190, lumiere(d, 1));
+        c.lineWidth = Math.max(1, (f / d) * 0.012);
+        c.beginPath();
+        c.moveTo(px(Xmur, d), py(HQ, d));
+        c.lineTo(px(Xmur, d), py(HQT, d));
+        c.stroke();
+      }
+
+      /* les bancs, du plus loin au plus près */
+      var bancs = [];
+      for (var zb = debut + 14; zb < fin - 6; zb += 26) bancs.push(zb);
+      for (var ib = bancs.length - 1; ib >= 0; ib--) {
+        var db = bancs[ib] - x;
+        if (db < PRES || db > portee) continue;
+        var lb = lumiere(db, 1);
+        var X1 = Xmur - s * 1.5, X2 = Xmur - s * 0.45, X3 = Xmur - s * 1.45;
+        face(c, [[X1, HQ + 0.46, db], [X2, HQ + 0.46, db],
+                 [X2, HQ + 0.46, db + 1.8], [X1, HQ + 0.46, db + 1.8]],
+             gris(126, 104, 78, lb));
+        face(c, [[X3, HQ, db + 0.1], [X3, HQ + 0.46, db + 0.1],
+                 [X3, HQ + 0.46, db + 0.35], [X3, HQ, db + 0.35]],
+             gris(84, 70, 54, lb));
+      }
+
+      /* Le nom de la station, peint sur le mur du fond et répété le
+         long du quai — comme partout, et pour la même raison : on
+         arrive rarement en face d'une seule pancarte. Les positions
+         sont comptées depuis le point d'arrêt, et non depuis le début
+         du quai : la plus avancée doit tomber devant le pare-brise une
+         fois la rame arrêtée.
+
+         Douze mètres après le point d'arrêt pour le plus avancé.
+
+         Le choix n'est pas libre : le repère est posé à dix mètres,
+         plus près de la voie, et un nom placé autour de vingt mètres se
+         projette exactement derrière lui — les deux effets, plus près
+         mais moins loin, se compensent et les deux signes tombent au
+         même endroit de l'écran. À douze mètres, le nom passe
+         franchement à droite du repère. Ce sont les deux choses qu'on
+         regarde en arrivant : elles ne doivent pas se disputer la même
+         place. */
+      var ecart = (s > 0) ? 26 : 36;
+      var haut = (s > 0) ? 1.0 : 1.18;
+      for (var jn = 4; jn >= 0; jn--) {
+        var zn = a.pos + 12 - jn * ecart;
+        if (zn > debut + 4 && zn < fin - 2) texteSurMur(c, a.nom, Xmur, s, zn, haut);
+      }
+    }
+
+    /* ---- La rame d'en face ----
+
+       Deux faces, et deux seulement : son flanc droit, qui nous regarde,
+       et sa face avant. Le pavillon est à trois mètres et l'œil à deux :
+       on est dessous, donc il n'y a pas de toit à dessiner.
+
+       Un flanc est un plan PARALLÈLE à la direction du regard, et sa
+       projection est exactement un quadrilatère, arêtes comprises. C'est
+       la seule grande surface de ce jeu qu'un quadrilatère rende juste —
+       d'où le peu qu'une rame de quatre-vingts mètres finit par coûter.
+       Il est découpé par voiture tout de même, mais pour la lumière :
+       d'un bout à l'autre, quatre-vingts mètres de tunnel ne sont pas
+       éclairés pareil.
+
+       Les baies, elles, ne dépendent pas de nos phares : une rame est
+       éclairée de l'intérieur. C'est ce qui fait que de loin, dans le
+       noir, on n'en voit qu'un trait lumineux — et c'est exactement ce
+       qu'on en voit en vrai. */
+    function dessinerCroisement(c) {
+      if (!croise) return;
+      var t = TEINTES[croise.teinte];
+      var axe = -ENTREVOIE;
+      var Xf = axe + LARG_RAME;        /* le flanc tourné vers nous */
+      var dN = croise.z - x;
+      if (dN + LONG_RAME < PRES) return;
+      var reduit = Reglages.mouvementReduit();
+
+      /* À quai, elle est éclairée par la station et non par nous. */
+      function eclat(d, z) {
+        return Math.max(0.09, lumiere(d, quaiA(z) ? 1 : 0));
+      }
+
+      /* Portes ouvertes tant qu'elle stationne, refermées juste avant de
+         repartir : une porte ouverte, vue d'ici, c'est un rectangle de
+         lumière de plus — il n'en faut pas davantage pour qu'on
+         comprenne qu'elle dessert le quai. */
+      var ouvert = croise.pause > 0.8;
+      var vitre = 'rgba(' + t.vitre + ',.90)';
+      var vitrePorte = 'rgba(' + t.vitre + ',' + (ouvert ? '.95' : '.62') + ')';
+
+      for (var k = VOITURES - 1; k >= 0; k--) {
+        var z0 = croise.z + k * LONG_VOITURE;
+        var z1 = z0 + LONG_VOITURE;
+        var d0 = z0 - x, d1 = z1 - x;
+        if (d1 < PRES || d0 > 240) continue;
+        var lv = eclat((Math.max(PRES, d0) + d1) / 2, (z0 + z1) / 2);
+
+        /* la caisse */
+        quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d0, d1, gris(104, 111, 122, lv));
+        /* le bas de caisse, plus sombre : il porte l'ombre du bogie */
+        quadFlanc(c, Xf, BAS_RAME, BAS_RAME + 0.30, d0, d1, gris(46, 50, 57, lv));
+
+        /* Quatre baies, puis trois portes. */
+        for (var ib = 0; ib < BAIES.length; ib += 2) {
+          quadFlanc(c, Xf, 1.62, 2.44,
+                    z0 + BAIES[ib] * LONG_VOITURE - x,
+                    z0 + BAIES[ib + 1] * LONG_VOITURE - x, vitre);
+        }
+        for (var jp = 0; jp < PORTES_V.length; jp++) {
+          var za = z0 + (PORTES_V[jp] - DEMI_PORTE) * LONG_VOITURE - x;
+          var zb = z0 + (PORTES_V[jp] + DEMI_PORTE) * LONG_VOITURE - x;
+          quadFlanc(c, Xf, BAS_RAME + 0.30, 2.44, za, zb, gris(72, 78, 88, lv));
+          quadFlanc(c, Xf, ouvert ? (BAS_RAME + 0.34) : 1.70, 2.38, za, zb, vitrePorte);
+        }
+
+        /* l'intervalle entre deux voitures */
+        if (k > 0) quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d0 - 0.55, d0, gris(16, 19, 24, lv));
+      }
+
+      /* La face avant, et le pare-brise de l'autre conducteur. */
+      if (dN > PRES) {
+        var lf = eclat(dN, croise.z);
+        face(c, [[axe - LARG_RAME, BAS_RAME, dN], [axe + LARG_RAME, BAS_RAME, dN],
+                 [axe + LARG_RAME, HAUT_RAME, dN], [axe - LARG_RAME, HAUT_RAME, dN]],
+             gris(84, 90, 100, Math.max(lf, 0.13)));
+        /* Le pare-brise de l'autre conducteur est SOMBRE, et il fallait
+           s'y reprendre : une vitre claire faisait de son nez un écran
+           blanc de deux mètres, plus visible que ses propres feux. Une
+           cabine n'est pas éclairée — on ne verrait pas la voie — donc
+           vue du dehors, sa vitre est un trou noir à peine teinté par ce
+           qu'elle reflète. */
+        face(c, [[axe - 0.84, 1.84, dN], [axe + 0.84, 1.84, dN],
+                 [axe + 0.84, 2.56, dN], [axe - 0.84, 2.56, dN]],
+             'rgba(16,22,32,.86)');
+        face(c, [[axe - 0.84, 2.30, dN], [axe + 0.84, 2.30, dN],
+                 [axe + 0.84, 2.56, dN], [axe - 0.84, 2.56, dN]],
+             'rgba(' + t.vitre + ',.13)');
+      }
+
+      if (dN > 0.6) feuxCroisement(c, dN, t, reduit);
+    }
+
+    /* Un pan du flanc : X constant, donc un quadrilatère étalé en
+       profondeur. Le plan rapproché est écrêté ici une fois pour toutes
+       plutôt qu'à chaque appel. */
+    function quadFlanc(c, X, Ybas, Yhaut, d1, d2, couleur) {
+      if (d2 < PRES + 0.02) return;
+      if (d1 < PRES) d1 = PRES;
+      if (d2 <= d1) return;
+      face(c, [[X, Ybas, d1], [X, Yhaut, d1], [X, Yhaut, d2], [X, Ybas, d2]], couleur);
+    }
+
+    /* Les feux : un halo et un cœur, comme les lampes de service, mais
+       teintés — bleu azur ou rose violet selon la rame.
+
+       Dessinés à n'importe quelle distance, et c'est le point : trois
+       taches de trois pixels au fond d'un tunnel noir, c'est tout ce
+       qu'on voit d'une rame à trois cents mètres, et c'est ce qui fait
+       qu'on la voit VENIR. Sans elles, elle apparaîtrait d'un coup à la
+       limite des phares. */
+    function feuxCroisement(c, d, t, reduit) {
+      var a = reduit ? 0.44 : 0.74;
+      var r = Math.max(1.3, (f / d) * (reduit ? 0.09 : 0.13));
+      var axe = -ENTREVOIE;
+      var feux = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.74]];
+      for (var i = 0; i < 3; i++) {
+        var sx = px(feux[i][0], d), sy = py(feux[i][1], d);
+        var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4.5);
+        g.addColorStop(0, 'rgba(' + t.halo + ',' + a + ')');
+        g.addColorStop(0.3, 'rgba(' + t.halo + ',' + (a * 0.36) + ')');
+        g.addColorStop(1, 'rgba(' + t.halo + ',0)');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(sx, sy, r * 4.5, 0, 6.2832); c.fill();
+        c.fillStyle = t.feu;
+        c.beginPath(); c.arc(sx, sy, r, 0, 6.2832); c.fill();
+      }
+    }
+
     /* ---- La limitation de vitesse ----
        Dessinée à part, et surtout PAS avec le quai : le panneau est
        posé deux cent soixante mètres avant la station, c'est-à-dire
@@ -1745,11 +2293,12 @@
       if (mode !== 'precision') return;
       var a = arrets[cible];
       if (!a || !a.limite) return;
-      var cote = a.cote;
+      /* Sur le piédroit de droite, comme dans un tunnel réel : les métros
+         français roulent à droite, donc c'est le côté du conducteur. */
       [a.pos - 262, a.pos - 232].forEach(function (z) {
         var d = z - x;
         if (d > PRES * 2 && d < portee) {
-          panneauChiffre(c, String(a.limite), -cote * (W - 0.14), 1.95, d,
+          panneauChiffre(c, String(a.limite), XD - 0.14, 1.95, d,
                          Math.max(lumiere(d, 0), 0.45));
         }
       });
@@ -2140,6 +2689,7 @@
        s'ouvre, et le jeu reste utilisable tel quel. */
     function arreter() {
       if (sons) { sons.arreter(); sons = null; }
+      if (bruitCroise) { bruitCroise.arreter(); bruitCroise = null; }
       doigtManip = false;
       enSommeil = true;
       /* Une annonce qui continue alors que l'onglet est passé derrière, ou
@@ -2150,6 +2700,7 @@
     function reprendre() {
       enSommeil = false;
       if (!sons && Son.actif()) sons = Son.conduite();
+      if (!bruitCroise && Son.actif()) bruitCroise = Son.croisement();
     }
 
     function surReseauChange() {
