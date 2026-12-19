@@ -349,6 +349,25 @@ peintes après, les recouvrent. L'occlusion vient de l'ordre du peintre. C'est
 exactement ce que fait une courbe réelle — la paroi intérieure masque la suite —
 et cela n'a coûté aucune géométrie.
 
+**Et ce qui a dû être masqué.** Depuis que la ligne tourne, tout ce qui est
+dessiné *après* le tube se posait par-dessus lui : les lampes, les panneaux, la
+rame d'en face et jusqu'à la poussière traversaient les murs dans les courbes.
+Le tube, lui, se masque tout seul — ses tranches se peignent du plus loin au
+plus près. Ce qui vient ensuite n'a pas cette chance.
+
+La parade est le **couloir** : l'intersection des sections du tube qu'on
+traverse pour arriver jusqu'à l'objet. D'ici, un objet à soixante mètres ne se
+voit que par le trou que laissent toutes les sections comprises entre lui et
+nous — et en courbe, ce trou se ferme. C'est aussi la raison pour laquelle on ne
+voit pas loin dans une courbe réelle. Les objets sont donc dessinés en **cinq
+groupes de profondeur**, chacun derrière un couloir un peu plus étroit que le
+précédent, les découpes s'ajoutant les unes aux autres. Le premier groupe n'en a
+aucune : en deçà d'une douzaine de mètres aucune paroi ne s'interpose, et un
+objet proche est justement celui qu'une découpe trop zélée ferait disparaître
+sous le nez. Chaque groupe n'hérite que des sections **plus proches que lui** —
+un objet à vingt mètres découpé par la section de quarante disparaîtrait à
+moitié sans raison.
+
 **Ce qui a dû être découpé.** Tout ce qui court sur une grande longueur — les
 rails, le caniveau, les joints horizontaux du carrelage — était dessiné d'un
 seul quadrilatère du plan rapproché au bout de la portée. C'était juste tant que
@@ -383,6 +402,36 @@ mètres de vide qui séparent les voies. La première version les ouvrait des de
 côtés, et cela se voyait. Ce qui dit maintenant qu'elle dessert la station,
 c'est la lumière et non le mouvement : portes ouvertes de l'autre côté, le quai
 éclaire l'intérieur de la voiture, et cela se voit d'ici par les baies.
+
+**Elles ont une livrée, et on la choisit** — bleu, vert, rouge ou jaune, en
+pastel, dans les réglages. Deux bandeaux et la face avant ; le reste de la
+caisse reste gris, et c'est voulu : une rame entièrement colorée écraserait le
+tunnel, qui est la chose qu'on regarde, et le gris de la tôle est ce qui fait
+lire « métro » plutôt que « jouet ». Les teintes passent par la lumière du
+tunnel comme tout le reste — à quatre-vingts mètres, un bandeau bleu pastel est
+un bandeau gris sombre, et c'est ce qui l'empêche de flotter devant la scène.
+
+Les bandeaux courent **d'un bout à l'autre, portes comprises**, comme sur une
+vraie rame : c'est ce qui fait lire *une* rame et non cinq voitures accrochées.
+Ils effaçaient du coup les montants des portes et l'intervalle entre voitures,
+et on ne voyait plus qu'un long tube peint. La correction n'était pas
+d'interrompre la bande mais de **redessiner les démarcations par-dessus elle**,
+comme un joint de tôle reste visible sous la peinture.
+
+**La face avant** a son encadrement de pare-brise — une vitre posée à même la
+tôle est un trou, le cadre la fait rentrée —, ses essuie-glaces, qui sont les
+deux seules lignes obliques de toute la rame et où l'œil s'accroche pour cette
+raison, ses trois niches de feux, sa girouette portant la lettre de la ligne,
+ses marchepieds de nez et **sa plaque : M1, M2… jusqu'à M8**, une par rame
+croisée. Le numéro ne se lit qu'à une vingtaine de mètres, et c'est très bien :
+on lit celui d'un vrai matériel au moment où il passe, pas avant.
+
+**La couleur des rames est le premier réglage qui n'appartient pas à toute
+l'application mais à un seul jeu.** Il est quand même dans le panneau commun —
+c'est là qu'on règle les choses avant de tendre l'appareil, et un réglage caché
+ailleurs ne se trouve pas — mais le groupe se masque quand le jeu affiché ne le
+revendique pas. Avec un seul jeu la question ne se pose pas ; la mécanique est
+là pour le jour où elle se posera.
 
 **Leurs feux sont bleu azur ou rose violet, à tour de rôle** — une alternance,
 et non un tirage au sort : le hasard donne deux fois la même couleur une fois
@@ -464,10 +513,17 @@ contient refusait de descendre sous cette largeur-là.
 
 ## Les réglages
 
-Cinq : le **mode de conduite**, le **son**, les **annonces de station**, le
-**mouvement**, le **thème**. On les règle une fois, tranquillement, avant de
-tendre l'appareil — jamais pendant. Le jeu est en pause tant que le panneau est
-ouvert.
+Six : le **mode de conduite**, le **son**, les **annonces de station**, le
+**mouvement**, la **couleur des rames** et le **thème**. On les règle une fois,
+tranquillement, avant de tendre l'appareil — jamais pendant. Le jeu est en pause
+tant que le panneau est ouvert.
+
+Le dernier de la liste mis à part, tous valent pour toute l'application. **La
+couleur des rames, elle, n'appartient qu'au métro** : son groupe se masque quand
+le jeu affiché ne le revendique pas. C'est le jeu qui déclare ce qui le
+concerne, et le panneau qui cache le reste — sans quoi, le jour où un second jeu
+arrivera, on proposerait de choisir la couleur des rames dans un jeu qui n'a pas
+de rames, et le panneau entier perdrait sa crédibilité.
 
 ### Les annonces de station
 

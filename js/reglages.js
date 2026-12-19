@@ -54,8 +54,21 @@
     son: 'doux',
     annonces: 'voix',
     mouvement: 'normal',
+    /* La couleur des rames est le PREMIER réglage qui n'appartient pas à
+       toute l'application mais à un seul jeu. Il est ici quand même, et
+       non dans le jeu, parce que c'est ici qu'on règle les choses une
+       fois pour toutes avant de tendre l'appareil — et qu'un réglage
+       caché dans un autre panneau ne se trouve pas.
+
+       Le groupe est masqué quand le jeu affiché ne s'en sert pas : c'est
+       app.js qui le dit, au moment où il change de jeu. Avec un seul
+       jeu la question ne se pose pas encore, mais la mécanique est là
+       pour le jour où elle se posera. */
+    rame: 'bleu',
     theme: 'appareil'
   };
+
+  var COULEURS_RAME = ['bleu', 'vert', 'rouge', 'jaune'];
 
   var modeInitial = 'promenade';   /* le mode par défaut, et c'est un choix */
   var auChangement = null;
@@ -83,6 +96,7 @@
     reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'doux');
     reglages.annonces  = valide(garde.annonces, ['eteintes', 'voix'], 'voix');
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
+    reglages.rame      = valide(garde.rame, COULEURS_RAME, 'bleu');
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 
     modeInitial = valide(Memoire.lire('mode', ''), MODES, 'promenade');
@@ -98,6 +112,7 @@
       son: reglages.son,
       annonces: reglages.annonces,
       mouvement: reglages.mouvement,
+      rame: reglages.rame,
       theme: reglages.theme
     });
   }
@@ -156,6 +171,7 @@
     cocher('son', reglages.son);
     cocher('annonces', reglages.annonces);
     cocher('mouvement', reglages.mouvement);
+    cocher('rame', reglages.rame);
     cocher('theme', reglages.theme);
 
     /* Sans voix locale en français, le réglage n'aurait aucun effet : on
@@ -193,6 +209,9 @@
     } else if (cible.name === 'mouvement') {
       reglages.mouvement = cible.value;
       enregistrer();
+    } else if (cible.name === 'rame') {
+      reglages.rame = cible.value;
+      enregistrer();
     } else if (cible.name === 'theme') {
       appliquerTheme(cible.value);
       enregistrer();
@@ -201,6 +220,18 @@
     }
 
     if (auChangement) auChangement(reglages);
+  }
+
+  /* Les groupes propres à un jeu. La liste est tenue ici et non dans le
+     jeu : c'est le panneau qui sait ce qu'il contient. */
+  var GROUPES_JEU = { rame: 'groupe-rame' };
+
+  function groupesDuJeu(cles) {
+    for (var k in GROUPES_JEU) {
+      if (!Object.prototype.hasOwnProperty.call(GROUPES_JEU, k)) continue;
+      var e = $(GROUPES_JEU[k]);
+      if (e) e.hidden = !cles || cles.indexOf(k) < 0;
+    }
   }
 
   function ouvrir() {
@@ -248,6 +279,10 @@
     definirMode: definirMode,
     themeActuel: themeActuel,
     definirTheme: definirTheme,
+    /* Dire au panneau quels groupes concernent le jeu affiché. Un
+       réglage qui ne sert à rien là où on est ne doit pas s'y
+       proposer : il ferait douter de tous les autres. */
+    groupesDuJeu: groupesDuJeu,
     brancher: brancher,
     ouvrir: ouvrir
   };

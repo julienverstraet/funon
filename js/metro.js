@@ -222,6 +222,30 @@
   var REPOS_CROISE = [8, 26];
   var LOIN_CROISE = 430;     /* où elle naît, devant nous */
 
+  /* ---- La livrée des rames ----
+
+     Deux bandeaux et la face avant, le reste de la caisse restant gris.
+     C'est la demande, et c'est aussi ce qui marche : une rame
+     entièrement colorée écraserait le tunnel, qui est la chose qu'on
+     regarde — et le gris de la tôle est ce qui fait qu'on lit « métro »
+     plutôt que « jouet ».
+
+     Les teintes sont pastel ET elles passent quand même par la lumière
+     du tunnel, comme tout le reste : à quatre-vingts mètres, un bandeau
+     bleu pastel est un bandeau gris sombre, et il ne s'éclaire qu'en
+     approchant. C'est ce qui l'empêche de flotter devant la scène.
+
+     Le filet est une teinte plus claire de la même famille, posée en
+     bordure du bandeau : sans lui, une bande de couleur sur du gris
+     reste un aplat ; avec lui, elle devient une bande PEINTE, avec son
+     épaisseur. Deux quadrilatères au lieu d'un, pour tout le train. */
+  var LIVREES = {
+    bleu:  { bande: [156, 196, 228], filet: [201, 223, 241] },
+    vert:  { bande: [166, 210, 178], filet: [207, 230, 214] },
+    rouge: { bande: [230, 171, 171], filet: [242, 208, 208] },
+    jaune: { bande: [232, 219, 158], filet: [243, 235, 201] }
+  };
+
   /* Le feu, son halo, et la vitre : la même teinte décline les trois,
      sinon les feux ont une couleur et la rame une autre.
 
@@ -1413,6 +1437,13 @@
         v: VMAX_CROISE,
         pause: 0,
         teinte: croiseN % TEINTES.length,
+        /* Son numéro, porté en plaque sur le nez. Il tourne de M1 à M8 :
+           au-delà, le nombre cesse d'être un nom et redevient un
+           compteur — et un compteur qui afficherait M137 raconterait
+           qu'on a croisé cent trente-sept rames, ce qui n'intéresse
+           personne. Huit suffisent pour qu'on ne revoie jamais le même
+           deux fois de suite. */
+        numero: 'M' + ((croiseN % 8) + 1),
         i: -1
       };
       croiseN++;
@@ -2119,22 +2150,94 @@
       dessinerAnneaux(c);
       dessinerCables(c);
       dessinerStation(c);
-      dessinerPK(c);
-      dessinerSecours(c);
-      dessinerLimitation(c);
-      dessinerLampes(c);
-      /* La rame d'en face passe en dernier : elle est plus près de nous
-         que le quai d'en face, dont elle cache le bas quand elle est à
-         quai. Dessinée plus tôt, elle disparaîtrait derrière un mur
-         qu'elle masque en réalité. */
-      dessinerCroisement(c);
+
+      /* ---- Ce qu'on ne voit pas parce que la paroi est devant ----
+
+         Depuis que la ligne tourne, tout ce qui est dessiné APRÈS le
+         tube se posait par-dessus lui : les lampes, les panneaux, la
+         rame d'en face et jusqu'à la poussière traversaient les murs
+         dans les courbes. Le tube, lui, se masque tout seul — ses
+         tranches se peignent du plus loin au plus près. Ce qui vient
+         ensuite n'a pas cette chance.
+
+         La parade est le COULOIR : l'intersection des sections du tube
+         traversées avant d'arriver à l'objet. D'ici, un objet à
+         soixante mètres ne se voit que par le trou que laissent toutes
+         les sections comprises entre lui et nous — et en courbe, ce
+         trou se ferme. C'est aussi la raison pour laquelle on ne voit
+         pas loin dans une courbe réelle.
+
+         Les objets sont donc dessinés en TROIS GROUPES de profondeur,
+         chacun derrière un couloir un peu plus étroit que le précédent,
+         les découpes s'ajoutant les unes aux autres. Trois groupes et
+         non trente : la découpe est ce qui coûte le plus cher ici, et
+         au-delà de trois l'image ne change plus.
+
+         Le premier groupe n'a pas de découpe du tout. En deçà d'une
+         douzaine de mètres, aucune paroi ne s'interpose — et un objet
+         proche est justement celui qu'une découpe trop zélée ferait
+         disparaître sous le nez. */
+      dessinerObjets(c, PRES, JALONS[0]);
+      c.save();
+      for (var ij = 0; ij < JALONS.length; ij++) {
+        /* Chaque groupe n'hérite que des sections qu'on traverse POUR
+           L'ATTEINDRE, jamais des suivantes : un objet à vingt mètres
+           découpé par la section de quarante disparaîtrait à moitié
+           sans raison. Les découpes s'ajoutent donc une par une, dans
+           le même save(), à mesure qu'on s'enfonce. */
+        couloirJusque(c, ij, ij + 1);
+        dessinerObjets(c, JALONS[ij],
+                       (ij + 1 < JALONS.length) ? JALONS[ij + 1] : 1e9);
+      }
+      c.restore();
+
 
       /* La matière et l'air, par-dessus tout ce qui est solide : le
          mouchetis marbre les parois comme la rame d'en face, et la
          poussière flotte devant les deux. Ils sont DANS le tunnel, donc
          ils tremblent avec lui — voir dessinerCabineVue. */
       mouchetis(c);
-      dessinerPoussiere(c);
+    }
+
+    /* Les jalons du couloir : les profondeurs auxquelles on relève une
+       section pour en faire une découpe. Géométriques, comme tout ce
+       qui parle de profondeur ici. */
+    var JALONS = [13, 27, 48, 82];
+
+    function couloirJusque(c, i0, i1, dMax) {
+      for (var i = i0; i < i1; i++) {
+        if (JALONS[i] >= portee) return;
+        if (dMax !== undefined && JALONS[i] >= dMax) return;
+        section(JALONS[i], x + JALONS[i], ptsA);
+        c.beginPath();
+        cheminSection(c, ptsA, false);
+        c.closePath();
+        c.clip();
+      }
+    }
+
+    /* Tout ce qui est posé dans le tunnel et qui n'est pas le tunnel.
+       Rassemblé en une seule fonction pour que chaque groupe de
+       profondeur en fasse un appel — et pour qu'on n'oublie pas, en
+       ajoutant un objet un jour, de le faire passer par le couloir.
+
+       La rame d'en face est rangée d'après son NEZ, qui est son point
+       le plus proche : son arrière se trouve donc un peu moins découpé
+       qu'il ne devrait. Elle fait quatre-vingts mètres et le couloir ne
+       change guère sur cette longueur ; la découper voiture par voiture
+       coûterait cinq découpes pour un pixel. */
+    function dessinerObjets(c, dMin, dMax) {
+      dessinerPK(c, dMin, dMax);
+      dessinerSecours(c, dMin, dMax);
+      dessinerLimitation(c, dMin, dMax);
+      dessinerLampes(c, dMin, dMax);
+      /* Bornée au plan rapproché : quand elle nous dépasse, son nez est
+         DERRIÈRE nous et sa distance devient négative. Sans ce garde-fou
+         elle ne tombait dans aucun groupe et disparaissait d'un coup au
+         moment précis du croisement — le seul moment où on la regarde. */
+      var dRef = croise ? Math.max(PRES, croise.z - x) : -1;
+      if (croise && dRef >= dMin && dRef < dMax) dessinerCroisement(c);
+      dessinerPoussiere(c, dMin, dMax);
     }
 
     /* Une tranche de quai, d'un côté ou de l'autre du tube. Les deux
@@ -2457,12 +2560,13 @@
     }
 
     /* ---- Les lampes de service ---- */
-    function dessinerLampes(c) {
+    function dessinerLampes(c, dMin, dMax) {
       var reduit = Reglages.mouvementReduit();
       var a = reduit ? 0.34 : 0.55;
       for (var i = lampes.length - 1; i >= 0; i--) {
         var d = lampes[i].z - x;
         if (d < PRES || d > portee * 1.6) continue;
+        if (d < dMin || d >= dMax) continue;
         var sx = px(lampes[i].cote > 0 ? (XD - 0.14) : (XG + 0.14), d);
         var sy = py(LAMPE_HAUTEUR, d);
         var r = Math.max(1.2, (f / d) * (reduit ? 0.055 : 0.085));
@@ -2523,8 +2627,16 @@
       var dBouche = (debut - 3) - x;
       var decoupe = dBouche > PRES;
       if (decoupe) {
-        section(dBouche, debut - 3, ptsA);
         c.save();
+        /* Le couloir d'abord, la bouche ensuite. La bouche seule
+           suffisait tant que la ligne était droite : elle est la
+           section la plus étroite du trajet jusqu'à la station. En
+           courbe elle ne l'est plus — elle est décalée, et elle déborde
+           des sections qu'on traverse pour y arriver. Les deux
+           découpes se cumulent, et c'est leur intersection qui est
+           juste. */
+        couloirJusque(c, 0, JALONS.length, dBouche);
+        section(dBouche, debut - 3, ptsA);
         c.beginPath();
         cheminSection(c, ptsA, false);
         c.closePath();
@@ -2842,6 +2954,7 @@
     function dessinerCroisement(c) {
       if (!croise) return;
       var t = TEINTES[croise.teinte];
+      var liv = LIVREES[Reglages.courant().rame] || LIVREES.bleu;
       var axe = -ENTREVOIE;
       var Xf = axe + LARG_RAME;        /* le flanc tourné vers nous */
       var dN = croise.z - x;
@@ -2926,6 +3039,43 @@
                     (za + zb) / 2 + 0.015, gris(44, 48, 56, lv));
         }
 
+        /* Les deux bandeaux de livrée, posés APRÈS les portes et non
+           avant : une bande qui s'interromprait à chaque porte serait
+           une suite de rectangles, pas une livrée. Sur une rame réelle
+           elle court d'un bout à l'autre, portes comprises, et c'est
+           précisément ce qui la fait lire comme une seule rame plutôt
+           que comme cinq voitures accrochées. */
+        quadFlanc(c, Xf, 1.08, 1.12, d0, d1, gris(liv.filet[0], liv.filet[1], liv.filet[2], lv));
+        quadFlanc(c, Xf, 1.12, 1.48, d0, d1, gris(liv.bande[0], liv.bande[1], liv.bande[2], lv));
+        quadFlanc(c, Xf, 1.48, 1.52, d0, d1, gris(liv.filet[0], liv.filet[1], liv.filet[2], lv));
+        quadFlanc(c, Xf, 2.58, 2.82, d0, d1, gris(liv.bande[0], liv.bande[1], liv.bande[2], lv));
+        quadFlanc(c, Xf, 2.82, 2.86, d0, d1, gris(liv.filet[0], liv.filet[1], liv.filet[2], lv));
+
+        /* ---- Et par-dessus la couleur, ce qu'elle ne doit pas effacer ----
+
+           Signalé en jeu, et c'était vrai : les bandeaux, qui courent
+           d'un bout à l'autre comme sur une vraie rame, recouvraient les
+           montants des portes et l'intervalle entre deux voitures. On ne
+           voyait plus qu'un long tube peint.
+
+           Une livrée continue est pourtant juste — c'est précisément ce
+           qui fait lire UNE rame et non cinq voitures accrochées. Ce
+           qu'il fallait, ce n'était pas interrompre la bande, c'était
+           redessiner les démarcations PAR-DESSUS elle, comme un joint de
+           tôle reste visible sous la peinture.
+
+           Les montants ne montent qu'à la hauteur du bandeau du bas :
+           une porte s'arrête à deux mètres cinquante, elle n'a rien à
+           faire dans le bandeau du haut. L'intervalle entre voitures,
+           lui, traverse tout. */
+        for (var jm = 0; jm < PORTES_V.length; jm++) {
+          var zc = z0 + PORTES_V[jm] * LONG_VOITURE - x;
+          var dp = DEMI_PORTE * LONG_VOITURE;
+          quadFlanc(c, Xf, 1.08, 1.52, zc - dp - 0.05, zc - dp, gris(52, 57, 66, lv));
+          quadFlanc(c, Xf, 1.08, 1.52, zc + dp, zc + dp + 0.05, gris(52, 57, 66, lv));
+          quadFlanc(c, Xf, 1.08, 1.52, zc - 0.015, zc + 0.015, gris(44, 48, 56, lv));
+        }
+
         /* l'intervalle entre deux voitures */
         if (k > 0) quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d0 - 0.55, d0, gris(16, 19, 24, lv));
       }
@@ -2942,6 +3092,14 @@
            cabine n'est pas éclairée — on ne verrait pas la voie — donc
            vue du dehors, sa vitre est un trou noir à peine teinté par ce
            qu'elle reflète. */
+        /* L'encadrement du pare-brise, puis la vitre. Une vitre posée à
+           même la tôle est un trou ; le cadre sombre tout autour est ce
+           qui la fait RENTRÉE, et une cabine dont la vitre est rentrée
+           cesse d'être un décalque. C'est la même règle que pour les
+           baies du flanc, et elle vaut partout. */
+        face(c, [[axe - 0.95, 1.76, dN], [axe + 0.95, 1.76, dN],
+                 [axe + 0.95, 2.62, dN], [axe - 0.95, 2.62, dN]],
+             gris(44, 49, 58, Math.max(lf, 0.14)));
         face(c, [[axe - 0.84, 1.84, dN], [axe + 0.84, 1.84, dN],
                  [axe + 0.84, 2.56, dN], [axe - 0.84, 2.56, dN]],
              'rgba(16,22,32,.86)');
@@ -2962,16 +3120,95 @@
         face(c, [[axe - 0.56, 2.67, dN], [axe + 0.56, 2.67, dN],
                  [axe + 0.56, 2.84, dN], [axe - 0.56, 2.84, dN]],
              'rgba(' + t.vitre + ',.62)');
+        /* Et la lettre de la ligne dessus. Elle ne coûte rien — un plan
+           à profondeur constante, donc un simple changement d'échelle —
+           et elle dit quelque chose de vrai : la rame d'en face fait la
+           même ligne que nous, en sens inverse. */
+        var lg = Reseau.ligne(ligneIdx);
+        if (lg && lg.lettre) {
+          texteFace(c, lg.lettre, axe, 2.755, dN, 0.155, 'rgba(22,28,38,.88)');
+        }
 
-        /* Le bandeau du bas de face, sous le pare-brise : une face avant
+        /* Les bandeaux de livrée passent sur la face avant à la hauteur
+           EXACTE de ceux du flanc. C'est tout l'intérêt de les y mettre :
+           quand la rame est de trois quarts, on voit la bande tourner
+           l'angle, et deux surfaces séparées deviennent un seul objet.
+           Mal alignés, ils feraient l'inverse. */
+        face(c, [[axe - LARG_RAME, 1.08, dN], [axe + LARG_RAME, 1.08, dN],
+                 [axe + LARG_RAME, 1.12, dN], [axe - LARG_RAME, 1.12, dN]],
+             gris(liv.filet[0], liv.filet[1], liv.filet[2], Math.max(lf, 0.16)));
+        face(c, [[axe - LARG_RAME, 1.12, dN], [axe + LARG_RAME, 1.12, dN],
+                 [axe + LARG_RAME, 1.48, dN], [axe - LARG_RAME, 1.48, dN]],
+             gris(liv.bande[0], liv.bande[1], liv.bande[2], Math.max(lf, 0.16)));
+        face(c, [[axe - LARG_RAME, 1.48, dN], [axe + LARG_RAME, 1.48, dN],
+                 [axe + LARG_RAME, 1.52, dN], [axe - LARG_RAME, 1.52, dN]],
+             gris(liv.filet[0], liv.filet[1], liv.filet[2], Math.max(lf, 0.16)));
+
+        /* Le bandeau sombre sous le pare-brise : une face avant
            entièrement unie est un carton. */
-        face(c, [[axe - LARG_RAME, 1.52, dN], [axe + LARG_RAME, 1.52, dN],
-                 [axe + LARG_RAME, 1.72, dN], [axe - LARG_RAME, 1.72, dN]],
+        face(c, [[axe - LARG_RAME, 1.56, dN], [axe + LARG_RAME, 1.56, dN],
+                 [axe + LARG_RAME, 1.74, dN], [axe - LARG_RAME, 1.74, dN]],
              gris(58, 63, 72, Math.max(lf, 0.13)));
+
+        /* La plaque de la rame, dans ce bandeau. Elle ne se lit que de
+           près, et c'est très bien ainsi : texteFace renonce en dessous
+           de cinq pixels plutôt que de barbouiller trois pixels gris au
+           milieu du nez. On lit le numéro au moment où la rame passe,
+           comme on lit celui d'un vrai matériel — pas avant. */
+        face(c, [[axe - 0.45, 1.565, dN], [axe + 0.45, 1.565, dN],
+                 [axe + 0.45, 1.735, dN], [axe - 0.45, 1.735, dN]],
+             gris(206, 212, 222, Math.max(lf, 0.22)));
+        face(c, [[axe - 0.42, 1.583, dN], [axe + 0.42, 1.583, dN],
+                 [axe + 0.42, 1.717, dN], [axe - 0.42, 1.717, dN]],
+             gris(238, 242, 248, Math.max(lf, 0.26)));
+        texteFace(c, croise.numero, axe, 1.651, dN, 0.125,
+                  gris(28, 34, 44, Math.max(lf, 0.5)));
+
+        /* Les essuie-glaces, et c'est le détail qui fait la cabine.
+           Deux traits de rien du tout, mais ce sont les deux seules
+           lignes obliques de toute la rame : tout le reste y est
+           horizontal ou vertical, et l'œil s'accroche à ce qui rompt. */
+        var ke = f / dN;
+        if (ke * 0.5 > 6) {
+          c.strokeStyle = 'rgba(176,186,200,.72)';
+          c.lineWidth = Math.max(1, ke * 0.022);
+          c.lineCap = 'round';
+          for (var ie = -1; ie <= 1; ie += 2) {
+            c.beginPath();
+            c.moveTo(px(axe + ie * 0.30, dN), py(1.90, dN));
+            c.lineTo(px(axe + ie * 0.72, dN), py(2.34, dN));
+            c.stroke();
+          }
+          c.lineCap = 'butt';
+        }
+
+        /* Les trois niches de feux : un feu posé sur la tôle est une
+           tache, un feu au fond d'une niche sombre est un phare. Elles
+           sont dessinées avant les feux eux-mêmes, qui viennent plus
+           bas avec leur halo. */
+        var niches = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.74]];
+        for (var jn2 = 0; jn2 < 3; jn2++) {
+          var Xn = niches[jn2][0], Yn = niches[jn2][1];
+          face(c, [[Xn - 0.22, Yn - 0.19, dN], [Xn + 0.22, Yn - 0.19, dN],
+                   [Xn + 0.22, Yn + 0.19, dN], [Xn - 0.22, Yn + 0.19, dN]],
+               'rgba(14,18,26,.92)');
+          face(c, [[Xn - 0.17, Yn - 0.14, dN], [Xn + 0.17, Yn - 0.14, dN],
+                   [Xn + 0.17, Yn + 0.14, dN], [Xn - 0.17, Yn + 0.14, dN]],
+               gris(96, 102, 112, Math.max(lf, 0.2)));
+        }
+
         /* l'attelage et son tablier, en bas */
         face(c, [[axe - 0.52, BAS_RAME - 0.22, dN], [axe + 0.52, BAS_RAME - 0.22, dN],
                  [axe + 0.52, BAS_RAME + 0.06, dN], [axe - 0.52, BAS_RAME + 0.06, dN]],
              gris(34, 38, 45, Math.max(lf, 0.13)));
+        /* les deux marchepieds de nez, de part et d'autre de l'attelage */
+        for (var im2 = -1; im2 <= 1; im2 += 2) {
+          face(c, [[axe + im2 * 0.72, BAS_RAME - 0.30, dN],
+                   [axe + im2 * 1.06, BAS_RAME - 0.30, dN],
+                   [axe + im2 * 1.06, BAS_RAME - 0.20, dN],
+                   [axe + im2 * 0.72, BAS_RAME - 0.20, dN]],
+               gris(108, 114, 124, Math.max(lf, 0.16)));
+        }
       }
 
       if (dN > 0.6) feuxCroisement(c, dN, t, reduit);
@@ -3024,7 +3261,7 @@
        à l'heure, un panneau unique passe en moins de cinq secondes.
        Avec les phares sur « route », on le voit venir de bien plus
        loin — c'est la récompense concrète de les avoir allumés. */
-    function dessinerLimitation(c) {
+    function dessinerLimitation(c, dMin, dMax) {
       if (mode !== 'precision') return;
       var a = arrets[cible];
       if (!a || !a.limite) return;
@@ -3032,6 +3269,7 @@
          français roulent à droite, donc c'est le côté du conducteur. */
       [a.pos - 262, a.pos - 232].forEach(function (z) {
         var d = z - x;
+        if (d < dMin || d >= dMax) return;
         if (d > PRES * 2 && d < portee) {
           panneauChiffre(c, String(a.limite), XD - 0.14, 1.95, d,
                          Math.max(lumiere(d, 0), 0.45));
@@ -3317,10 +3555,11 @@
        qu'on distingue encore ce qu'il signale. */
     var PAS_SECOURS = 310;
 
-    function dessinerSecours(c) {
+    function dessinerSecours(c, dMin, dMax) {
       var z0 = Math.ceil((x + PRES) / PAS_SECOURS) * PAS_SECOURS;
       for (var z = z0; z < x + portee; z += PAS_SECOURS) {
         var d = z - x;
+        if (d < dMin || d >= dMax) continue;
         if (d < 3 || quaiA(z)) continue;
         if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
         var l = Math.max(lumiere(d, 0), 0.08);
@@ -3374,10 +3613,11 @@
       }
     }
 
-    function dessinerPK(c) {
+    function dessinerPK(c, dMin, dMax) {
       var z0 = Math.ceil((x + PRES) / PAS_PK) * PAS_PK;
       for (var z = z0; z < x + portee; z += PAS_PK) {
         var d = z - x;
+        if (d < dMin || d >= dMax) continue;
         if (d < 3.5 || quaiA(z)) continue;
         /* Ni au-delà de la bouche d'une station en vue : la plaque est
            sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
@@ -3530,12 +3770,13 @@
       }
     }
 
-    function dessinerPoussiere(c) {
+    function dessinerPoussiere(c, dMin, dMax) {
       if (!grains || Reglages.mouvementReduit()) return;
       var t = horlogeImage;
       for (var i = 0; i < grains.length; i++) {
         var g = grains[i];
         var d = g.z - x;
+        if (d < dMin || d >= dMax) continue;
         if (d < PRES || d > LOIN_POUSSIERE) continue;
         var l = lumiere(d, 0) * (1 - d / LOIN_POUSSIERE);
         if (l < 0.035) continue;
@@ -3997,6 +4238,8 @@
   Jeux.metro = {
     nom: 'Métro',
     description: 'Conduire une rame de métro',
+    /* Les groupes du panneau de réglages que ce jeu-ci revendique. */
+    reglages: ['rame'],
     vignette: vignette,
     creer: creer
   };

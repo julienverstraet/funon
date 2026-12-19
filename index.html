@@ -17,11 +17,11 @@
      sur iPhone, où requestFullscreen n'existe pas. Ce n'est pas une
      installation : rien ne passe par un magasin, et l'application marche à
      l'identique sans ce raccourci. -->
-<link rel="manifest" href="manifeste.webmanifest?v=12">
+<link rel="manifest" href="manifeste.webmanifest?v=13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fun'On">
-<link rel="apple-touch-icon" href="icone-180.png?v=12">
+<link rel="apple-touch-icon" href="icone-180.png?v=13">
 
 <!-- Le numéro de version force le navigateur à recharger le fichier quand il
      change, au lieu de garder celui qu'il a en cache. GitHub Pages sert les
@@ -31,7 +31,7 @@
      page : à incrémenter partout d'un coup à chaque mise en ligne. Calm'On a
      déjà livré une fois du CSS neuf contre du JS ancien faute de l'avoir
      fait. -->
-<link rel="stylesheet" href="css/app.css?v=12">
+<link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
 
@@ -285,6 +285,35 @@
       </p>
     </fieldset>
 
+    <fieldset class="groupe" id="groupe-rame">
+      <legend>Couleur des rames</legend>
+      <div class="segments" id="seg-rame">
+        <label><input type="radio" name="rame" value="bleu"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.5" fill="#9CC4E4" stroke="#C9DFF1" stroke-width="2"/>
+          </svg>bleu</span></label>
+        <label><input type="radio" name="rame" value="vert"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.5" fill="#A6D2B2" stroke="#CFE6D6" stroke-width="2"/>
+          </svg>vert</span></label>
+        <label><input type="radio" name="rame" value="rouge"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.5" fill="#E6ABAB" stroke="#F2D0D0" stroke-width="2"/>
+          </svg>rouge</span></label>
+        <label><input type="radio" name="rame" value="jaune"><span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.5" fill="#E8DB9E" stroke="#F3EBC9" stroke-width="2"/>
+          </svg>jaune</span></label>
+      </div>
+      <p class="aide">
+        La livrée des rames qu'on croise : deux bandeaux et la face avant,
+        le reste de la caisse restant gris. Des teintes pastel, et c'est
+        voulu — une rame entièrement colorée écraserait le tunnel, qui est
+        la chose qu'on regarde. Le nom de la couleur est écrit sous la
+        pastille : aucun réglage ici ne se reconnaît à sa seule couleur.
+      </p>
+    </fieldset>
+
     <fieldset class="groupe">
       <legend>Thème</legend>
       <div class="segments" id="seg-theme">
@@ -396,12 +425,12 @@
   </div>
 </dialog>
 
-<script src="js/memoire.js?v=12"></script>
-<script src="js/son.js?v=12"></script>
-<script src="js/voix.js?v=12"></script>
-<script src="js/reglages.js?v=12"></script>
-<script src="js/reseau.js?v=12"></script>
-<script src="js/metro.js?v=12"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/memoire.js?v=13"></script>
+<script src="js/son.js?v=13"></script>
+<script src="js/voix.js?v=13"></script>
+<script src="js/reglages.js?v=13"></script>
+<script src="js/reseau.js?v=13"></script>
+<script src="js/metro.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>

@@ -140,6 +140,13 @@
     cleCourante = cle;
     instance = Jeux[cle].creer(scene);
 
+    /* Les réglages propres à ce jeu-là, et eux seuls. Un jeu déclare ce
+       qui le concerne ; le panneau masque le reste. Sans cela, le jour
+       où un second jeu arrive, on proposerait de choisir la couleur des
+       rames dans un jeu qui n'a pas de rames — et le panneau entier
+       perdrait sa crédibilité. */
+    Reglages.groupesDuJeu(Jeux[cle].reglages || []);
+
     var boutons = document.querySelectorAll('.jeu');
     for (var i = 0; i < boutons.length; i++) {
       boutons[i].setAttribute('aria-pressed', boutons[i].dataset.cle === cle ? 'true' : 'false');
