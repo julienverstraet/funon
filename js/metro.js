@@ -2017,6 +2017,10 @@
          moins d'un pixel de haut : les dessiner doublerait le coût de la
          voie sans rien ajouter à l'image. */
       var loin = (eclat < 1) ? Math.min(portee, 60) : portee;
+      /* Combien de traverses passent par seconde, et donc combien de
+         relief on a le droit de leur donner. Calculé une fois par voie
+         et non par traverse : c'est la même vitesse pour toutes. */
+      var relief = 1 - Math.min(1, Math.max(0, (v / ECART_TRAVERSE - 2) / 2));
       var z0 = Math.ceil((x + PRES) / ECART_TRAVERSE) * ECART_TRAVERSE;
       var zF = z0 + Math.floor(loin / ECART_TRAVERSE) * ECART_TRAVERSE;
       for (var z = zF; z >= z0; z -= ECART_TRAVERSE) {
@@ -2024,10 +2028,40 @@
         if (d < PRES || d > loin) continue;
         /* Faible contraste, volontairement : une traverse qui passe
            huit fois par seconde doit rester une texture, et jamais un
-           clignotement. */
-        face(c, [[axe - 1.3, 0.02, d], [axe + 1.3, 0.02, d],
-                 [axe + 1.3, 0.02, d + 0.55], [axe - 1.3, 0.02, d + 0.55]],
-             gris(52, 55, 61, lumiere(d, 0) * eclat));
+           clignotement.
+
+           Elle a maintenant une ÉPAISSEUR, et c'est ce qui la sort du
+           sol. Une traverse posée à plat au ras du ballast n'était
+           qu'un rectangle plus clair : rien, dans une image éclairée
+           de face, ne venait dire qu'elle dépasse. Nos phares étant au
+           niveau de l'œil, aucune ombre portée n'est jamais visible —
+           c'est d'ailleurs la raison de fond pour laquelle tout
+           paraissait plat ici.
+
+           La parade est de donner à chaque objet une face qui nous
+           regarde. Le petit tableau vertical de douze centimètres prend
+           la lumière de plein fouet, le dessus la prend en rasant : la
+           différence des deux fait le relief, sans une seule ombre.
+
+           MAIS ce relief s'efface avec la vitesse, et c'est une règle
+           de sécurité avant d'être une règle de dessin. Les traverses
+           sont tous les 2,40 m : à soixante-dix à l'heure, il en passe
+           huit par seconde. Des barres franches à cette cadence, ce
+           n'est plus une texture, c'est un stroboscope — et la règle
+           WCAG 2.3.1 se compte en éclats par seconde, pas en
+           intentions. Au-delà de quatre par seconde, la face avant
+           reprend donc exactement la teinte du dessus et la traverse
+           redevient le rectangle plat qu'elle était : on retrouve mot
+           pour mot le compromis d'origine, à ceci près qu'en dessous de
+           deux par seconde — à l'arrêt, à l'approche d'un quai, en
+           manœuvre — on voit enfin qu'elles dépassent. */
+        var lt = lumiere(d, 0) * eclat;
+        face(c, [[axe - 1.3, 0.12, d], [axe + 1.3, 0.12, d],
+                 [axe + 1.3, 0.12, d + 0.55], [axe - 1.3, 0.12, d + 0.55]],
+             gris(54, 57, 64, lt));
+        face(c, [[axe - 1.3, 0, d], [axe + 1.3, 0, d],
+                 [axe + 1.3, 0.12, d], [axe - 1.3, 0.12, d]],
+             gris(54 + 22 * relief, 57 + 23 * relief, 64 + 24 * relief, lt));
       }
 
       /* Un rail droit se projette en segment droit : deux quadrilatères
@@ -2244,6 +2278,37 @@
         c.stroke();
       }
 
+      /* Et les joints HORIZONTAUX, qui manquaient. Ce sont eux qui
+         portent la profondeur : les verticaux se contentent de défiler,
+         tandis que les horizontaux fuient vers le point de fuite, et
+         c'est cette convergence qui dit au premier coup d'œil que le
+         mur s'éloigne. Un mur n'ayant que ses joints verticaux se lit
+         comme une palissade.
+
+         Cinq traits suffisent pour tout le quai — un par assise — parce
+         qu'un trait sur un plan parallèle au regard se projette en
+         segment DROIT : le mur fait quatre-vingts mètres et coûte cinq
+         traits, pas cinq cents. Leur clarté décroît par un dégradé posé
+         entre les deux bouts, comme pour les rails, puisqu'un trait
+         unique n'a qu'une couleur. */
+      var zh1 = Math.max(debut, x + PRES), zh2 = Math.min(fin, x + portee);
+      if (zh2 > zh1 + 0.6) {
+        var dh1 = zh1 - x, dh2 = zh2 - x;
+        for (var yj = HQ + 0.26; yj < HQT - 0.1; yj += 0.26) {
+          var xa = px(Xmur, dh1), ya = py(yj, dh1);
+          var xb = px(Xmur, dh2), yb = py(yj, dh2);
+          var gj = c.createLinearGradient(xa, ya, xb, yb);
+          gj.addColorStop(0, gris(172, 179, 188, lumiere(dh1, 1)));
+          gj.addColorStop(1, gris(172, 179, 188, lumiere(dh2, 1)));
+          c.strokeStyle = gj;
+          c.lineWidth = Math.max(1, (f / Math.max(dh1, 4)) * 0.009);
+          c.beginPath();
+          c.moveTo(xa, ya);
+          c.lineTo(xb, yb);
+          c.stroke();
+        }
+      }
+
       /* les bancs, du plus loin au plus près */
       var bancs = [];
       for (var zb = debut + 14; zb < fin - 6; zb += 26) bancs.push(zb);
@@ -2277,8 +2342,14 @@
          franchement à droite du repère. Ce sont les deux choses qu'on
          regarde en arrivant : elles ne doivent pas se disputer la même
          place. */
+      /* Les lettres ont rapetissé en passant sur la plaque, et c'est le
+         contraste qui le permet : crème sur bleu se lit de bien plus
+         loin que gris sur carrelage. La plaque occupe donc les deux
+         tiers du mur au lieu de le remplir, et il reste du carrelage à
+         voir autour d'elle — ce qui était tout l'intérêt de le
+         carreler. */
       var ecart = (s > 0) ? 26 : 36;
-      var haut = (s > 0) ? 1.0 : 1.18;
+      var haut = (s > 0) ? 0.78 : 0.92;
       for (var jn = 4; jn >= 0; jn--) {
         var zn = a.pos + 12 - jn * ecart;
         if (zn > debut + 4 && zn < fin - 2) texteSurMur(c, a.nom, Xmur, s, zn, haut);
@@ -2516,6 +2587,53 @@
        l'affine et l'homographie est invisible ; sur un nom entier, il saute
        aux yeux. La verticale, elle, reste strictement verticale : un mur de
        quai est vertical, et aucune lettre ne doit pencher. */
+    /* ---- La plaque de station ----
+
+       Le nom était peint à même le carrelage, en lettres sombres sur le
+       mur clair. C'est joli et c'est faux : dans un métro, un nom de
+       station est une PLAQUE — un cartouche posé sur le mur, d'une
+       autre couleur que lui, avec son listel clair tout autour. C'est
+       même à cela qu'on le reconnaît de loin, bien avant de lire quoi
+       que ce soit : une tache franche sur un mur uni.
+
+       Bleu émail et lettres crème, comme les plaques françaises. Pas la
+       couleur de la ligne, et pour deux raisons : une ligne jaune
+       rendrait le nom illisible, et surtout le nom d'une station ne lui
+       appartient pas — une station de correspondance en porte deux, et
+       la même plaque les dit toutes les deux.
+
+       La plaque est tracée AVANT les lettres, donc elle recouvre les
+       joints du carrelage : il n'y a pas de profondeur ici, c'est
+       l'ordre de dessin qui fait l'empilement. Et elle est bornée en
+       haut par la hauteur du mur : sans cela, elle débordait sur la
+       voûte, où aucun carrelage ne va. */
+    var PLAQUE_FOND = [22, 52, 98];
+    var PLAQUE_LISTEL = [208, 222, 240];
+    var PLAQUE_ENCRE = [244, 248, 253];
+
+    function plaqueDeNom(c, Xmur, zCentre, largeurM, hauteur, l) {
+      var mY = 0.20, mZ = hauteur * 0.52;
+      var haut = Math.min(Y_NOM + mY, HQT - 0.03);
+      var bas = Math.max(Y_NOM - hauteur - mY, HQ + 0.06);
+
+      var d1 = (zCentre - largeurM / 2 - mZ) - x;
+      var d2 = (zCentre + largeurM / 2 + mZ) - x;
+      var e1 = Math.max(d1, 5), e2 = Math.min(d2, portee);
+      if (e2 <= e1) return;
+
+      face(c, [[Xmur, bas, e1], [Xmur, haut, e1], [Xmur, haut, e2], [Xmur, bas, e2]],
+           gris(PLAQUE_LISTEL[0], PLAQUE_LISTEL[1], PLAQUE_LISTEL[2], l));
+
+      /* Le listel ne fait que quatre centimètres : c'est son étroitesse
+         qui le fait lire comme un bord et non comme un second panneau. */
+      var ih = haut - 0.04, ib = bas + 0.04;
+      var i1 = e1 + ((d1 >= 5) ? 0.09 : 0), i2 = e2 - ((d2 <= portee) ? 0.09 : 0);
+      if (i2 > i1 && ih > ib) {
+        face(c, [[Xmur, ib, i1], [Xmur, ih, i1], [Xmur, ih, i2], [Xmur, ib, i2]],
+             gris(PLAQUE_FOND[0], PLAQUE_FOND[1], PLAQUE_FOND[2], l));
+      }
+    }
+
     function texteSurMur(c, texte, Xmur, cote, zCentre, hauteur) {
       if (!texte) return;
 
@@ -2533,11 +2651,13 @@
       var pas = (cote > 0) ? -1 : 1;
       var z = zCentre - pas * totalM / 2;
 
+      var lp = Math.max(lumiere(Math.max(5, zCentre - x), 1), 0.45);
+      plaqueDeNom(c, Xmur, zCentre, totalM, hauteur, lp);
+
       c.save();
       c.font = POLICE_MUR;
       c.textBaseline = 'top';
-      c.fillStyle = gris(32, 40, 52,
-        Math.max(lumiere(Math.max(5, zCentre - x), 1), 0.45));
+      c.fillStyle = gris(PLAQUE_ENCRE[0], PLAQUE_ENCRE[1], PLAQUE_ENCRE[2], lp);
 
       for (var k = 0; k < texte.length; k++) {
         var w100 = m.largeurs[k];

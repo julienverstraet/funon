@@ -182,6 +182,41 @@ les parois** : un acier poli vu en rasant renvoie la lumière bien au-delà de c
 qu'une paroi mate en garde, et sans ce plancher ils disparaissaient à vingt
 mètres.
 
+**Le nom de station est une plaque**, et non plus des lettres peintes à même le
+carrelage. C'est joli, des lettres peintes, et c'est faux : dans un métro, un
+nom de station est un cartouche posé sur le mur, d'une autre couleur que lui,
+avec son listel clair autour. C'est même à cela qu'on le reconnaît de loin,
+bien avant de lire quoi que ce soit — une tache franche sur un mur uni. Bleu
+émail, lettres crème. **Pas la couleur de la ligne** : une ligne jaune rendrait
+le nom illisible, et surtout le nom d'une station ne lui appartient pas — une
+station de correspondance en porte deux, et la même plaque les dit toutes les
+deux. Les lettres ont pu rapetissir du quart au passage, le contraste payant
+largement la différence, si bien qu'il reste du carrelage à voir autour.
+
+**Le carrelage a enfin ses joints horizontaux.** Il n'avait que les verticaux,
+et un mur qui n'a que ses joints verticaux se lit comme une palissade : ce sont
+les horizontaux qui fuient vers le point de fuite, et cette convergence dit au
+premier coup d'œil que le mur s'éloigne. Cinq traits suffisent pour quatre-vingts
+mètres de quai — un par assise — parce qu'un trait tracé sur un plan parallèle
+au regard se projette en segment droit.
+
+**Les traverses dépassent du ballast.** Elles étaient posées à plat : dans une
+image éclairée de face, rien ne venait dire qu'elles ont une épaisseur. C'est
+d'ailleurs la raison de fond pour laquelle tout paraissait plat ici — nos phares
+sont au niveau de l'œil, donc **aucune ombre portée n'est jamais visible**. La
+parade est de donner à chaque objet une face qui nous regarde : le petit tableau
+vertical prend la lumière de plein fouet, le dessus la prend en rasant, et la
+différence des deux fait le relief sans une seule ombre.
+
+> **Mais ce relief s'efface avec la vitesse, et c'est une règle de sécurité
+> avant d'être une règle de dessin.** Les traverses sont tous les 2,40 m : à
+> soixante-dix à l'heure, il en passe huit par seconde. Des barres franches à
+> cette cadence, ce n'est plus une texture, c'est un stroboscope. Au-delà de
+> quatre par seconde, la face avant reprend donc exactement la teinte du dessus
+> et la traverse redevient le rectangle plat qu'elle était — on retrouve mot
+> pour mot le compromis d'origine, à ceci près qu'en dessous de deux par
+> seconde, à l'arrêt ou en manœuvre, on voit enfin qu'elles dépassent.
+
 En **mouvement réduit** : pas de tremblement, pas de poussière, et le mouchetis
 est là mais ne coule plus.
 
