@@ -33,9 +33,26 @@
 
   var MODES = ['promenade', 'conduite', 'precision'];
 
+  /* ---- Les valeurs de départ ----
+
+     Le son démarre sur « doux » et les annonces sur « voix ». Un métro
+     sans roulement ni nom de station annoncé n'est plus un métro, et le
+     réglage qu'on ne découvre jamais est celui qui ne sert à rien :
+     mieux vaut ouvrir avec le son et laisser l'éteindre que l'inverse.
+
+     Ce n'est tenable que parce que rien ne se fait entendre avant que
+     la personne ait touché la page : un contexte audio créé sans geste
+     reste endormi, la synthèse vocale aussi, et app.js ne les réveille
+     qu'au premier contact. Le chargement reste donc silencieux, quoi
+     qu'il y ait ici. « Doux », de surcroît, c'est 0,38 avant un gain de
+     sortie de 0,25 — de quoi s'entendre, pas de quoi surprendre — et
+     deux touches suffisent à tout couper.
+
+     Un réglage déjà enregistré l'emporte, toujours : qui a coupé le son
+     une fois le retrouve coupé. */
   var reglages = {
-    son: 'eteint',          /* éteint par défaut, toujours */
-    annonces: 'eteintes',   /* la voix aussi : rien ne parle sans qu'on l'ait demandé */
+    son: 'doux',
+    annonces: 'voix',
     mouvement: 'normal',
     theme: 'appareil'
   };
@@ -63,8 +80,8 @@
        explicite, la préférence système ne l'est pas. */
     var mouvementDefaut = mouvementReduitSysteme() ? 'reduit' : 'normal';
 
-    reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'eteint');
-    reglages.annonces  = valide(garde.annonces, ['eteintes', 'voix'], 'eteintes');
+    reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'doux');
+    reglages.annonces  = valide(garde.annonces, ['eteintes', 'voix'], 'voix');
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 

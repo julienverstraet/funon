@@ -186,8 +186,8 @@
      qui est retenue, et pour une raison précise : une rame qui ne fait
      que filer dans le tunnel ne se voit jamais. Elle passe en deux
      secondes, de nuit, et on n'en garde rien. Une rame qui S'ARRÊTE aux
-     stations se voit arrêtée, éclairée, portes ouvertes, de l'autre côté
-     des voies — et c'est là qu'on la regarde vraiment.
+     stations se voit arrêtée, éclairée, desservant son quai, de l'autre
+     côté des voies — et c'est là qu'on la regarde vraiment.
 
      Elle dessert donc toutes les stations, comme la nôtre, avec la même
      courbe de freinage. Cela coûte une vingtaine de lignes de conduite
@@ -223,10 +223,18 @@
   var LOIN_CROISE = 430;     /* où elle naît, devant nous */
 
   /* Le feu, son halo, et la vitre : la même teinte décline les trois,
-     sinon les feux ont une couleur et la rame une autre. */
+     sinon les feux ont une couleur et la rame une autre.
+
+     Le CŒUR du feu est teinté, et c'est la correction qui compte : un
+     cœur blanc cerné d'un halo coloré se lit comme une lampe blanche de
+     plus dès qu'il devient petit — et à deux cents mètres, le cœur est
+     tout ce qui reste. La couleur doit être dans le point lui-même, pas
+     seulement autour. Les halos, eux, sont remontés en saturation :
+     teintés plus franchement, ils ne se confondent plus avec le jaune
+     des lampes de service du tunnel. */
   var TEINTES = [
-    { feu: '#E8F7FF', halo: '120,202,255', vitre: '198,230,255' },
-    { feu: '#FFEDFB', halo: '228,146,255', vitre: '240,208,255' }
+    { feu: '#7FCCFF', halo: '58,172,255', vitre: '198,230,255' },
+    { feu: '#EE8CFF', halo: '222,94,255', vitre: '240,208,255' }
   ];
 
   /* Le découpage d'un flanc de voiture, en fractions de sa longueur :
@@ -2182,13 +2190,20 @@
         return Math.max(0.09, lumiere(d, quaiA(z) ? 1 : 0));
       }
 
-      /* Portes ouvertes tant qu'elle stationne, refermées juste avant de
-         repartir : une porte ouverte, vue d'ici, c'est un rectangle de
-         lumière de plus — il n'en faut pas davantage pour qu'on
-         comprenne qu'elle dessert le quai. */
-      var ouvert = croise.pause > 0.8;
-      var vitre = 'rgba(' + t.vitre + ',.90)';
-      var vitrePorte = 'rgba(' + t.vitre + ',' + (ouvert ? '.95' : '.62') + ')';
+      /* Ses portes, de ce côté-ci, ne s'ouvrent JAMAIS — pas même à
+         quai, et c'était l'erreur de la première version. Une rame
+         ouvre du côté de son quai ; son quai est de l'autre bord, et le
+         flanc tourné vers nous donne sur l'entrevoie. Une porte ouverte
+         là ouvrirait sur les deux mètres de vide qui séparent les voies.
+
+         Ce qui dit qu'elle dessert la station, c'est donc la lumière et
+         non le mouvement : portes ouvertes de l'autre côté, le quai
+         éclaire l'intérieur de la voiture, et cela se voit d'ici par les
+         baies. Les vitres des portes closes s'éclairent aussi, un peu
+         moins — elles sont teintées, dans une rame comme dans l'autre. */
+      var aQuai = croise.pause > 0.8;
+      var vitre = 'rgba(' + t.vitre + ',' + (aQuai ? '.98' : '.90') + ')';
+      var vitrePorte = 'rgba(' + t.vitre + ',' + (aQuai ? '.76' : '.62') + ')';
 
       for (var k = VOITURES - 1; k >= 0; k--) {
         var z0 = croise.z + k * LONG_VOITURE;
@@ -2212,7 +2227,7 @@
           var za = z0 + (PORTES_V[jp] - DEMI_PORTE) * LONG_VOITURE - x;
           var zb = z0 + (PORTES_V[jp] + DEMI_PORTE) * LONG_VOITURE - x;
           quadFlanc(c, Xf, BAS_RAME + 0.30, 2.44, za, zb, gris(72, 78, 88, lv));
-          quadFlanc(c, Xf, ouvert ? (BAS_RAME + 0.34) : 1.70, 2.38, za, zb, vitrePorte);
+          quadFlanc(c, Xf, 1.70, 2.38, za, zb, vitrePorte);
         }
 
         /* l'intervalle entre deux voitures */
@@ -2261,7 +2276,7 @@
        qu'on la voit VENIR. Sans elles, elle apparaîtrait d'un coup à la
        limite des phares. */
     function feuxCroisement(c, d, t, reduit) {
-      var a = reduit ? 0.44 : 0.74;
+      var a = reduit ? 0.56 : 0.90;
       var r = Math.max(1.3, (f / d) * (reduit ? 0.09 : 0.13));
       var axe = -ENTREVOIE;
       var feux = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.74]];
@@ -2269,7 +2284,7 @@
         var sx = px(feux[i][0], d), sy = py(feux[i][1], d);
         var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4.5);
         g.addColorStop(0, 'rgba(' + t.halo + ',' + a + ')');
-        g.addColorStop(0.3, 'rgba(' + t.halo + ',' + (a * 0.36) + ')');
+        g.addColorStop(0.3, 'rgba(' + t.halo + ',' + (a * 0.46) + ')');
         g.addColorStop(1, 'rgba(' + t.halo + ',0)');
         c.fillStyle = g;
         c.beginPath(); c.arc(sx, sy, r * 4.5, 0, 6.2832); c.fill();

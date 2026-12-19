@@ -45,7 +45,7 @@
   var voix = [];          /* les voix locales en français, les meilleures d'abord */
   var choisie = null;
   var amorcee = false;
-  var actif = false;
+  var souhait = false;    /* ce qu'on a demandé, pas ce qui est possible */
   var journal = [];
 
   /* iPadOS se présente comme un Mac : on le reconnaît au tactile. */
@@ -112,9 +112,19 @@
 
   function disponible() { return moteur && voix.length > 0; }
 
-  function regler(oui) { actif = !!oui && disponible(); }
+  /* Le souhait et la possibilité sont tenus séparés, et il a fallu s'y
+     reprendre : les voix du système arrivent après le chargement de la
+     page — Chrome les livre sur « voiceschanged », parfois une seconde
+     plus tard. Figer « actif = souhaité ET disponible » au démarrage
+     revenait à décider qu'il n'y avait pas de voix avant qu'on ait pu
+     les compter, et les annonces ne partaient plus jamais. Tant que le
+     réglage se cochait à la main, on ne le voyait pas : à ce moment-là,
+     les voix étaient là depuis longtemps. Avec « voix » par défaut, on
+     le voit tout de suite. La disponibilité se demande donc au moment
+     de parler. */
+  function regler(oui) { souhait = !!oui; }
 
-  function enMarche() { return actif; }
+  function enMarche() { return souhait && disponible(); }
 
   /* À appeler DANS un geste de la personne, une seule fois : une fois la
      synthèse amorcée par un geste, iOS autorise la parole qui viendra
@@ -131,7 +141,7 @@
   }
 
   function dire(texte) {
-    if (!actif || !texte || !moteur) return;
+    if (!enMarche() || !texte || !moteur) return;
     var v = valide(choisie);
     if (!v) { recharger(); v = valide(choisie); }
     if (!v) return;                        /* plus aucune voix locale : on se tait */
@@ -209,7 +219,8 @@
         return francaise(v) && !locale(v);
       }).map(function (v) { return v.name; }),
       choisie: choisie ? (choisie.name + ' (' + choisie.lang + ')') : 'aucune',
-      actif: actif,
+      souhait: souhait,
+      actif: souhait && disponible(),
       amorcee: amorcee,
       journal: journal.slice()
     };

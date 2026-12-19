@@ -759,6 +759,80 @@ button { font: inherit; color: inherit; }
   .voyant { font-size: 11px; padding: 2px 7px 2px 5px; }
 }
 
+/* ---------- Couché sur un téléphone ----------
+   Le pare-brise ne survivait pas à l'empilement. Couché, un écran de
+   téléphone fait trois cent quatre-vingt-dix pixels de haut ; l'en-tête,
+   le sélecteur de jeux et le tableau de bord en prenaient trois cent
+   quarante-six, et il restait quarante-quatre pixels de vue cabine. Une
+   fente. On voyait le tunnel par la boîte aux lettres.
+
+   Le tableau de bord passe donc SUR LE CÔTÉ, en bande verticale, et du
+   côté gauche : couché, c'est là que tombe le pouce qui tient
+   l'appareil, et le plan garde le bord droit. La vue cabine remonte de
+   quarante-quatre à près de trois cents pixels de haut — elle redevient
+   une fenêtre.
+
+   row-reverse plutôt qu'un autre ordre dans le code : la toile n'est pas
+   atteignable au clavier — seule la manette l'est, et elle est dans la
+   bande — donc inverser l'ordre visuel ne désordonne aucun parcours au
+   clavier. C'est la condition qui rend ce retournement honnête.
+
+   Et la bande défile si elle déborde. En Conduite, à l'approche d'une
+   bifurcation, deux boutons de direction s'ajoutent et ne tiennent plus
+   dans la hauteur : un défilement vaut mieux qu'un bouton hors
+   d'atteinte, et la manette, elle, ne défile pas sous le doigt — elle
+   porte touch-action: none. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .entete { padding-top: calc(var(--safe-haut) + 4px); padding-bottom: 4px; }
+  .marque-nom small { display: none; }
+  .jeux { padding: 3px 12px; }
+  .jeu { min-height: 36px; padding: 2px 10px 2px 5px; }
+  .jeu canvas { width: 24px; height: 24px; }
+
+  .cabine { flex-direction: row-reverse; }
+  /* Et le plan se resserre : sur un petit téléphone couché, la bande et
+     le plan laissaient deux cent trente pixels de pare-brise entre eux.
+     Le plan s'accommode d'être étroit — c'est une ligne horizontale avec
+     des noms debout —, le pare-brise non. */
+  .plan-panneau { flex: 0 0 clamp(150px, 20%, 230px); }
+  /* En colonne, « width: 100% » valait la largeur de la cabine et c'était
+     juste ; en rangée, cela la vaut encore, et la toile poussait la bande
+     hors de l'écran. */
+  #toile { width: auto; min-width: 0; }
+
+  .pupitre {
+    flex: 0 0 244px;
+    align-content: flex-start;
+    gap: 5px;
+    padding: 5px 7px;
+    border-top: 0;
+    border-right: 1px solid var(--ui-bord);
+    overflow-y: auto;
+  }
+  .manip { width: 54px; min-height: 98px; }
+  .cadrans { flex: 1 1 120px; gap: 4px; }
+  .commandes { flex: 1 1 100%; gap: 6px; justify-content: space-between; }
+  .cmd { min-width: 44px; min-height: 48px; padding: 3px; font-size: 10px; }
+  .cmd svg { width: 19px; height: 19px; }
+  .vitesse .nombre { font-size: 24px; }
+  .choix .mot-cle { display: none; }
+  .btn.petit { min-height: 34px; padding: 4px 8px; font-size: 12px; }
+  .voyants { gap: 5px; }
+  .voyant { font-size: 10.5px; padding: 2px 6px 2px 4px; gap: 5px; }
+}
+
+/* Les quinze pixels des petits téléphones. Un iPhone SE couché fait
+   trois cent soixante-quinze pixels de haut, quinze de moins qu'un
+   modèle récent, et c'est exactement ce qui manquait à la bande pour
+   tenir sans défiler. On les reprend sur les hauteurs minimales, sans
+   descendre sous quarante-quatre pixels pour les commandes de conduite
+   — ce sont elles qu'on vise en roulant. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .manip { min-height: 88px; }
+  .cmd { min-height: 44px; }
+  .btn.petit { min-height: 32px; }
+}
+
 /* ---------- Les panneaux ---------- */
 
 dialog.panneau {

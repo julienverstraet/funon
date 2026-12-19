@@ -68,10 +68,20 @@ peu d'enjeu » :
 ## Conduire
 
 Deux zones, toujours visibles ensemble : la **cabine** — le pare-brise sur le
-tunnel, et sous lui le tableau de bord — et le **plan de la ligne**, sur le
-côté en paysage, en dessous en portrait. Le plan indique toujours deux choses
-en clair : **la prochaine station**, et **combien il en reste** jusqu'au
+tunnel, et le tableau de bord — et le **plan de la ligne**, sur le côté en
+paysage, en dessous en portrait. Le plan indique toujours deux choses en
+clair : **la prochaine station**, et **combien il en reste** jusqu'au
 terminus.
+
+**Couché sur un téléphone, le tableau de bord passe sur le côté**, en bande
+verticale à gauche, et le pare-brise prend toute la hauteur. Empilé comme en
+portrait, il ne restait rien à voir : un écran de téléphone en paysage fait
+trois cent quatre-vingt-dix pixels de haut, l'en-tête, le sélecteur de jeux et
+le tableau de bord en prenaient trois cent quarante-six, et la vue cabine se
+réduisait à une fente de quarante-quatre pixels. Elle en fait maintenant près
+de trois cents. La bande défile si elle déborde — en Conduite, à l'approche
+d'une bifurcation, deux boutons de direction s'ajoutent : mieux vaut un
+défilement qu'un bouton hors d'atteinte.
 
 Le tableau de bord, par ordre d'importance :
 
@@ -106,9 +116,17 @@ elle a sa propre conduite, dessert toutes les stations et s'y arrête. Deux
 règles étaient possibles — en faire passer une à intervalles réguliers, ou lui
 donner une conduite. C'est la seconde, et la raison tient en une phrase : une
 rame qui ne fait que filer dans le noir passe en deux secondes et on n'en garde
-rien, tandis qu'une rame arrêtée de l'autre côté des voies, éclairée et portes
-ouvertes, se regarde. En prime, les croisements tombent à des endroits variés
-au lieu de tomber toujours au même tiers de tunnel.
+rien, tandis qu'une rame arrêtée de l'autre côté des voies, éclairée et
+desservant son quai, se regarde. En prime, les croisements tombent à des
+endroits variés au lieu de tomber toujours au même tiers de tunnel.
+
+**Ses portes, de notre côté, ne s'ouvrent jamais** — pas même à quai. Une rame
+ouvre du côté de son quai, et son quai est de l'autre bord : le flanc tourné
+vers nous donne sur l'entrevoie, et une porte ouverte là ouvrirait sur les deux
+mètres de vide qui séparent les voies. La première version les ouvrait des deux
+côtés, et cela se voyait. Ce qui dit maintenant qu'elle dessert la station,
+c'est la lumière et non le mouvement : portes ouvertes de l'autre côté, le quai
+éclaire l'intérieur de la voiture, et cela se voit d'ici par les baies.
 
 **Leurs feux sont bleu azur ou rose violet, à tour de rôle** — une alternance,
 et non un tirage au sort : le hasard donne deux fois la même couleur une fois
@@ -116,6 +134,12 @@ sur deux, et ne se lit alors plus comme une intention. On les voit venir de trè
 loin, bien avant la caisse : trois taches de couleur au fond d'un tunnel noir,
 c'est tout ce qu'il y a à voir d'une rame à trois cents mètres, et c'est ce qui
 fait qu'on la voit *venir* au lieu de la voir *apparaître*.
+
+**Le cœur du feu est teinté, et pas seulement son halo.** Un point blanc cerné
+de couleur redevient une lampe blanche dès qu'il est petit — et à deux cents
+mètres, le point est tout ce qui reste. La couleur devait donc être dans le
+point lui-même ; les halos, eux, sont montés en saturation pour ne plus se
+confondre avec l'ambre des lampes de service du tunnel.
 
 ## Les trois modes
 
@@ -184,7 +208,19 @@ ouvert.
 
 Au choix : un **carillon**, ou une **voix** qui dit « prochaine station, Clos
 Mûrier », puis le nom de la station où l'on s'arrête et ses correspondances.
-Éteintes par défaut, comme le son.
+**La voix est le réglage de départ**, comme le son sur « doux » : un métro dont
+les stations ne s'annoncent pas n'est plus tout à fait un métro, et le réglage
+qu'on ne découvre jamais est celui qui ne sert à rien. Rien ne se fait entendre
+avant le premier contact avec la page — le contexte audio et la synthèse
+restent endormis jusque-là — et deux touches suffisent à tout couper.
+
+**La disponibilité d'une voix se demande au moment de parler, pas au
+chargement.** Les voix du système arrivent après la page : Chrome les livre sur
+`voiceschanged`, parfois une seconde plus tard. Figer « annonces actives = on
+les veut ET il y en a » au démarrage revenait à décider qu'il n'y avait pas de
+voix avant d'avoir pu les compter. Tant que le réglage se cochait à la main, on
+ne voyait rien : les voix étaient là depuis longtemps. Avec « voix » par défaut,
+les annonces ne partaient plus du tout.
 
 **La voix lit du texte, pas des enregistrements.** C'est tout l'intérêt ici :
 elle prononcera donc aussi bien les vingt stations livrées que le nom inventé
@@ -215,7 +251,11 @@ espacement est donc calculé en temps, pas seulement en distance**, et doublé
 d'un plancher en mètres. Au plus rapide, cela fait moins d'un éclat par
 seconde. À vérifier en comptant, jamais à l'œil.
 
-**Le son.** Éteint par défaut, et la chaîne audio est celle de Calm'On, reprise
+**Le son.** Il démarre sur « doux » — 0,38 avant un gain de sortie de 0,25, de
+quoi s'entendre et pas de quoi surprendre — et jamais avant que la page ait été
+touchée : un contexte audio créé sans geste reste endormi, donc le chargement
+est silencieux quoi qu'en disent les réglages. La chaîne audio est celle de
+Calm'On, reprise
 telle quelle : **un limiteur avant tout le reste**, un gain de sortie fixé dans
 le code, un nombre de voix plafonné, aucune attaque sous dix millisecondes. Le
 danger n'est pas une voix trop forte, c'est leur somme — et Fun'On en empile
@@ -244,7 +284,8 @@ d'animations, pas moins d'avertissement.
 
 > **Une page web ne commande pas le volume de l'appareil.** Le plafond borne le
 > signal, pas le niveau à l'oreille. C'est une précaution réelle, pas une
-> garantie — d'où le bouton d'essai, et d'où le son éteint par défaut.
+> garantie — d'où le bouton d'essai, d'où le niveau de départ le plus bas des
+> trois, et d'où le silence tant que personne n'a touché la page.
 
 ## Vie privée
 
@@ -342,7 +383,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 dans le registre `Jeux`, reçoit un élément vide et y construit ce dont il a
 besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
 
-**Quatre pièges à ne pas réintroduire**, documentés dans le code :
+**Cinq pièges à ne pas réintroduire**, documentés dans le code :
 
 - **la position vient du temps écoulé, jamais du nombre d'images.** Une rame
   dont l'avance est incrémentée à chaque image roule deux fois plus vite sur un
@@ -366,7 +407,14 @@ besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
   station du trajet** — la première marchait, et elle seule, parce qu'un trajet
   s'ouvre avec la cible déjà posée sur la suivante. La bascule a lieu
   maintenant quand la rame est *autorisée* à partir, et non quand elle est
-  partie.
+  partie ;
+- **une disponibilité ne se fige pas au chargement.** Ce qu'on veut et ce qui
+  est possible sont deux choses, et les mêler en une seule variable au
+  démarrage, c'est répondre à la question avant que la réponse existe. Les voix
+  du système n'étaient pas encore arrivées ; « on veut des annonces » devenait
+  « il n'y en aura pas », définitivement. La règle vaut au-delà de la voix :
+  tout ce que le navigateur livre en différé se demande au moment de s'en
+  servir.
 
 ## Mise en ligne
 

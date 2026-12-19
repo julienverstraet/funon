@@ -302,7 +302,11 @@
        est donc le seul moment où on peut les autoriser. */
     document.addEventListener('pointerdown', function () {
       if (Son.actif()) Son.reveiller();
-      if (Voix.enMarche()) Voix.amorcer();
+      /* On amorce sur le RÉGLAGE, pas sur « une voix est-elle prête » :
+         au premier contact, les voix du système ne sont pas toujours
+         arrivées, et attendre qu'elles le soient ferait manquer le seul
+         geste qu'iOS accepte. */
+      if (Reglages.courant().annonces === 'voix') Voix.amorcer();
     }, { once: false, passive: true });
 
     $('bandeau-fermer').addEventListener('click', masquerBandeau);
