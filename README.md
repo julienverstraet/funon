@@ -358,6 +358,15 @@ marche à l'identique sans ce raccourci.
   demi-mètre. Ces deux couleurs-là ne suivent pas le thème : un signal doit
   être le même partout.
 - **Le tableau de bord est lisible dans les deux thèmes**, sombre et clair.
+- **Pas de zoom par double tape, et le pincement conservé.** Sur un iPhone,
+  deux tapes rapprochées grossissent l'écran autour du point touché — or une
+  commande de conduite se tape vite et plusieurs fois de suite : klaxonner
+  trois coups faisait zoomer sur l'avertisseur. `touch-action: manipulation`
+  retire ce seul geste. Ce n'est pas `user-scalable=no`, qui interdirait aussi
+  le zoom à deux doigts : celui-là reste, et c'est celui sur lequel on compte
+  pour grossir. Même famille, l'autre zoom intempestif : un champ de saisie
+  sous seize pixels fait zoomer l'iPhone dès qu'on y pose le doigt, et ne
+  redézoome jamais seul — les champs de l'éditeur sont donc à seize.
 - **Clavier** : les flèches manœuvrent la manette, l'espace les portes, `K`
   l'avertisseur. En Promenade, une flèche prend la main — la prise en main
   n'est pas réservée au doigt. Le manipulateur est un `role="slider"` avec sa

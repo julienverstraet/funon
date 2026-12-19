@@ -136,9 +136,45 @@ body {
   overscroll-behavior: none;
   padding-left: var(--safe-gauche);
   padding-right: var(--safe-droite);
+
+  /* Et surtout : PAS de zoom par double tape. Sur un iPhone, deux tapes
+     rapprochées grossissent l'écran autour du point touché — or une
+     commande de conduite se tape vite et plusieurs fois de suite.
+     Klaxonner trois coups, et le téléphone zoomait sur l'avertisseur.
+
+     « manipulation » autorise le défilement et le PINCEMENT et ne
+     retire que les gestes en plus, dont le double-tape. C'est important :
+     le zoom à deux doigts reste disponible, et c'est celui sur lequel on
+     compte pour grossir. Ce n'est pas « user-scalable=no », qui
+     l'interdirait, et qui n'a rien à faire ici.
+
+     Sur le body plutôt que sur chaque bouton, parce que le geste doit
+     être neutralisé aussi entre les boutons : une tape qui rate la cible
+     de trois pixels tombe sur le fond du pupitre, et elle compte quand
+     même pour un double-tape. */
+  touch-action: manipulation;
 }
 
 button { font: inherit; color: inherit; }
+
+/* Un dialogue ouvert vit dans la « couche supérieure », au-dessus de la
+   page ; il reste un descendant du body, mais on le redit ici plutôt
+   que de parier là-dessus. Et on coupe la sélection sur les boutons :
+   deux tapes rapides sur un libellé, c'est aussi un mot surligné et une
+   bulle « Copier » qui s'invite par-dessus le tableau de bord. */
+dialog.panneau { touch-action: manipulation; }
+
+/* Redit sur les cibles elles-mêmes, et pas seulement sur le body :
+   touch-action ne s'hérite pas, c'est l'élément touché et ses parents
+   que le navigateur regarde. La règle du body suffit en principe, et
+   couvre le fond entre les boutons ; celle-ci met la valeur là où le
+   doigt tombe, là où aucune lecture de la règle ne peut la manquer. */
+button, a, .segments label {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 
 /* Un seul anneau de focus pour toute l'application, bien visible : le
    manipulateur, les commandes et le plan doivent rester atteignables au
@@ -1014,7 +1050,11 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
   background: var(--fond);
   color: var(--ui-texte);
   font: inherit;
-  font-size: 15px;
+  /* Seize pixels, et pas quinze : en dessous de seize, un iPhone zoome
+     sur le champ dès qu'on y pose le doigt, et ne redézoome jamais
+     seul. C'est l'autre zoom intempestif de l'éditeur, cousin du double
+     tape, et il n'a qu'une parade — écrire assez grand. */
+  font-size: 16px;
 }
 .champ:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 1px; }
 .champ.court { flex: 0 0 72px; text-align: center; }
