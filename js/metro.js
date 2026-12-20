@@ -236,8 +236,7 @@
     jaune: { bande: [232, 219, 158], filet: [243, 235, 201] }
   };
 
-  /* Le feu, son halo, et la vitre : la même teinte décline les trois,
-     sinon les feux ont une couleur et la rame une autre.
+  /* Seuls les feux et leurs halos reprennent la teinte de signalisation.
 
      Le CŒUR du feu est teinté, et c'est la correction qui compte : un
      cœur blanc cerné d'un halo coloré se lit comme une lampe blanche de
@@ -247,8 +246,8 @@
      teintés plus franchement, ils ne se confondent plus avec le jaune
      des lampes de service du tunnel. */
   var TEINTES = [
-    { feu: '#7FCCFF', halo: '58,172,255', vitre: '198,230,255' },
-    { feu: '#EE8CFF', halo: '222,94,255', vitre: '240,208,255' }
+    { feu: '#7FCCFF', halo: '58,172,255' },
+    { feu: '#EE8CFF', halo: '222,94,255' }
   ];
 
   /* Le découpage d'un flanc de voiture, en fractions de sa longueur :
@@ -2195,8 +2194,7 @@
       dessinerVoie(c, dMin, dMax);
       dessinerAnneaux(c, dMin, dMax);
       dessinerCables(c, dMin, dMax);
-      dessinerPK(c, dMin, dMax);
-      dessinerSecours(c, dMin, dMax);
+      dessinerReperesTunnel(c, dMin, dMax);
       dessinerLimitation(c, dMin, dMax);
       dessinerLampes(c, dMin, dMax);
       dessinerPoussiere(c, dMin, dMax);
@@ -3291,7 +3289,14 @@
       ajouter('plan',-53); ajouter('tickets',-29);
       ajouter(s>0 ? 'tickets' : 'plan',4.3);
       [-66,-39,-9,13.4].forEach(function (z) { ajouter('voyageur',z); });
-      return objets.sort(function (p,q) { return q.z-p.z; });
+      // La plaque peut dépasser le centre du pilier en profondeur.
+      // Peindre toute la paroi avant les objets qui se trouvent devant.
+      function mural(o) {
+        return o.type === 'nom' || o.type === 'affiche' || o.type === 'sortie';
+      }
+      return objets.sort(function (p,q) {
+        return Number(mural(q))-Number(mural(p)) || q.z-p.z;
+      });
     }
 
     function habillerQuai(c, a, s, debut, fin) {
@@ -3382,7 +3387,7 @@
       var publicVisible = Reglages.courant().voyageurs;
       for (var im = 0; im < meubles.length; im++) {
         var mb = meubles[im], distance = mb.z - x;
-        if (distance < PRES) break;
+        if (distance < PRES) continue;
         if (distance > portee) continue;
         var cote = px(bord,distance);
         if (s > 0 ? cote > L : cote < 0) continue;
@@ -3490,7 +3495,7 @@
        qu'on en voit en vrai. */
     // Le nez est dans un seul plan. Dessin en mètres à partir du rail,
     // avec un seul changement de repère pour toutes les pièces de façade.
-    function nezRame(c, axe, d, lv, liv, t) {
+    function nezRame(c, axe, d, lv, liv) {
       var e = f / d, l = Math.max(0.26, lv);
       c.save();
       c.translate(px(axe, d), py(0, d));
@@ -3518,9 +3523,9 @@
       piece(-LARG_RAME,HAUT_RAME,LARG_RAME*2,HAUT_RAME-BAS_RAME,0.3,coque);
       piece(-1.22,2.99,2.44,1.46,0.28,'#0b1521');
       var verre = c.createLinearGradient(0,-2.61,0,-1.69);
-      verre.addColorStop(0,gris(73,98,124,l));
-      verre.addColorStop(0.74,'#17293b');
-      verre.addColorStop(1,'#0b1722');
+      verre.addColorStop(0,gris(91,95,96,l));
+      verre.addColorStop(0.74,'#25292a');
+      verre.addColorStop(1,'#141617');
       piece(-1.08,2.57,2.16,0.86,0.15,verre);
       piece(-1.29,1.49,2.58,0.4,0.04,gris(liv.filet[0],liv.filet[1],liv.filet[2],l));
       piece(-1.3,1.45,2.6,0.32,0,gris(liv.bande[0],liv.bande[1],liv.bande[2],l));
@@ -3548,7 +3553,7 @@
           c.beginPath();
           c.moveTo(0.13,-2.55); c.lineTo(0.54,-2.55);
           c.lineTo(0.94,-1.74); c.lineTo(0.68,-1.74);
-          c.fillStyle = 'rgba(' + t.vitre + ',.12)';
+          c.fillStyle = 'rgba(255,255,255,.12)';
           c.fill();
           c.beginPath();
           c.moveTo(0.22,-1.72); c.lineTo(0.71,-2.04);
@@ -3564,14 +3569,14 @@
     }
 
     // L'éclat suit le nez, y compris au freinage. Aucun cycle d'animation.
-    function refletRails(c, axe, d, t) {
+    function refletRails(c, axe, d) {
       var proche = Math.max(PRES, d - 15);
       c.save();
       c.globalAlpha *= Math.min(1, (52-d)/22);
       var g = c.createLinearGradient(0,py(0.17,proche),0,py(0.17,d));
-      g.addColorStop(0,'rgba(' + t.halo + ',0)');
-      g.addColorStop(0.78,'rgba(' + t.halo + ',.52)');
-      g.addColorStop(1,'rgba(' + t.vitre + ',.69)');
+      g.addColorStop(0,'rgba(200,201,198,0)');
+      g.addColorStop(0.78,'rgba(200,201,198,.52)');
+      g.addColorStop(1,'rgba(238,237,230,.69)');
       for (var s = -1; s <= 1; s += 2) {
         var rail = axe + s*VOIE;
         ruban(c,rail-.042,.17,rail+.042,.17,proche,d,g,5);
@@ -3591,7 +3596,7 @@
 
       /* À quai, elle est éclairée par la station et non par nous. */
       if (!reduit && dN > PRES && dN < 52 &&
-          !horsCouloirLarge(px(axe-.86,dN),px(axe+.86,dN),dN)) refletRails(c,axe,dN,t);
+          !horsCouloirLarge(px(axe-.86,dN),px(axe+.86,dN),dN)) refletRails(c,axe,dN);
       function eclat(d, z) {
         return Math.max(0.09, lumiere(d, quaiA(z) ? 1 : 0));
       }
@@ -3608,8 +3613,8 @@
          baies. Les vitres des portes closes s'éclairent aussi, un peu
          moins — elles sont teintées, dans une rame comme dans l'autre. */
       var aQuai = croise.pause > 0.8;
-      var vitre = 'rgba(' + t.vitre + ',' + (aQuai ? '.98' : '.90') + ')';
-      var vitrePorte = 'rgba(' + t.vitre + ',' + (aQuai ? '.76' : '.62') + ')';
+      var vitre = aQuai ? '#eeede4' : '#cfcec6';
+      var vitrePorte = aQuai ? '#bcbcb7' : '#999b99';
 
       for (var k = VOITURES - 1; k >= 0; k--) {
         var z0 = croise.z + k * LONG_VOITURE;
@@ -3667,7 +3672,7 @@
           quadFlanc(c, Xf, 1.62, 2.44, zv1, zv2, vitre);
           if (detail && zv2 > PRES) {
             var montant = (zv1+zv2)/2;
-            quadFlanc(c, Xf, 1.62, 1.82, zv1, zv2, 'rgba(26,49,71,.56)');
+            quadFlanc(c, Xf, 1.62, 1.82, zv1, zv2, 'rgba(44,47,46,.56)');
             quadFlanc(c, Xf, 2.32, 2.39, zv1, zv2, 'rgba(255,255,242,.74)');
             quadFlanc(c, Xf, 1.62, 2.44, montant-.047, montant+.047, '#344352');
           }
@@ -3746,7 +3751,7 @@
       if (dN <= .6) return;
       c.save();
       if (ouvrirVue(c,dN)) {
-        if (dN > PRES) nezRame(c, axe, dN, eclat(dN,croise.z), liv, t);
+        if (dN > PRES) nezRame(c, axe, dN, eclat(dN,croise.z), liv);
         feuxCroisement(c,dN,t,reduit);
       }
       c.restore();
@@ -4083,120 +4088,116 @@
 
        De loin en loin, dans le piédroit de droite : un vantail, son
        encadrement, sa barre anti-panique, et au-dessus le bloc vert qui
-       l'annonce. Trois cent dix mètres entre deux, et le nombre n'est
-       pas rond à dessein — avec un multiple de cent, chaque porte serait
-       tombée sur un point kilométrique et les deux se seraient
-       empilés.
-
-       « Parfois » voulait dire cela : assez rare pour qu'on la remarque,
-       assez régulière pour qu'on finisse par les attendre. Entre deux
-       stations il y en a une ou deux, jamais plus.
-
-       Le bloc est éclairé de l'intérieur, donc sa couleur ne passe pas
-       par lumiere() : c'est toute la raison d'être d'un bloc de secours,
-       et c'est ce qui fait qu'on le voit bien avant la porte — exactement
-       comme dans un vrai tunnel, où le vert flotte dans le noir sans
-       qu'on distingue encore ce qu'il signale. */
+       l'annonce. Les portes sont espacées de 310 m. Tous les
+       3 100 m, décaler la porte de 10 m pour laisser libre le PK exact. */
     var PAS_SECOURS = 310;
 
-    function dessinerSecours(c, dMin, dMax) {
-      var z0 = Math.ceil((x + PRES) / PAS_SECOURS) * PAS_SECOURS;
-      for (var z = z0; z < x + portee; z += PAS_SECOURS) {
-        var d = z - x;
-        if (d < dMin || d >= dMax) continue;
-        if (d < 3 || quaiA(z)) continue;
-        if (horsCouloirLarge(px(XD - 0.66, d), px(XD, d), d)) continue;
-        if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
-        var l = Math.max(lumiere(d, 0), 0.08);
-
-        /* l'encadrement et le vantail, dans le plan du piédroit */
-        var Xp = XD-.14;
-        // Feuillure, dormant, joints et seuil en acier.
-        plaque(c,XD,.02,2.29,d,.74,gris(20,25,32,l),l);
-        plaque(c,Xp,.06,2.24,d,.65,gris(143,157,164,l),l);
-        plaque(c,Xp,.10,2.19,d,.59,gris(22,32,41,l),l);
-        plaque(c,Xp,.14,2.14,d,.54,gris(60,79,85,l),l);
-        if (d<28) {
-          face(c,[[XD,.02,d-.74],[Xp,.06,d-.65],[Xp,2.24,d-.65],[XD,2.29,d-.74]],gris(72,86,99,l));
-          plaque(c,Xp,.16,.41,d,.52,gris(105,119,124,l),l);
-          plaque(c,Xp,1.34,1.96,d,.28,gris(157,171,172,l),l);
-          plaque(c,Xp,1.39,1.91,d,.22,gris(21,40,47,l),l);
-          plaque(c,Xp,1.72,1.9,d,.21,gris(51,99,102,l),l);
-          plaque(c,Xp,.96,1.14,d,.47,gris(26,35,43,l),l);
-          plaque(c,Xp-.05,1.04,1.12,d,.43,gris(237,188,82,l),l);
-          for (var i=0;i<3;i++) plaque(c,Xp-.02,.35+i*.72,.51+i*.72,d-.55,.046,gris(193,204,210,l),l);
-          face(c,[[XD,.05,d-.74],[XD-.41,.05,d-.74],[XD-.41,.05,d+.74],[XD,.05,d+.74]],gris(116,128,140,l));
+    function dessinerReperesTunnel(c, dMin, dMax) {
+      // Fusion des deux séries du fond vers la cabine, sans tableau par image.
+      var fin = x + Math.min(portee, dMax);
+      var debut = x + Math.max(PRES, dMin);
+      var pk = (Math.ceil(fin / PAS_PK)-1)*PAS_PK;
+      var porte = (Math.ceil(fin / PAS_SECOURS)-1)*PAS_SECOURS;
+      while (pk >= debut || porte+10 >= debut) {
+        if (pk > porte) {
+          dessinerPK(c, pk, pk-x);
+          pk -= PAS_PK;
+        } else {
+          var z = porte % PAS_PK === 0 ? porte+10 : porte;
+          if (z >= debut && z < fin) dessinerSecours(c, z, z-x);
+          porte -= PAS_SECOURS;
         }
-
-        var Xb = XD - 0.22, Yb = 2.44;
-        var sxb = px(Xb, d), syb = py(Yb, d);
-        var rb = Math.max(2.2, (f / d) * 0.42);
-        var hg = c.createRadialGradient(sxb, syb, 0, sxb, syb, rb);
-        hg.addColorStop(0, 'rgba(52,224,126,.52)');
-        hg.addColorStop(0.35, 'rgba(46,200,112,.22)');
-        hg.addColorStop(1, 'rgba(40,180,100,0)');
-        c.fillStyle = hg;
-        c.beginPath(); c.arc(sxb, syb, rb, 0, 6.2832); c.fill();
-
-        face(c, [[Xb - 0.48, Yb - 0.25, d], [Xb + 0.48, Yb - 0.25, d],
-                 [Xb + 0.48, Yb + 0.25, d], [Xb - 0.48, Yb + 0.25, d]],
-             'rgba(8,24,16,.95)');
-        face(c, [[Xb - 0.44, Yb - 0.21, d], [Xb + 0.44, Yb - 0.21, d],
-                 [Xb + 0.44, Yb + 0.21, d], [Xb - 0.44, Yb + 0.21, d]],
-             VERT_SORTIE);
-        /* La flèche : un fût et une pointe. Deux formes, et le signe se
-           lit encore à dix pixels de large — ce qu'aucun pictogramme de
-           personnage ne ferait. */
-        face(c, [[Xb - 0.28, Yb - 0.055, d], [Xb + 0.05, Yb - 0.055, d],
-                 [Xb + 0.05, Yb + 0.055, d], [Xb - 0.28, Yb + 0.055, d]],
-             'rgba(255,255,255,.95)');
-        c.fillStyle = 'rgba(255,255,255,.95)';
-        c.beginPath();
-        c.moveTo(px(Xb + 0.03, d), py(Yb + 0.18, d));
-        c.lineTo(px(Xb + 0.30, d), py(Yb, d));
-        c.lineTo(px(Xb + 0.03, d), py(Yb - 0.18, d));
-        c.closePath();
-        c.fill();
       }
     }
 
-    function dessinerPK(c, dMin, dMax) {
-      var z0 = Math.ceil((x + PRES) / PAS_PK) * PAS_PK;
-      for (var z = z0; z < x + portee; z += PAS_PK) {
-        var d = z - x;
-        if (d < dMin || d >= dMax) continue;
-        if (d < 3.5 || quaiA(z)) continue;
-        if (horsCouloirLarge(px(XD - 0.68, d), px(XD, d), d)) continue;
-        /* Ni au-delà de la bouche d'une station en vue : la plaque est
-           sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
-           poserait sinon par-dessus le quai, à travers le mur. */
-        if (aVue && z > aVue.pos - DEPART_QUAI - 3) continue;
-        var l = Math.max(lumiere(d, 0), 0.10);
+    function dessinerSecours(c, z, d) {
+      if (d < 3 || quaiA(z)) return;
+      if (horsCouloirLarge(px(XD - 0.66, d), px(XD, d), d)) return;
+      if (aVue && z > aVue.pos - DEPART_QUAI - 3) return;
+      var l = Math.max(lumiere(d, 0), 0.08);
 
-        /* De face, elle aussi, et pour la même raison que le repère :
-           dans le plan du piédroit, une plaque est vue en fuite et son
-           chiffre s'écrase. Elle avance de trente centimètres sur la
-           paroi — assez pour se tourner vers nous, pas assez pour
-           empiéter sur quoi que ce soit : le gabarit de la rame
-           s'arrête un mètre plus loin.
+      /* l'encadrement et le vantail, dans le plan du piédroit */
+      var Xp = XD-.14;
+      // Feuillure, dormant, joints et seuil en acier.
+      plaque(c,XD,.02,2.29,d,.74,gris(20,25,32,l),l);
+      plaque(c,Xp,.06,2.24,d,.65,gris(143,157,164,l),l);
+      plaque(c,Xp,.10,2.19,d,.59,gris(22,32,41,l),l);
+      plaque(c,Xp,.14,2.14,d,.54,gris(60,79,85,l),l);
+      if (d<28) {
+        face(c,[[XD,.02,d-.74],[Xp,.06,d-.65],[Xp,2.24,d-.65],[XD,2.29,d-.74]],gris(72,86,99,l));
+        plaque(c,Xp,.16,.41,d,.52,gris(105,119,124,l),l);
+        plaque(c,Xp,1.34,1.96,d,.28,gris(157,171,172,l),l);
+        plaque(c,Xp,1.39,1.91,d,.22,gris(21,40,47,l),l);
+        plaque(c,Xp,1.72,1.9,d,.21,gris(51,99,102,l),l);
+        plaque(c,Xp,.96,1.14,d,.47,gris(26,35,43,l),l);
+        plaque(c,Xp-.05,1.04,1.12,d,.43,gris(237,188,82,l),l);
+        for (var i=0;i<3;i++) plaque(c,Xp-.02,.35+i*.72,.51+i*.72,d-.55,.046,gris(193,204,210,l),l);
+        face(c,[[XD,.05,d-.74],[XD-.41,.05,d-.74],[XD-.41,.05,d+.74],[XD,.05,d+.74]],gris(116,128,140,l));
+      }
 
-           Une console la relie au mur. Sans elle, la plaque flotte, et
-           une plaque qui flotte est pire qu'une plaque illisible. */
-        var Xpk = XD - .49;
-        var clair = Math.max(.55,l);
-        plaque(c,Xpk,1.68,1.93,d+.14,.14,gris(88,97,105,l),l);
-        plaqueFace(c,Xpk,1.49,2.28,d,.445,gris(68,79,93,clair),1);
-        plaqueFace(c,Xpk,1.53,2.25,d,.415,gris(206,216,222,clair),1);
-        plaqueFace(c,Xpk,1.57,2.02,d,.38,'#101d2c',1);
-        plaqueFace(c,Xpk,2.02,2.22,d,.38,gris(245,198,103,clair),1);
-        texteFace(c,'PK',Xpk,2.12,d,.18,'#152131');
-        texteFace(c,(z/1000).toFixed(1).replace('.',','),Xpk,1.79,d,H_PK,gris(245,249,250,clair));
-        if (d<18) {
-          for (var q=-1;q<=1;q+=2) {
-            plaqueFace(c,Xpk+q*.31,2.087,2.143,d,.028,'#485360',1);
-          }
+      var Xb = XD - 0.22, Yb = 2.44;
+      var sxb = px(Xb, d), syb = py(Yb, d);
+      var rb = Math.max(2.2, (f / d) * 0.42);
+      var hg = c.createRadialGradient(sxb, syb, 0, sxb, syb, rb);
+      hg.addColorStop(0, 'rgba(52,224,126,.52)');
+      hg.addColorStop(0.35, 'rgba(46,200,112,.22)');
+      hg.addColorStop(1, 'rgba(40,180,100,0)');
+      c.fillStyle = hg;
+      c.beginPath(); c.arc(sxb, syb, rb, 0, 6.2832); c.fill();
+
+      face(c, [[Xb - 0.48, Yb - 0.25, d], [Xb + 0.48, Yb - 0.25, d],
+               [Xb + 0.48, Yb + 0.25, d], [Xb - 0.48, Yb + 0.25, d]],
+           'rgba(8,24,16,.95)');
+      face(c, [[Xb - 0.44, Yb - 0.21, d], [Xb + 0.44, Yb - 0.21, d],
+               [Xb + 0.44, Yb + 0.21, d], [Xb - 0.44, Yb + 0.21, d]],
+           VERT_SORTIE);
+      /* La flèche : un fût et une pointe. Deux formes, et le signe se
+         lit encore à dix pixels de large — ce qu'aucun pictogramme de
+         personnage ne ferait. */
+      face(c, [[Xb - 0.28, Yb - 0.055, d], [Xb + 0.05, Yb - 0.055, d],
+               [Xb + 0.05, Yb + 0.055, d], [Xb - 0.28, Yb + 0.055, d]],
+           'rgba(255,255,255,.95)');
+      c.fillStyle = 'rgba(255,255,255,.95)';
+      c.beginPath();
+      c.moveTo(px(Xb + 0.03, d), py(Yb + 0.18, d));
+      c.lineTo(px(Xb + 0.30, d), py(Yb, d));
+      c.lineTo(px(Xb + 0.03, d), py(Yb - 0.18, d));
+      c.closePath();
+      c.fill();
+    }
+
+    function dessinerPK(c, z, d) {
+      if (d < 3.5 || quaiA(z)) return;
+      if (horsCouloirLarge(px(XD - 0.68, d), px(XD, d), d)) return;
+      /* Ni au-delà de la bouche d'une station en vue : la plaque est
+         sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
+         poserait sinon par-dessus le quai, à travers le mur. */
+      if (aVue && z > aVue.pos - DEPART_QUAI - 3) return;
+      var l = Math.max(lumiere(d, 0), 0.10);
+
+      /* De face, elle aussi, et pour la même raison que le repère :
+         dans le plan du piédroit, une plaque est vue en fuite et son
+         chiffre s'écrase. Elle avance de trente centimètres sur la
+         paroi — assez pour se tourner vers nous, pas assez pour
+         empiéter sur quoi que ce soit : le gabarit de la rame
+         s'arrête un mètre plus loin.
+
+         Une console la relie au mur. Sans elle, la plaque flotte, et
+         une plaque qui flotte est pire qu'une plaque illisible. */
+      // Plaque sous la ligne de vue, flèche au-dessus, même en courbe.
+      var Xpk = XD - .49;
+      var clair = Math.max(.55,l);
+      plaque(c,Xpk,1.340,1.590,d+.14,.14,gris(88,97,105,l),l);
+      plaqueFace(c,Xpk,1.150,1.940,d,.445,gris(68,79,93,clair),1);
+      plaqueFace(c,Xpk,1.190,1.910,d,.415,gris(206,216,222,clair),1);
+      plaqueFace(c,Xpk,1.230,1.680,d,.38,'#101d2c',1);
+      plaqueFace(c,Xpk,1.680,1.880,d,.38,gris(245,198,103,clair),1);
+      texteFace(c,'PK',Xpk,1.780,d,.18,'#152131');
+      texteFace(c,(z/1000).toFixed(1).replace('.',','),Xpk,1.450,d,H_PK,gris(245,249,250,clair));
+      if (d<18) {
+        for (var q=-1;q<=1;q+=2) {
+          plaqueFace(c,Xpk+q*.31,1.747,1.803,d,.028,'#485360',1);
         }
-
       }
     }
 
@@ -4537,7 +4538,7 @@
       var d = croise.z - x;
       var a = borne((18 - d) / 17,0,1) * borne((d + LONG_RAME) / 14,0,1);
       if (!a || (d > PRES && horsCouloirLarge(px(-ENTREVOIE-.86,d),px(-ENTREVOIE+.86,d),d))) return;
-      var rgb = TEINTES[croise.teinte].halo;
+      var rgb = '226,225,218';
       var g = c.createLinearGradient(0,0,L*0.22,0);
       g.addColorStop(0,'rgba(' + rgb + ',' + (0.32*a) + ')');
       g.addColorStop(0.35,'rgba(' + rgb + ',' + (0.085*a) + ')');
