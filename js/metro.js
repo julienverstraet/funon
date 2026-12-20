@@ -802,7 +802,9 @@
        Le trajet
        ================================================================ */
 
-    function construireTrajet(idxLigne, depart, destination) {
+    function construireTrajet(idxLigne, depart, destination, liste, numero) {
+      parcours = liste || [{l:idxLigne,a:depart,b:destination}];
+      etape = numero || 0;
       var l = Reseau.ligne(idxLigne);
       var sens = destination >= depart ? 1 : -1;
       ligneIdx = idxLigne;
@@ -873,7 +875,9 @@
     /* Repartir dans l'autre sens : ce que fait une rame à son terminus,
        et le prolongement naturel d'un trajet fini. */
     function repartirInverse() {
-      construireTrajet(ligneIdx, iDestination, iDepart);
+      suivre(parcours.slice(0,etape+1).reverse().map(function(t) {
+        return {l:t.l,a:t.b,b:t.a};
+      }),0);
     }
 
     /* Changer de ligne à une correspondance. C'est là que se trouve la
@@ -1335,7 +1339,8 @@
              — ce qui arrive dès qu'on passe à une autre fenêtre pendant
              que la rame s'immobilise. C'est exactement l'annonce qu'il ne
              faut pas perdre. */
-          if (terminus) Voix.terminus(ici.nom);
+          if (terminus && parcours[etape+1]) Voix.dire(ici.nom+'. Correspondance. '+direction(parcours[etape+1])+'.');
+          else if (terminus) Voix.terminus(ici.nom);
           else Voix.arrivee(ici.nom, ici.corresp);
           majChoix();
           majPlanTexte(true);
@@ -1385,7 +1390,8 @@
              le quai desservi, pas pendant. */
           if (terminus && (desserte === 'faite' || desserte === 'sautee') &&
               attente > ATTENTE_TERMINUS && portes === 'fermees') {
-            repartirInverse();
+            if (parcours[etape+1]) continuerTrajet();
+            else repartirInverse();
             return;
           }
         }
@@ -1606,10 +1612,18 @@
       /* Au terminus, et seulement là : repartir dans l'autre sens. */
       var suite = document.createDocumentFragment();
       if (terminus && iQuai >= 0 && arrets.length > 1) {
+        if (parcours[etape+1]) {
+          var suiteBtn = document.createElement('button');
+          suiteBtn.type = 'button';
+          suiteBtn.className = 'btn petit marque';
+          suiteBtn.textContent = 'Continuer · '+direction(parcours[etape+1]);
+          suiteBtn.onclick = continuerTrajet;
+          suite.appendChild(suiteBtn);
+        }
         var inv = document.createElement('button');
         inv.type = 'button';
-        inv.className = 'btn petit marque';
-        inv.textContent = 'Repartir vers ' + arrets[0].nom;
+        inv.className = parcours[etape+1] ? 'btn petit' : 'btn petit marque';
+        inv.textContent = 'Retour vers ' + Reseau.ligne(parcours[0].l).stations[parcours[0].a];
         inv.addEventListener('click', repartirInverse);
         suite.appendChild(inv);
       }
@@ -1617,7 +1631,7 @@
       /* À une correspondance, à l'arrêt : changer de ligne. Chaque
          bouton dit la ligne ET sa destination, comme un quai. */
       var a = arrets[iQuai];
-      if (iQuai >= 0 && a && a.corresp.length) {
+      if (iQuai >= 0 && a && a.corresp.length && !(terminus && parcours[etape+1])) {
         a.corresp.forEach(function (c) {
           var ici = c.ligne.stations.indexOf(a.nom);
           [false, true].forEach(function (versFin) {
@@ -1707,6 +1721,13 @@
           : motReste(arrets.length - cible) + ' avant ' + fin.nom;
       }
 
+      var apres = parcours[etape+1];
+      if (apres && terminus && iQuai>=0) {
+        etiquette = 'Correspondance';
+        sous = (mode==='promenade'?'Puis ':'Continuer · ')+direction(apres);
+      } else if (apres && iQuai<0 && cible===arrets.length-1) {
+        sous = 'Correspondance · '+direction(apres);
+      }
       var phrase = etiquette + '|' + station + '|' + sous;
       if (!force && phrase === dernierePhrase) return;
       dernierePhrase = phrase;
@@ -1726,83 +1747,200 @@
        Le choix du trajet
        ================================================================ */
 
-    var trajetLigne = 0, trajetDepart = 0, trajetBut = -1;
+    // Le trajet complet est découpé en parcours que le moteur sait conduire.
+    var parcours = [], etape = 0, choix = [], vuePlan = true;
+    function suivre(liste, numero) {
+      var t = liste[numero];
+      construireTrajet(t.l, t.a, t.b, liste, numero);
+    }
+    function continuerTrajet() {
+      if (terminus && parcours[etape+1]) suivre(parcours, etape+1);
+    }
+    function direction(t) {
+      var l = Reseau.ligne(t.l);
+      return 'ligne ' + l.lettre + ' vers ' + l.stations[t.b];
+    }
+
+    // Un état par station et ligne d'arrivée. À nombre d'arrêts égal,
+    // privilégier le chemin qui impose le moins de changements.
+    function calculerTrajet(lignes, debut, fin) {
+      if (!debut || !fin || debut === fin) return [];
+      var file = [{nom:debut, l:-1, chemin:[], cout:0}], vus = new Set();
+      while (file.length) {
+        file.sort(function (a,b) { return b.cout-a.cout; });
+        var ici = file.pop(), cle = ici.l + '/' + ici.nom;
+        if (ici.nom === fin) return ici.chemin;
+        if (vus.has(cle)) continue;
+        vus.add(cle);
+        lignes.forEach(function (ligne,l) {
+          var a = ligne.stations.indexOf(ici.nom);
+          if (a < 0) return;
+          [a-1,a+1].forEach(function (b) {
+            var nom = ligne.stations[b];
+            if (!nom || vus.has(l+'/'+nom)) return;
+            var chemin = ici.chemin.slice();
+            var origine = l===ici.l ? chemin.pop().a : a;
+            chemin.push({l:l,a:origine,b:b});
+            file.push({nom:nom,l:l,chemin:chemin,cout:ici.cout+256+(l===ici.l?0:1)});
+          });
+        });
+      }
+      return [];
+    }
 
     function ouvrirTrajet() {
       if (global.App) App.pause(true);
-      trajetLigne = ligneIdx;
-      /* On propose de repartir d'où l'on est : la station à quai si la
-         rame y est, sinon celle vers laquelle elle roule. */
-      var ici = arrets[iQuai >= 0 ? iQuai : cible];
-      trajetDepart = ici ? ici.index : 0;
-      trajetBut = iDestination === trajetDepart ? iDepart : iDestination;
-      if (trajetBut === trajetDepart) trajetBut = trajetDepart ? 0 : Reseau.ligne(trajetLigne).stations.length-1;
-      var panneau = document.getElementById('panneau-trajet');
-      var lignes = document.getElementById('trajet-lignes');
-      var depart = document.getElementById('trajet-departs');
-      var arrivee = document.getElementById('trajet-buts');
-      var bilan = document.getElementById('trajet-bilan');
-
-      function afficher() {
-        var stations = Reseau.ligne(trajetLigne).stations;
-        depart.value = trajetDepart;
-        arrivee.value = trajetBut;
-        var n = Math.abs(trajetBut-trajetDepart);
-        bilan.textContent = (n === 1 ? '1 arrêt' : n+' arrêts') + ' · Direction ' +
-          stations[trajetBut > trajetDepart ? stations.length-1 : 0];
-      }
-      function charger() {
-        var stations = Reseau.ligne(trajetLigne).stations;
-        for (var k=0;k<lignes.children.length;k++)
-          lignes.children[k].setAttribute('aria-pressed',String(k===trajetLigne));
-        depart.textContent = arrivee.textContent = '';
-        stations.forEach(function (nom,i) {
-          depart.add(new Option(nom,i));
-          arrivee.add(new Option(nom,i));
+      var el = function (id) { return document.getElementById(id); };
+      var panneau = el('panneau-trajet'), carte = el('carte-metro');
+      var lignes = Reseau.lignes(), noms = [], boutons = [], traits = [];
+      var points = ['', ''], ciblePoint = 0;
+      var champs = [el('trajet-departs'),el('trajet-buts')];
+      var touches = [el('point-depart'),el('point-but')];
+      var indices = lignes.map(function (l) {
+        return l.stations.map(function (n) {
+          if (!noms.includes(n)) noms.push(n);
+          return noms.indexOf(n);
         });
-        afficher();
-      }
-      lignes.textContent = '';
-      Reseau.lignes().forEach(function (ligne,i) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'choix-item';
-        b.appendChild(Reseau.pastille(ligne));
-        var nom = document.createElement('span');
-        nom.textContent = ligne.nom;
-        b.appendChild(nom);
-        b.onclick = function () {
-          if (trajetLigne === i) return;
-          var ici = Reseau.ligne(trajetLigne).stations[trajetDepart];
-          trajetLigne = i;
-          trajetDepart = Math.max(0,ligne.stations.indexOf(ici));
-          var fin = ligne.stations.length-1;
-          trajetBut = trajetDepart === fin ? 0 : fin;
-          charger();
-        };
-        lignes.appendChild(b);
       });
-      function inverser() {
-        var tmp = trajetDepart; trajetDepart = trajetBut; trajetBut = tmp;
+      // Le tracé dépend des correspondances et de l'ordre des arrêts,
+      // jamais de leur nom. Un réseau remanié a un schéma par ligne.
+      var standard = noms.every(function(n){return n.length<=20;}) && JSON.stringify(indices)==='[[0,1,2,3,4,5,6,7],[8,9,2,10,11,12,13,14],[15,16,3,11,17,18,19]]';
+      var xy=[[6,32],[6,84],[6,155],[6,336],[6,401],[6,453],[6,505],[6,557],[54,32],[54,84],[54,221],[54,336],[54,401],[54,453],[54,505],[11,221],[11,273],[84,604],[50,604],[16,604]];
+      var coudes={'9,2':[[54,117],[17,117]],'2,10':[[16,187],[54,187]],'16,3':[[11,310]],'11,17':[[97,336],[97,568]]};
+      function noeud(type,hote,classe,texte) {
+        var b=document.createElement(type);
+        b.className=classe;
+        if (texte) b.textContent=texte;
+        if (type==='button') b.type='button';
+        hote.appendChild(b);
+        return b;
+      }
+      function station(hote,id,l,k) {
+        var nom=noms[id], b=noeud('button',hote,'arret-plan');
+        var lignesIci=lignes.filter(function (r) { return r.stations.includes(nom); });
+        var rond=noeud('span',b,'rond-plan');
+        rond.setAttribute('aria-hidden','true');
+        b.style.setProperty('--ligne',lignes[l].couleur);
+        noeud('span',b,'nom-plan',nom);
+        if (lignesIci.length>1) {
+          b.classList.add('jonction');
+          if (!standard) lignesIci.forEach(function (r) {if (r!==lignes[l]) b.appendChild(Reseau.pastille(r));});
+        }
+        if (standard) {
+          b.style.left=xy[id][0]+'%'; b.style.top=xy[id][1]+'px';
+          if (id>=17) b.classList.add('bas-plan');
+          if (id===3 || id===11) b.classList.add('sous-trait');
+          if (id===15 || id===16) b.style.width='42%';
+        }
+        b.onclick=function () {
+          choisir(ciblePoint,nom);
+          b.scrollIntoView({block:'nearest',inline:'nearest'});
+        };
+        boutons.push({b:b,r:rond,nom:nom,l:l,k:k,lettres:lignesIci.map(function(r){return r.lettre;}).join(' et ')});
+      }
+      function tracer() {
+        carte.textContent='';
+        carte.className=standard?'schema':'schema-lignes';
+        var svg, legende=el('legende-plan');
+        legende.textContent='';
+        if (standard) {
+          svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+          svg.setAttribute('viewBox','0 0 100 662');
+          svg.setAttribute('preserveAspectRatio','none');
+          svg.setAttribute('aria-hidden','true'); carte.appendChild(svg);
+        }
+        var places=new Set();
+        lignes.forEach(function (ligne,l) {
+          var h=standard?carte:noeud('section',carte,'branche');
+          var titre=noeud(standard?'span':'h3',standard?legende:h,'titre-ligne');
+          titre.appendChild(Reseau.pastille(ligne));
+          titre.appendChild(document.createTextNode(ligne.nom));
+          indices[l].forEach(function (id,k) {
+            if (standard && k) {
+              var u=indices[l][k-1], pts=[xy[u]].concat(coudes[[u,id]]||[],[xy[id]]);
+              var p=document.createElementNS(svg.namespaceURI,'polyline');
+              p.setAttribute('points',pts.join(' ')); p.setAttribute('stroke',ligne.couleur);
+              p.setAttribute('vector-effect','non-scaling-stroke'); svg.appendChild(p);
+              traits.push({p:p,l:l,k:k});
+            }
+            if (!standard || !places.has(id)) station(h,id,l,k);
+            places.add(id);
+          });
+        });
+      }
+      function afficher() {
+        choix=calculerTrajet(lignes,points[0],points[1]);
+        var actifs=new Set(), sections=new Set(), n=0;
+        choix.forEach(function(t) {
+          for (var k=Math.min(t.a,t.b);k<=Math.max(t.a,t.b);k++) {
+            actifs.add(lignes[t.l].stations[k]);
+            if (k>Math.min(t.a,t.b)) {sections.add(t.l+'/'+k);n++;}
+          }
+        });
+        touches.forEach(function(b,i) {
+          b.lastElementChild.textContent=points[i]||'Choisir';
+          b.setAttribute('aria-pressed',String(i===ciblePoint));
+          champs[i].value=points[i];
+        });
+        boutons.forEach(function(o) {
+          var i=points.indexOf(o.nom);
+          o.r.textContent=i<0?'':i?'A':'D';
+          o.b.classList.toggle('via',standard?actifs.has(o.nom):sections.has(o.l+'/'+o.k)||sections.has(o.l+'/'+(o.k+1)));
+          o.b.setAttribute('aria-pressed',String(i>=0));
+          o.b.setAttribute('aria-label',o.nom+(i<0?'':i?', arrivée':', départ')+', ligne '+o.lettres);
+        });
+        traits.forEach(function(t) {
+          var on=sections.has(t.l+'/'+t.k);
+          t.p.style.opacity=!n||on?'1':'.2';
+          t.p.style.strokeWidth=on?'8px':'5px';
+        });
+        el('btn-partir').disabled=!n;
+        el('inverser-trajet').disabled=!points[0]&&!points[1];
+        var bilan=el('trajet-bilan');
+        bilan.scrollTop=0;
+        bilan.textContent=n?n+(n===1?' arrêt':' arrêts')+' · '+(choix.length===1?'Direct':'Changement à '+choix.slice(1).map(function(t){return lignes[t.l].stations[t.a];}).join(', ')):
+          points[0]&&points[1]?'Aucun trajet entre ces stations.':ciblePoint?'Choisis ton arrivée':'Choisis ton départ';
+        if (n) noeud('span',bilan,'etapes-plan',choix.map(direction).join(' → '));
+      }
+      function choisir(i,nom) {
+        if (nom && nom===points[1-i]) {
+          if (points[i]) { afficher(); return; }
+          el('trajet-bilan').textContent='Choisis deux stations différentes.';
+          champs[i].value=points[i]; return;
+        }
+        points[i]=nom;
+        ciblePoint=!points[0]?0:1;
         afficher();
       }
-      document.getElementById('inverser-trajet').onclick = inverser;
-      depart.onchange = function () {
-        if (+depart.value === trajetBut) return inverser();
-        trajetDepart = +depart.value; afficher();
-      };
-      arrivee.onchange = function () {
-        if (+arrivee.value === trajetDepart) return inverser();
-        trajetBut = +arrivee.value; afficher();
-      };
-      charger();
+      function vue(plan) {
+        vuePlan=plan;
+        el('vue-plan').hidden=!plan;
+        el('vue-liste').hidden=plan;
+        el('btn-plan').setAttribute('aria-pressed',String(plan));
+        el('btn-liste').setAttribute('aria-pressed',String(!plan));
+        if (plan && !boutons.length) tracer();
+        afficher();
+        panneau.querySelector('.panneau-corps').scrollTop=0;
+      }
+      touches.forEach(function(b,i) {
+        b.onclick=function(){ciblePoint=i;afficher();};
+        var c=champs[i];
+        c.textContent=''; c.add(new Option('Choisir une station',''));
+        noms.slice().sort(function(a,b){return a.localeCompare(b,'fr');}).forEach(function(nom){c.add(new Option(nom,nom));});
+        c.onchange=function(){choisir(i,c.value);};
+      });
+      el('btn-plan').onclick=function(){vue(true);};
+      el('btn-liste').onclick=function(){vue(false);};
+      el('inverser-trajet').onclick=function(){points.reverse();ciblePoint=points[0]?1:0;afficher();};
+      el('btn-ici').onclick=function(){choisir(0,arrets[iQuai>=0?iQuai:cible].nom);};
+      el('btn-ici').textContent='Depuis '+arrets[iQuai>=0?iQuai:cible].nom;
+      vue(vuePlan);
       panneau.showModal();
-      panneau.querySelector('.panneau-corps').scrollTop = 0;
     }
 
     function partir() {
-      if (trajetBut < 0) return;
-      construireTrajet(trajetLigne, trajetDepart, trajetBut);
+      if (!choix.length) return;
+      suivre(choix,0);
       document.getElementById('panneau-trajet').close();
     }
 
@@ -2615,7 +2753,7 @@
 
     // Derrière l'encadrement, les marches se resserrent et les rampes
     // convergent. Toute la perspective est bornée par le mur du fond.
-    function acces(c, centre, bas, style, escalier, detail) {
+    function acces(c, centre, bas, style, escalier, detail, lateral) {
       c.save();
       c.translate(centre, bas);
       c.fillStyle = style.teinte;
@@ -2653,6 +2791,7 @@
         embleme(c,style,-1.63,-1.43,.22);
         embleme(c,style,1.63,-1.43,.22);
       }
+      if (lateral) { c.restore(); return; }
       c.fillStyle = '#105949'; c.fillRect(-1,-2.67,2,.42);
       if (detail) {
         c.scale(.01,.01); c.fillStyle = '#f4fff8'; c.textAlign = 'center';
@@ -3377,58 +3516,48 @@
       }
     }
 
-    /* ---- La sortie d'une station ----
-
-       Un trou sombre dans le carrelage, son encadrement, deux marches
-       devinées dans l'ombre, et le panneau vert qui l'annonce.
-
-       Le panneau est TOURNÉ VERS LA CABINE comme le repère, et il est
-       éclairé de l'intérieur : sa couleur ne passe donc pas par
-       lumiere(). C'est volontaire et c'est juste — un bloc de secours a
-       sa propre batterie, c'est même toute sa raison d'être, et il reste
-       aussi vert au fond d'un quai mal éclairé qu'à deux mètres. Dans
-       l'image, cela lui donne exactement le rôle qu'il a dans la vie :
-       on le voit avant de voir la porte. */
-    /* Le vert d'un bloc de secours, et il est franc à dessein : c'est
-       une couleur normalisée, la seule du tunnel qui veuille dire
-       quelque chose de précis, et la seule qu'on doive reconnaître sans
-       l'avoir cherchée. */
-    var VERT_SORTIE = '#25B763';
+    /* Sorties latérales et signalisation des issues. */
+    // Enseigne double face. De loin, garder seulement la flèche.
+    function panneauSortie(c, X, Y, d, sens, largeur) {
+      var u = f*largeur/d;
+      c.save();
+      c.translate(px(X,d),py(Y,d));
+      c.scale(u/100,u/100);
+      var h = largeur>1 ? 17 : 25;
+      c.fillStyle='#102824'; c.fillRect(-50,-h,100,2*h);
+      c.fillStyle='#08704e'; c.fillRect(-47,-h+3,94,2*h-6);
+      c.fillStyle='#b8f4dc'; c.fillRect(-46,-h+3,92,1.3);
+      var texte=u>=33;
+      if (texte) {
+        c.fillStyle='#fff'; c.font='bold 17px sans-serif'; c.textAlign='center';
+        c.textBaseline='middle'; c.fillText('SORTIE',-sens*13,1,62);
+      }
+      c.translate(texte?sens*32:0,0);
+      var k=texte ? .69 : 1;
+      c.scale(sens*k,k);
+      c.fillStyle='#fff'; c.beginPath();
+      c.moveTo(-16,-4); c.lineTo(1,-4); c.lineTo(1,-12); c.lineTo(16,0);
+      c.lineTo(1,12); c.lineTo(1,4); c.lineTo(-16,4); c.fill();
+      c.restore();
+    }
 
     function dessinerSortie(c, Xmur, s, d) {
-      if (d < PRES || d > portee) return;
-      var l = Math.max(lumiere(d, 1), 0.30);
-      var demi = 1.15;
-      var d1 = Math.max(PRES, d - demi), d2 = d + demi;
-      if (d2 <= d1) return;
-
-      face(c, [[Xmur, HQ, d1], [Xmur - s * 0.66, HQ, d1 + 0.08],
-               [Xmur - s * 0.66, HQ, d2 - 0.08], [Xmur, HQ, d2]], 'rgba(17,25,41,.25)');
-      /* l'encadrement, puis la baie */
-      face(c, [[Xmur, HQ, d1], [Xmur, HQT - 0.02, d1],
-               [Xmur, HQT - 0.02, d2], [Xmur, HQ, d2]], gris(168, 174, 184, l));
-      var e1 = Math.max(PRES, d - demi + 0.12), e2 = d + demi - 0.12;
-      if (e2 > e1) {
-        face(c, [[Xmur, HQ, e1], [Xmur, HQT - 0.1, e1],
-                 [Xmur, HQT - 0.1, e2], [Xmur, HQ, e2]], gris(26, 30, 38, l));
-        /* Deux marches : rien de plus, et c'est assez. Un rectangle noir
-           est un trou ; deux lignes dedans en font un escalier. */
-        face(c, [[Xmur, HQ + 0.14, e1], [Xmur, HQ + 0.20, e1],
-                 [Xmur, HQ + 0.20, e2], [Xmur, HQ + 0.14, e2]], gris(78, 84, 94, l));
-        face(c, [[Xmur, HQ + 0.34, e1], [Xmur, HQ + 0.40, e1],
-                 [Xmur, HQ + 0.40, e2], [Xmur, HQ + 0.34, e2]], gris(62, 68, 78, l));
+      if (d < PRES+1.5 || d > portee) return;
+      var pres=d-1.42, loin=d+1.42;
+      var a=px(Xmur,pres), b=px(Xmur,loin);
+      if (s>0 ? b>L && a>L : b<0 && a<0) return;
+      // Réutiliser la perspective des couloirs du fond sur le mur latéral.
+      var e=f/d;
+      if (Math.abs(b-a)>1) {
+        c.save();
+        c.transform((b-a)/3.82,(py(HQ,loin)-py(HQ,pres))/3.82,0,e,
+          (a+b)/2,(py(HQ,pres)+py(HQ,loin))/2);
+        acces(c,0,0,aVue.style,s>0,Math.abs(b-a)>13,true);
+        c.restore();
       }
-
-      /* Le panneau, en avant du mur et face à nous. */
-      var Xs = Xmur - s * 0.42;
-      var Yc = HQT - 0.30;
-      face(c, [[Xs - 0.66, Yc - 0.26, d], [Xs + 0.66, Yc - 0.26, d],
-               [Xs + 0.66, Yc + 0.26, d], [Xs - 0.66, Yc + 0.26, d]],
-           'rgba(12,30,20,.95)');
-      face(c, [[Xs - 0.62, Yc - 0.22, d], [Xs + 0.62, Yc - 0.22, d],
-               [Xs + 0.62, Yc + 0.22, d], [Xs - 0.62, Yc + 0.22, d]],
-           VERT_SORTIE);
-      texteFace(c, 'SORTIE', Xs, Yc, d, 0.25, 'rgba(255,255,255,.95)');
+      face(c,[[Xmur,HQ,pres],[Xmur-s*.65,HQ,pres+.08],
+        [Xmur-s*.65,HQ,loin-.08],[Xmur,HQ,loin]],'rgba(32,50,66,.23)');
+      panneauSortie(c,Xmur-s*.92,HQT-.32,d-1.32,s,1.8);
     }
 
     /* ---- La rame d'en face ----
@@ -4120,25 +4249,7 @@
       c.fillStyle = hg;
       c.beginPath(); c.arc(sxb, syb, rb, 0, 6.2832); c.fill();
 
-      face(c, [[Xb - 0.48, Yb - 0.25, d], [Xb + 0.48, Yb - 0.25, d],
-               [Xb + 0.48, Yb + 0.25, d], [Xb - 0.48, Yb + 0.25, d]],
-           'rgba(8,24,16,.95)');
-      face(c, [[Xb - 0.44, Yb - 0.21, d], [Xb + 0.44, Yb - 0.21, d],
-               [Xb + 0.44, Yb + 0.21, d], [Xb - 0.44, Yb + 0.21, d]],
-           VERT_SORTIE);
-      /* La flèche : un fût et une pointe. Deux formes, et le signe se
-         lit encore à dix pixels de large — ce qu'aucun pictogramme de
-         personnage ne ferait. */
-      face(c, [[Xb - 0.28, Yb - 0.055, d], [Xb + 0.05, Yb - 0.055, d],
-               [Xb + 0.05, Yb + 0.055, d], [Xb - 0.28, Yb + 0.055, d]],
-           'rgba(255,255,255,.95)');
-      c.fillStyle = 'rgba(255,255,255,.95)';
-      c.beginPath();
-      c.moveTo(px(Xb + 0.03, d), py(Yb + 0.18, d));
-      c.lineTo(px(Xb + 0.30, d), py(Yb, d));
-      c.lineTo(px(Xb + 0.03, d), py(Yb - 0.18, d));
-      c.closePath();
-      c.fill();
+      panneauSortie(c, Xb, Yb, d, 1, .96);
     }
 
     function dessinerPK(c, z, d) {

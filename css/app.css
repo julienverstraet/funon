@@ -1226,31 +1226,61 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
 #panneau-trajet > .panneau-pied, #panneau-editeur > .panneau-pied {
   flex: none; margin: 0; padding: 8px 14px;
 }
-#trajet-lignes, #editeur-lignes {
+#editeur-lignes {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
 }
 :is(#trajet-lignes,#editeur-lignes) .choix-item {
   min-width: 0; justify-content: center; padding: 6px 3px; gap: 4px; overflow-wrap: anywhere;
 }
-.itineraire {
-  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px;
-  margin-top: 16px; font-size: 15px; font-weight: 650;
-}
-.itineraire > label, .itineraire > select { grid-column: 1; width: 100%; }
-#inverser-trajet { grid-area: 2 / 2 / 5; align-self: center; flex-direction: column; padding: 6px; font-size: 13px; }
-#inverser-trajet span { font-size: 24px; line-height: 1; }
-#trajet-bilan { font-size: 15px; color: var(--ui-texte-fort); overflow-wrap: anywhere; }
 @media (max-width: 480px) {
-  :is(#trajet-lignes,#editeur-lignes) .choix-item { flex-direction: column; }
+  #editeur-lignes .choix-item { flex-direction: column; }
   #editeur-stations .station-rang { flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--ui-bord); }
   #editeur-stations .station-rang .champ { flex: 1 1 calc(100% - 32px); }
   #editeur-stations .station-rang .mini:first-of-type { margin-left: auto; }
 }
-@media (max-height: 480px) and (min-width: 540px) {
-  #panneau-trajet .panneau-corps { padding: 8px 14px; }
-  #panneau-trajet h3 { margin-top: 4px; }
-  .itineraire { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); margin-top: 6px; }
-  #inverser-trajet { grid-area: 2 / 2; flex-direction: row; }
-  label[for="trajet-buts"] { grid-area: 1 / 3; }
-  #trajet-buts { grid-area: 2 / 3; }
+#panneau-trajet .panneau-corps { padding: 8px; }
+#panneau-trajet > .panneau-pied { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px; padding:8px; }
+#panneau-trajet .btn {padding:5px 8px; min-height:44px; font-size:14px; white-space:normal; overflow-wrap:anywhere; min-width:0}
+.barre-plan, #legende-plan { display:flex; gap:6px; margin-bottom:8px; }
+.barre-plan .btn {flex:1; flex-direction:column; gap:1px}
+#inverser-trajet {flex:1.55}
+.barre-plan .btn[aria-pressed=true] {border-color:var(--ui-choisi);box-shadow:inset 0 0 0 1px var(--ui-choisi)}
+#vue-liste label {display:block;font-weight:600;margin:12px 0}
+#vue-liste select {display:block;width:100%;margin-top:5px}
+#trajet-bilan {grid-column:1/-1; font-size:14px; font-weight:700; overflow-wrap:anywhere;max-height:14svh;overflow:auto}
+.etapes-plan {display:block;font-size:13px;font-weight:500}
+#legende-plan {flex-wrap:wrap;justify-content:space-evenly}
+#legende-plan:empty {display:none}
+.titre-ligne {display:flex;align-items:center;font-size:13px;gap:4px;overflow-wrap:anywhere}
+.schema {isolation:isolate;position:relative;background:#f2f6f7;color:#132b3b;border-radius:12px;height:662px}
+.schema svg {position:absolute;width:100%;height:100%;inset:0;pointer-events:none;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.arret-plan {display:flex;align-items:center;text-align:left;gap:4px;padding:0 6px;background:transparent;border:0;border-radius:8px;font:600 clamp(12px,3.55vw,15px)/1.14 system-ui;min-height:46px;color:inherit;cursor:pointer;overflow-wrap:anywhere}
+.schema .arret-plan {position:absolute;transform:translate(-17px,-50%);width:46%}
+.rond-plan {display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:white;border:4px solid var(--ligne);font:800 13px system-ui}
+.jonction .rond-plan {border:3px solid #19374b;box-shadow:inset 0 0 0 2px white,inset 0 0 0 4px #8397a8}
+.schema .nom-plan {background:#f2f6f7;border-radius:5px;padding:2px 0}
+.schema .sous-trait {height:70px}
+.sous-trait .nom-plan {position:relative;top:21px}
+.schema .bas-plan {transform:translate(-50%,-17px);flex-direction:column;width:31%;padding:6px 0;text-align:center;gap:2px;min-height:64px}
+.via .rond-plan {background:#162e40;box-shadow:inset 0 0 0 2px white}
+.arret-plan[aria-pressed=true] .rond-plan {background:#12384b;color:white;box-shadow:0 0 0 2px #12384b;border:2px solid white}
+.arret-plan[aria-pressed=true] .nom-plan,.arret-plan:hover .nom-plan {background:#163e50;color:white}
+.arret-plan:focus-visible {outline:3px solid #dd792a;z-index:2}
+.schema-lignes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px}
+.branche {min-width:0}
+.branche .arret-plan {width:100%;border-left:5px solid var(--ligne);border-radius:0}
+.branche .via {font-weight:800;background:var(--fond)}
+@media(max-height:500px){
+  #panneau-trajet > .panneau-pied {grid-template-columns:minmax(0,1fr) auto auto auto}
+  #trajet-bilan {grid-column:auto;max-height:20svh}
+  #btn-ici {max-width:125px}
 }
+@media(max-width:365px){
+  #panneau-trajet .btn {font-size:12px;padding:4px}
+  .arret-plan {font-size:11.5px;gap:2px;padding-right:2px}
+}
+
+#panneau-trajet .btn:disabled { opacity:.55; cursor:default; }
+#btn-ici {max-height:62px;overflow:auto}
+.branche .nom-plan {min-width:0}
+@media (max-width:480px) { .schema-lignes {grid-template-columns: minmax(0,1fr)} }
