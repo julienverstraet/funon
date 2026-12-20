@@ -31,7 +31,7 @@
      page : à incrémenter partout d'un coup à chaque mise en ligne. Calm'On a
      déjà livré une fois du CSS neuf contre du JS ancien faute de l'avoir
      fait. -->
-<link rel="stylesheet" href="css/app.css?v=21">
+<link rel="stylesheet" href="css/app.css?v=23">
 </head>
 <body>
 
@@ -375,22 +375,21 @@
      =================================================================== -->
 <dialog class="panneau" id="panneau-trajet" aria-label="Choisir un trajet">
   <div class="panneau-corps">
-    <h2>Trajet</h2>
-    <h3>La ligne</h3>
-    <div class="liste-choix" id="trajet-lignes"></div>
-    <h3>D'où l'on part</h3>
-    <div class="liste-choix" id="trajet-departs"></div>
-    <h3>Où l'on va</h3>
-    <div class="liste-choix" id="trajet-buts"></div>
-
-    <div class="panneau-pied">
-      <button type="button" class="btn marque" id="btn-partir" disabled>En route</button>
-      <button type="button" class="btn pousse" id="btn-fermer-trajet">Fermer</button>
+    <h2>Choisir un trajet</h2>
+    <h3 id="titre-lignes">Ligne</h3>
+    <div class="liste-choix" id="trajet-lignes" role="group" aria-labelledby="titre-lignes"></div>
+    <div class="itineraire">
+      <label for="trajet-departs">Départ</label>
+      <select class="champ" id="trajet-departs"></select>
+      <label for="trajet-buts">Arrivée</label>
+      <select class="champ" id="trajet-buts"></select>
+      <button type="button" class="btn" id="inverser-trajet" aria-label="Inverser le départ et l’arrivée"><span aria-hidden="true">⇅</span> Inverser</button>
     </div>
-    <p class="aide">
-      En chemin, les stations marquées d'un anneau sont des correspondances : on
-      y choisit de changer de ligne ou de continuer.
-    </p>
+    <p class="aide" id="trajet-bilan" role="status"></p>
+  </div>
+  <div class="panneau-pied">
+    <button type="button" class="btn" id="btn-fermer-trajet">Annuler</button>
+    <button type="button" class="btn marque pousse" id="btn-partir">En route</button>
   </div>
 </dialog>
 
@@ -402,52 +401,36 @@
      =================================================================== -->
 <dialog class="panneau" id="panneau-editeur" aria-label="Le réseau">
   <div class="panneau-corps">
-    <h2>Le réseau</h2>
-    <p class="aide">
-      Ce réseau n'existe nulle part : il est inventé, et il est à vous. Renommez
-      les stations, les lignes, changez les couleurs, ajoutez ou retirez des
-      arrêts, changez l'ordre. Tout est enregistré sur cet appareil, et sur lui
-      seul.
-    </p>
-
-    <h3>La ligne à modifier</h3>
+    <h2>Modifier le réseau</h2>
+    <p class="aide">Les changements sont enregistrés sur cet appareil et relancent le trajet.</p>
+    <h3>Ligne à modifier</h3>
     <div class="liste-choix" id="editeur-lignes"></div>
 
     <fieldset class="groupe">
       <legend>Son nom, sa lettre, sa couleur</legend>
       <div id="editeur-identite"></div>
-      <p class="aide">
-        La lettre est affichée partout où la couleur l'est : une ligne ne doit
-        jamais se reconnaître à sa seule couleur.
-      </p>
+
     </fieldset>
 
     <fieldset class="groupe">
       <legend>Ses stations, dans l'ordre</legend>
       <div id="editeur-stations"></div>
-      <p class="aide">
-        Donner à une station le nom d'une station d'une autre ligne crée une
-        correspondance : c'est tout ce qu'il y a à faire, et cela s'affiche sous
-        le nom dès que c'est le cas.
-      </p>
+      <p class="aide">Pour créer une correspondance, donnez le même nom à deux stations de lignes différentes.</p>
     </fieldset>
 
-    <div class="panneau-pied">
-      <button type="button" class="btn" id="btn-reseau-livre">Revenir au réseau d'origine</button>
-      <button type="button" class="btn pousse" id="btn-fermer-editeur">Fermer</button>
-    </div>
-    <p class="aide">
-      En refermant, la rame repart du début de la ligne. Il n'y a rien à perdre.
-    </p>
+    <button type="button" class="btn" id="btn-reseau-livre">Restaurer le réseau d’origine</button>
+  </div>
+  <div class="panneau-pied">
+    <button type="button" class="btn marque pousse" id="btn-fermer-editeur">Terminé</button>
   </div>
 </dialog>
 
 <script src="js/memoire.js?v=21"></script>
-<script src="js/son.js?v=21"></script>
+<script src="js/son.js?v=23"></script>
 <script src="js/voix.js?v=21"></script>
 <script src="js/reglages.js?v=21"></script>
-<script src="js/reseau.js?v=21"></script>
-<script src="js/metro.js?v=22"></script>
+<script src="js/reseau.js?v=23"></script>
+<script src="js/metro.js?v=23"></script>
 <script src="js/app.js?v=21"></script>
 </body>
 </html>

@@ -1221,3 +1221,36 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
   .choix { grid-area: modes; }
   .choix .btn.petit { min-height: 48px; }
 }
+
+/* Trajet et réseau : garder les actions accessibles en paysage. */
+#panneau-trajet > .panneau-pied, #panneau-editeur > .panneau-pied {
+  flex: none; margin: 0; padding: 8px 14px;
+}
+#trajet-lignes, #editeur-lignes {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;
+}
+:is(#trajet-lignes,#editeur-lignes) .choix-item {
+  min-width: 0; justify-content: center; padding: 6px 3px; gap: 4px; overflow-wrap: anywhere;
+}
+.itineraire {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px;
+  margin-top: 16px; font-size: 15px; font-weight: 650;
+}
+.itineraire > label, .itineraire > select { grid-column: 1; width: 100%; }
+#inverser-trajet { grid-area: 2 / 2 / 5; align-self: center; flex-direction: column; padding: 6px; font-size: 13px; }
+#inverser-trajet span { font-size: 24px; line-height: 1; }
+#trajet-bilan { font-size: 15px; color: var(--ui-texte-fort); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  :is(#trajet-lignes,#editeur-lignes) .choix-item { flex-direction: column; }
+  #editeur-stations .station-rang { flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--ui-bord); }
+  #editeur-stations .station-rang .champ { flex: 1 1 calc(100% - 32px); }
+  #editeur-stations .station-rang .mini:first-of-type { margin-left: auto; }
+}
+@media (max-height: 480px) and (min-width: 540px) {
+  #panneau-trajet .panneau-corps { padding: 8px 14px; }
+  #panneau-trajet h3 { margin-top: 4px; }
+  .itineraire { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); margin-top: 6px; }
+  #inverser-trajet { grid-area: 2 / 2; flex-direction: row; }
+  label[for="trajet-buts"] { grid-area: 1 / 3; }
+  #trajet-buts { grid-area: 2 / 3; }
+}

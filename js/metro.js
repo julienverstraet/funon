@@ -1639,6 +1639,7 @@
       trajet.className = 'btn petit';
       trajet.style.marginLeft = 'auto';
       trajet.textContent = 'Trajet';
+      trajet.title = 'Choisir un trajet';
       trajet.addEventListener('click', ouvrirTrajet);
       zoneChoix.appendChild(trajet);
 
@@ -1646,9 +1647,10 @@
       reseau.type = 'button';
       reseau.className = 'btn petit';
       reseau.textContent = 'Réseau';
+      reseau.title = 'Modifier le réseau';
       reseau.addEventListener('click', function () {
         if (global.App) App.pause(true);
-        Reseau.ouvrir();
+        Reseau.ouvrir(ligneIdx);
       });
       zoneChoix.appendChild(reseau);
       zoneChoix.appendChild(suite);
@@ -1733,70 +1735,69 @@
          rame y est, sinon celle vers laquelle elle roule. */
       var ici = arrets[iQuai >= 0 ? iQuai : cible];
       trajetDepart = ici ? ici.index : 0;
-      trajetBut = -1;
-      construireChoixTrajet();
-      document.getElementById('panneau-trajet').showModal();
-    }
+      trajetBut = iDestination === trajetDepart ? iDepart : iDestination;
+      if (trajetBut === trajetDepart) trajetBut = trajetDepart ? 0 : Reseau.ligne(trajetLigne).stations.length-1;
+      var panneau = document.getElementById('panneau-trajet');
+      var lignes = document.getElementById('trajet-lignes');
+      var depart = document.getElementById('trajet-departs');
+      var arrivee = document.getElementById('trajet-buts');
+      var bilan = document.getElementById('trajet-bilan');
 
-    function listeBoutons(hoteId, items, choisi, action) {
-      var h = document.getElementById(hoteId);
-      h.textContent = '';
-      items.forEach(function (it) {
+      function afficher() {
+        var stations = Reseau.ligne(trajetLigne).stations;
+        depart.value = trajetDepart;
+        arrivee.value = trajetBut;
+        var n = Math.abs(trajetBut-trajetDepart);
+        bilan.textContent = (n === 1 ? '1 arrêt' : n+' arrêts') + ' · Direction ' +
+          stations[trajetBut > trajetDepart ? stations.length-1 : 0];
+      }
+      function charger() {
+        var stations = Reseau.ligne(trajetLigne).stations;
+        for (var k=0;k<lignes.children.length;k++)
+          lignes.children[k].setAttribute('aria-pressed',String(k===trajetLigne));
+        depart.textContent = arrivee.textContent = '';
+        stations.forEach(function (nom,i) {
+          depart.add(new Option(nom,i));
+          arrivee.add(new Option(nom,i));
+        });
+        afficher();
+      }
+      lignes.textContent = '';
+      Reseau.lignes().forEach(function (ligne,i) {
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'choix-item';
-        b.setAttribute('aria-pressed', it.cle === choisi ? 'true' : 'false');
-        if (it.pastille) b.appendChild(Reseau.pastille(it.pastille));
-        var t = document.createElement('span');
-        t.appendChild(document.createTextNode(it.texte));
-        if (it.sous) {
-          var s = document.createElement('span');
-          s.className = 'sous';
-          s.textContent = it.sous;
-          t.appendChild(s);
-        }
-        b.appendChild(t);
-        b.addEventListener('click', function () { action(it.cle); });
-        h.appendChild(b);
+        b.appendChild(Reseau.pastille(ligne));
+        var nom = document.createElement('span');
+        nom.textContent = ligne.nom;
+        b.appendChild(nom);
+        b.onclick = function () {
+          if (trajetLigne === i) return;
+          var ici = Reseau.ligne(trajetLigne).stations[trajetDepart];
+          trajetLigne = i;
+          trajetDepart = Math.max(0,ligne.stations.indexOf(ici));
+          var fin = ligne.stations.length-1;
+          trajetBut = trajetDepart === fin ? 0 : fin;
+          charger();
+        };
+        lignes.appendChild(b);
       });
-    }
-
-    function construireChoixTrajet() {
-      listeBoutons('trajet-lignes', Reseau.lignes().map(function (l, i) {
-        return { cle: i, texte: l.nom, pastille: l, sous: l.stations.length + ' stations' };
-      }), trajetLigne, function (i) {
-        trajetLigne = i; trajetDepart = 0; trajetBut = -1;
-        construireChoixTrajet();
-      });
-
-      var l = Reseau.ligne(trajetLigne);
-
-      listeBoutons('trajet-departs', l.stations.map(function (n, i) {
-        return { cle: i, texte: n };
-      }), trajetDepart, function (i) {
-        trajetDepart = i; trajetBut = -1;
-        construireChoixTrajet();
-      });
-
-      /* La destination : n'importe quelle autre station de la ligne. Le
-         sens s'en déduit — il n'y a donc pas de notion de direction à
-         comprendre en plus. */
-      var buts = [];
-      l.stations.forEach(function (n, i) {
-        if (i === trajetDepart) return;
-        var n2 = Math.abs(i - trajetDepart);
-        buts.push({
-          cle: i, texte: n,
-          sous: ((i === 0 || i === l.stations.length - 1) ? 'terminus — ' : '') +
-                (n2 === 1 ? 'une station' : n2 + ' stations')
-        });
-      });
-      listeBoutons('trajet-buts', buts, trajetBut, function (i) {
-        trajetBut = i;
-        construireChoixTrajet();
-      });
-
-      document.getElementById('btn-partir').disabled = (trajetBut < 0);
+      function inverser() {
+        var tmp = trajetDepart; trajetDepart = trajetBut; trajetBut = tmp;
+        afficher();
+      }
+      document.getElementById('inverser-trajet').onclick = inverser;
+      depart.onchange = function () {
+        if (+depart.value === trajetBut) return inverser();
+        trajetDepart = +depart.value; afficher();
+      };
+      arrivee.onchange = function () {
+        if (+arrivee.value === trajetDepart) return inverser();
+        trajetBut = +arrivee.value; afficher();
+      };
+      charger();
+      panneau.showModal();
+      panneau.querySelector('.panneau-corps').scrollTop = 0;
     }
 
     function partir() {
@@ -2108,67 +2109,22 @@
 
 
 
-    /* Les jalons du couloir : les profondeurs auxquelles on relève une
-       section pour en faire une découpe. Géométriques, comme tout ce
-       qui parle de profondeur ici. */
-    /* Les jalons sont resserrés par rapport au premier essai, et le
-       pourquoi se calcule. Le bord du tube à l'écran, à la profondeur s,
-       vaut à peu près XD·f/s + k·s·f/2 : le premier terme décroît avec
-       la distance, le second croît. La borne la plus serrée n'est donc
-       NI tout près NI tout loin, elle est au minimum de cette somme —
-       vers trente-cinq mètres pour une courbe de deux cent trente-cinq
-       mètres de rayon. Un jalon posé juste là vaut mieux que trois
-       posés ailleurs. */
-    var JALONS = [10, 19, 34, 55, 90];
+    // Une enveloppe commune aux lampes et aux objets de voie, tous les
+    // deux mètres jusqu'à la dernière lampe, sans masque supplémentaire.
     var bordG = [], bordD = [];
-
-    /* ---- Le couloir, et pourquoi ce n'est plus une découpe ----
-
-       Première version : une découpe de canevas par tranche de
-       profondeur, cumulées. C'était juste, et c'était inutilisable —
-       dix découpes de polygone par image ont fait tomber la cadence de
-       144 à 30. Une découpe oblige le navigateur à construire un
-       masque ; ce n'est pas une opération de dessin parmi d'autres,
-       c'est la plus chère de toutes.
-
-       Deuxième version, celle-ci : pas de découpe du tout, un TEST. Ce
-       qui ferme le couloir en courbe, c'est le décalage LATÉRAL — rien
-       ne bouge en hauteur. Il suffit donc de retenir, pour chaque
-       jalon, le bord gauche et le bord droit du tube à l'écran, et d'en
-       garder le plus restrictif au fur et à mesure qu'on s'enfonce.
-       Deux tableaux de quatre nombres, calculés une fois par image.
-
-       Vérifier qu'un objet est visible devient alors deux comparaisons.
-       Un lampadaire, un caillou, un grain de poussière, une traverse :
-       chacun demande si son abscisse à l'écran tient dans le couloir à
-       sa profondeur. C'est exact pour tout ce qui est petit, et c'est
-       presque tout ; pour ce qui est long — un rail, un câble — on
-       teste segment par segment, ce qui revient au même.
-
-       Le seul endroit qui garde une vraie découpe est la station : sa
-       structure est trop grande pour un test par point, et elle a de
-       toute façon besoin de la découpe de sa bouche. */
     function majCouloir() {
-      var g = -1e9, d = 1e9;
-      for (var i = 0; i < JALONS.length; i++) {
-        if (JALONS[i] < portee) {
-          g = Math.max(g, px(XG, JALONS[i]));
-          d = Math.min(d, px(XD, JALONS[i]));
-        }
-        bordG[i] = g;
-        bordD[i] = d;
+      var g = -Infinity, d = Infinity;
+      bordG[0] = g; bordD[0] = d;
+      for (var i = 1; i <= Math.ceil(portee*.8); i++) {
+        var e = f / (2*i), centre = cx + devers(2*i)*e;
+        bordG[i] = g = Math.max(g, centre + XG*e);
+        bordD[i] = d = Math.min(d, centre + XD*e);
       }
     }
 
-    /* Vrai si l'objet est derrière une paroi. « sx » est son abscisse à
-       l'écran, « d » sa distance. */
     function horsCouloir(sx, d) {
-      var i = -1;
-      for (var k = 0; k < JALONS.length; k++) {
-        if (d > JALONS[k]) i = k; else break;
-      }
-      if (i < 0) return false;          /* plus proche que le premier jalon */
-      return sx < bordG[i] || sx > bordD[i];
+      var i = Math.floor(Math.min(d, portee*1.6)*.5);
+      return sx < bordG[i]-.001 || sx > bordD[i]+.001;
     }
 
     /* ---- Et pour ce qui est LARGE ----
@@ -2195,8 +2151,7 @@
       dessinerAnneaux(c, dMin, dMax);
       dessinerCables(c, dMin, dMax);
       dessinerReperesTunnel(c, dMin, dMax);
-      dessinerLimitation(c, dMin, dMax);
-      dessinerLampes(c, dMin, dMax);
+
       dessinerPoussiere(c, dMin, dMax);
     }
 
@@ -2501,56 +2456,52 @@
 
     // L'espacement vient toujours de semerLampes. Une seule source
     // par boîtier, sans modulation ni alternance de l'intensité.
-    function dessinerLampes(c, dMin, dMax) {
+    function dessinerLampe(c, lampe, d) {
       var reduit = Reglages.mouvementReduit();
-      for (var i = lampes.length - 1; i >= 0; i--) {
-        var lampe = lampes[i], d = lampe.z - x;
-        if (quaiA(lampe.z) || d < Math.max(PRES, dMin) || d > portee * 1.6 || d >= dMax) continue;
-        var s = lampe.cote, mur = s > 0 ? XD : XG;
-        var corps = mur - s * 0.19, y = LAMPE_HAUTEUR;
-        var sx = px(corps, d), sy = py(y, d), e = f / d;
-        if (horsCouloir(sx, d) || sx < -e || sx > L + e) continue;
-        var proche = d < 34;
-        if (proche && !reduit) {
-          // L'ellipse s'étire dans l'axe du mur et baigne aussi les gaines.
-          c.save();
-          c.globalAlpha *= Math.min(1, (34-d)/12);
-          c.translate(sx, sy);
-          c.transform(Math.max(0.24, Math.abs(mur) * 1.7 / d), s * 0.08, 0, 1, 0, 0);
-          var g = c.createRadialGradient(0, 0, 0, 0, 0, e * 1.16);
-          g.addColorStop(0, 'rgba(255,221,167,.31)');
-          g.addColorStop(0.36, 'rgba(255,208,135,.13)');
-          g.addColorStop(1, 'rgba(251,187,115,0)');
-          c.fillStyle = g;
-          c.fillRect(-1.2*e, -1.2*e, 2.4*e, 2.4*e);
-          c.restore();
-        }
-        // Boîtier saillant et diffuseur vus en perspective.
-        if (proche) {
-          var z2 = d + 0.92;
-          face(c, [[mur,y-.17,d],[corps,y-.17,d],[corps,y+.17,d],[mur,y+.17,d]], '#202632');
-          quadFlanc(c, corps, y-.17, y+.17, d, z2, '#141d28');
-          quadFlanc(c, corps, y-.135, y+.135, d+0.04, z2-0.04, '#857662');
-          quadFlanc(c, corps, y-.094, y+.094, d+0.07, z2-0.07, reduit ? '#bcb29c' : '#f7d9a1');
-          if (!reduit) quadFlanc(c, corps, y-.044, y+.052, d+0.09, z2-0.09, '#fff3d4');
-          if (!reduit && d < 12) {
-            quadFlanc(c, corps, y-.14, y+.14, d+.18, d+.208, '#665d50');
-            quadFlanc(c, corps, y-.14, y+.14, z2-.208, z2-.18, '#665d50');
-          }
-          face(c, [[corps,y-.17,d],[mur,y-.17,d],[mur,y-.17,z2],[corps,y-.17,z2]], '#544a40');
-        }
-        var taille = Math.max(1.2, e * 0.115);
-        if (!reduit) {
-          var rayon = taille * 4;
-          var lueur = c.createRadialGradient(sx,sy,0,sx,sy,rayon);
-          lueur.addColorStop(0,'rgba(255,230,187,.36)');
-          lueur.addColorStop(1,'rgba(255,197,124,0)');
-          c.fillStyle = lueur;
-          c.fillRect(sx-rayon,sy-rayon,2*rayon,2*rayon);
-        }
-        c.fillStyle = reduit ? '#b0a389' : '#ffe5b6';
-        c.fillRect(sx - taille * 0.54, sy - taille * 0.72, taille * 1.08, taille * 1.44);
+      var s = lampe.cote, mur = s > 0 ? XD : XG;
+      var corps = mur - s * 0.19, y = LAMPE_HAUTEUR;
+      var sx = px(corps, d), sy = py(y, d), e = f / d;
+      if (sx < -e || sx > L+e || horsCouloirLarge(sx, px(mur,d), d)) return;
+      var proche = d < 34;
+      if (proche && !reduit) {
+        // L'ellipse s'étire dans l'axe du mur et baigne aussi les gaines.
+        c.save();
+        c.globalAlpha *= Math.min(1, (34-d)/12);
+        c.translate(sx, sy);
+        c.transform(Math.max(0.24, Math.abs(mur) * 1.7 / d), s * 0.08, 0, 1, 0, 0);
+        var g = c.createRadialGradient(0, 0, 0, 0, 0, e * 1.16);
+        g.addColorStop(0, 'rgba(255,221,167,.31)');
+        g.addColorStop(0.36, 'rgba(255,208,135,.13)');
+        g.addColorStop(1, 'rgba(251,187,115,0)');
+        c.fillStyle = g;
+        c.fillRect(-1.2*e, -1.2*e, 2.4*e, 2.4*e);
+        c.restore();
       }
+      // Boîtier saillant et diffuseur vus en perspective.
+      if (proche) {
+        var z2 = d + 0.92;
+        face(c, [[mur,y-.17,d],[corps,y-.17,d],[corps,y+.17,d],[mur,y+.17,d]], '#202632');
+        quadFlanc(c, corps, y-.17, y+.17, d, z2, '#141d28');
+        quadFlanc(c, corps, y-.135, y+.135, d+0.04, z2-0.04, '#857662');
+        quadFlanc(c, corps, y-.094, y+.094, d+0.07, z2-0.07, reduit ? '#bcb29c' : '#f7d9a1');
+        if (!reduit) quadFlanc(c, corps, y-.044, y+.052, d+0.09, z2-0.09, '#fff3d4');
+        if (!reduit && d < 12) {
+          quadFlanc(c, corps, y-.14, y+.14, d+.18, d+.208, '#665d50');
+          quadFlanc(c, corps, y-.14, y+.14, z2-.208, z2-.18, '#665d50');
+        }
+        face(c, [[corps,y-.17,d],[mur,y-.17,d],[mur,y-.17,z2],[corps,y-.17,z2]], '#544a40');
+      }
+      var taille = Math.max(1.2, e * 0.115);
+      if (!reduit) {
+        var rayon = taille * 4;
+        var lueur = c.createRadialGradient(sx,sy,0,sx,sy,rayon);
+        lueur.addColorStop(0,'rgba(255,230,187,.36)');
+        lueur.addColorStop(1,'rgba(255,197,124,0)');
+        c.fillStyle = lueur;
+        c.fillRect(sx-rayon,sy-rayon,2*rayon,2*rayon);
+      }
+      c.fillStyle = reduit ? '#b0a389' : '#ffe5b6';
+      c.fillRect(sx - taille * 0.54, sy - taille * 0.72, taille * 1.08, taille * 1.44);
     }
 
     /* ---- Les quais : carrelage, nom, bancs, repère ----
@@ -3119,7 +3070,12 @@
       c.fillStyle = '#334455'; c.fillRect(-26,-22,52,22);
       c.fillRect(-27,-271,54,17);
       c.fillStyle = '#8b989c'; c.fillRect(-24,-254,48,9);
-      if (f/d > 14) embleme(c,style,0,-142,18);
+      if (f/d > 14) {
+        // Joint creux et arête qui accroche la lumière de la corniche.
+        c.fillStyle = 'rgba(25,34,41,.22)'; c.fillRect(s>0?17:-23,-254,6,232);
+        c.fillStyle = 'rgba(255,255,247,.47)'; c.fillRect(s>0?-23:19,-246,4,224);
+        embleme(c,style,0,-142,18);
+      }
       c.restore();
     }
 
@@ -3281,10 +3237,10 @@
       ajouter('affiche',s>0 ? -56 : -45);
       ajouter('affiche',s>0 ? -20 : -12);
       ajouter('affiche',s>0 ? 8.6 : 9.2);
-      ajouter('sortie',-34);
-      [-76,-50,-25,0,14.7].forEach(function (z) { ajouter('pilier',z); });
+      ajouter('sortie',-31.7);
+      [-76,-50,-25,0,12.4].forEach(function (z) { ajouter('pilier',z); });
       [-60,-17,20.5].forEach(function (z) { ajouter('afficheur',z); });
-      ajouter('horloge',s>0 ? -31 : 10.1);
+      ajouter('horloge',s>0 ? -27 : 10.1);
       ajouter('horloge',-64);
       ajouter('plan',-53); ajouter('tickets',-29);
       ajouter(s>0 ? 'tickets' : 'plan',4.3);
@@ -3805,21 +3761,21 @@
        à l'heure, un panneau unique passe en moins de cinq secondes.
        Avec les phares sur « route », on le voit venir de bien plus
        loin — c'est la récompense concrète de les avoir allumés. */
-    function dessinerLimitation(c, dMin, dMax) {
-      if (mode !== 'precision') return;
-      var a = arrets[cible];
-      if (!a || !a.limite) return;
-      /* Sur le piédroit de droite, comme dans un tunnel réel : les métros
-         français roulent à droite, donc c'est le côté du conducteur. */
-      [a.pos - 262, a.pos - 232].forEach(function (z) {
-        var d = z - x;
-        if (d < dMin || d >= dMax) return;
-        if (horsCouloir(px(XD - 0.14, d), d)) return;
-        if (d > PRES * 2 && d < portee) {
-          panneauChiffre(c, String(a.limite), XD - 0.14, 1.95, d,
-                         Math.max(lumiere(d, 0), 0.45));
-        }
-      });
+    // Les deux annonces restent en amont de la limitation. Avancer de
+    // quelques mètres celles qui tomberaient sur une porte ou une plaque.
+    function annonceLibre(z) {
+      var porte = Math.round(z / PAS_SECOURS)*PAS_SECOURS;
+      if (porte % PAS_PK === 0) porte += 10;
+      while (Math.abs(z - Math.round(z/PAS_PK)*PAS_PK)<4 || Math.abs(z-porte)<4) z--;
+      return z;
+    }
+
+    function dessinerLimitation(c, a, d) {
+      var X = XD-.54;
+      if (d <= PRES*2 || horsCouloirLarge(px(X-.53,d),px(XD,d),d)) return;
+      var l = Math.max(lumiere(d,0),.45);
+      if (d < 32) plaqueFace(c,XD-.26,1.88,2.02,d,.26,gris(85,94,105,l),1);
+      panneauChiffre(c, String(a.limite), X, 1.95, d, l);
     }
 
     /* Le triangle du repère, pointe en bas, dans le plan du mur. Il est
@@ -4093,18 +4049,37 @@
     var PAS_SECOURS = 310;
 
     function dessinerReperesTunnel(c, dMin, dMax) {
-      // Fusion des deux séries du fond vers la cabine, sans tableau par image.
-      var fin = x + Math.min(portee, dMax);
-      var debut = x + Math.max(PRES, dMin);
-      var pk = (Math.ceil(fin / PAS_PK)-1)*PAS_PK;
-      var porte = (Math.ceil(fin / PAS_SECOURS)-1)*PAS_SECOURS;
-      while (pk >= debut || porte+10 >= debut) {
-        if (pk > porte) {
-          dessinerPK(c, pk, pk-x);
+      // Fusion du fond vers la cabine, sans tri ni allocation par image.
+      var fin = x + Math.min(portee, dMax), debut = x + Math.max(PRES, dMin);
+      var pk = (Math.ceil(fin/PAS_PK)-1)*PAS_PK;
+      var porte = (Math.ceil(fin/PAS_SECOURS)-1)*PAS_SECOURS;
+      var a = arrets[cible], limite = mode === 'precision' && a && a.limite;
+      var loin = limite ? annonceLibre(a.pos-232) : -Infinity;
+      var pres = limite ? annonceLibre(a.pos-262) : -Infinity;
+      var signal = loin, i = lampes.length-1;
+      while (true) {
+        var issue = porte % PAS_PK === 0 ? porte+10 : porte;
+        var lampe = lampes[i], zl = lampe ? lampe.z : -Infinity;
+        var z = Math.max(pk,issue,signal,zl);
+        if (z < debut) break;
+        var d = z-x;
+        if (z === zl) {
+          i--;
+          if (d > portee*1.6 || d >= dMax || quaiA(z) || quaiA(z+.92)) continue;
+          if (lampe.cote > 0) {
+            var p = Math.round(z/PAS_SECOURS)*PAS_SECOURS;
+            if (p % PAS_PK === 0) p += 10;
+            if (Math.abs(z-p)<3 || Math.abs(z-pres)<3 || Math.abs(z-loin)<3) continue;
+          }
+          dessinerLampe(c,lampe,d);
+        } else if (z === signal) {
+          signal = z === loin ? pres : -Infinity;
+          if (z < fin && !quaiA(z)) dessinerLimitation(c,a,d);
+        } else if (z === pk) {
+          dessinerPK(c,z,d);
           pk -= PAS_PK;
         } else {
-          var z = porte % PAS_PK === 0 ? porte+10 : porte;
-          if (z >= debut && z < fin) dessinerSecours(c, z, z-x);
+          if (z < fin) dessinerSecours(c,z,d);
           porte -= PAS_SECOURS;
         }
       }
@@ -4112,7 +4087,7 @@
 
     function dessinerSecours(c, z, d) {
       if (d < 3 || quaiA(z)) return;
-      if (horsCouloirLarge(px(XD - 0.66, d), px(XD, d), d)) return;
+      if (horsCouloirLarge(px(XD - 0.97, d), px(XD, d), d)) return;
       if (aVue && z > aVue.pos - DEPART_QUAI - 3) return;
       var l = Math.max(lumiere(d, 0), 0.08);
 
@@ -4135,7 +4110,7 @@
         face(c,[[XD,.05,d-.74],[XD-.41,.05,d-.74],[XD-.41,.05,d+.74],[XD,.05,d+.74]],gris(116,128,140,l));
       }
 
-      var Xb = XD - 0.22, Yb = 2.44;
+      var Xb = XD - 0.49, Yb = 2.36;
       var sxb = px(Xb, d), syb = py(Yb, d);
       var rb = Math.max(2.2, (f / d) * 0.42);
       var hg = c.createRadialGradient(sxb, syb, 0, sxb, syb, rb);
@@ -4168,7 +4143,7 @@
 
     function dessinerPK(c, z, d) {
       if (d < 3.5 || quaiA(z)) return;
-      if (horsCouloirLarge(px(XD - 0.68, d), px(XD, d), d)) return;
+      if (horsCouloirLarge(px(XD - 0.94, d), px(XD, d), d)) return;
       /* Ni au-delà de la bouche d'une station en vue : la plaque est
          sur le piédroit du tunnel, et le tunnel s'arrête là. Elle se
          poserait sinon par-dessus le quai, à travers le mur. */
@@ -4208,13 +4183,14 @@
          tunnel, et c'est délibéré. Au champ de vision d'un pare-brise,
          un disque de soixante centimètres est illisible à quarante
          mètres — donc illisible à l'instant où il servirait. */
-      var r = k * 0.75;
+      var r = k * 0.48;
       c.save();
       c.beginPath(); c.arc(sx, sy, r, 0, 6.2832);
       c.fillStyle = gris(252, 252, 252, l); c.fill();
-      c.lineWidth = Math.max(1, r * 0.22);
+      c.lineWidth = Math.max(1, r * 0.18);
       c.strokeStyle = gris(214, 69, 65, l); c.stroke();
       c.fillStyle = gris(20, 26, 34, l);
+      if (r < 5) { c.restore(); return; }
       c.font = '700 ' + Math.max(6, r * 1.15) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(texte, sx, sy);

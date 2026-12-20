@@ -409,7 +409,7 @@
       filtre.connect(effet); effet.connect(delai);
       delai.connect(amorti); amorti.connect(bus);
       amorti.connect(retour); retour.connect(delai);
-      salle = { sec:sec, effet:effet, delai:delai, amorti:amorti, type:-1, part:0 };
+      salle = { sec:sec, effet:effet, delai:delai, amorti:amorti, retour:retour, type:-1, part:0 };
     }
     var t = ctx.currentTime;
     if (part > 0 && salle.type !== type) {

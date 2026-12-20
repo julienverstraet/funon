@@ -283,6 +283,7 @@
       b.addEventListener('click', function () {
         ligneEditee = i;
         construire();
+        hote.children[i].focus({preventScroll:true});
       });
       hote.appendChild(b);
     });
@@ -474,8 +475,10 @@
     construireStations();
   }
 
-  function ouvrir() {
+  function ouvrir(index) {
+    if (reseau.lignes[index]) ligneEditee = index;
     construire();
+    $('panneau-editeur').querySelector('.panneau-corps').scrollTop = 0;
     $('panneau-editeur').showModal();
   }
 
