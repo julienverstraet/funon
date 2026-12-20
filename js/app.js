@@ -280,7 +280,36 @@
     } else {
       global.addEventListener('resize', ajuster);
     }
-    global.addEventListener('orientationchange', function () { setTimeout(ajuster, 250); });
+    // Sur iPhone, les barres du navigateur changent encore après la rotation.
+    // Recaler uniquement le jeu. Le zoom et les panneaux gardent leur défilement.
+    var vue = global.visualViewport, demande = 0, finRotation;
+    function recaler() {
+      demande = 0;
+      if (vue && Math.abs(vue.scale - 1) > 0.01) return;
+      var h = Math.round(vue ? vue.height : global.innerHeight);
+      if (h > 0) document.body.style.setProperty('--hauteur-visible', h + 'px');
+      if (document.querySelector('dialog[open]')) return;
+      if (global.scrollY || global.scrollX) global.scrollTo(0, 0);
+      if (document.body.scrollTop) document.body.scrollTop = 0;
+      if (!global.ResizeObserver) ajuster();
+    }
+    function planifier() {
+      if (!demande) demande = requestAnimationFrame(recaler);
+    }
+    function rotation() {
+      planifier();
+      clearTimeout(finRotation);
+      finRotation = setTimeout(planifier, 450);
+    }
+    global.addEventListener('orientationchange', rotation);
+    global.addEventListener('resize', planifier);
+    global.addEventListener('pageshow', planifier);
+    if (vue) {
+      vue.addEventListener('resize', planifier);
+      vue.addEventListener('scroll', planifier);
+    }
+    document.addEventListener('close', rotation, true);
+    planifier();
 
     /* « pause » compte les raisons de s'arrêter, et un compteur se
        nourrit de FRONTS, jamais d'états. Lui passer document.hidden tel

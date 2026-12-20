@@ -136,7 +136,7 @@
   var HM  = 2.62;   /* hauteur des piédroits : au-dessus, la voûte */
   var HV  = 4.30;   /* hauteur de la clé de voûte */
   var HQ  = 1.05;   /* hauteur du quai au-dessus du rail */
-  var HQT = 2.62;   /* hauteur de l'ouverture sur le quai */
+  var HQT = 3.78;   /* hauteur de l'ouverture sur le quai */
   var PQ  = 4.40;   /* profondeur du quai */
   var VOIE = 0.7175;/* demi-écartement des rails */
 
@@ -1993,238 +1993,126 @@
       c.fill();
     }
 
-    /* L'ouverture sur les quais, à une position donnée de la voie. Elle
-       s'évase sur trois mètres au lieu de s'ouvrir d'un coup : on voit
-       la bouche de la station arriver, et le polygone garde toujours le
-       même nombre de points — donc la bande entre deux tranches se
-       remplit sans cas particulier.
-
-       Les deux côtés s'ouvrent ensemble, et de la même largeur : une
-       station est une seule boîte, pas deux demi-stations qu'il faudrait
-       tenir d'accord. */
-    function quaiA(zAbs) {
-      var a = aVue;
-      if (!a) return null;
-      var debut = a.pos - DEPART_QUAI, fin = a.pos + MARGE_NEZ;
-      if (zAbs < debut - 3 || zAbs > fin + 3) return null;
-      var t = Math.min((zAbs - (debut - 3)) / 3, (fin + 3 - zAbs) / 3, 1);
-      if (t <= 0) return null;
-      return { t: t, arret: a };
+    // La paroi du tunnel reste entière. Rien dans cette géométrie
+    // ne dépend de la largeur ni de la luminosité de la station.
+    function quaiA(z) {
+      return !!aVue && z >= aVue.pos - DEPART_QUAI && z <= aVue.pos + MARGE_NEZ;
     }
 
-    /* La section du tube à une distance donnée, éventuellement ouverte
-       sur les quais. Les points vont du pied gauche au pied droit, par
-       la voûte ; le sol referme. La voûte est tracée autour de l'axe du
-       TUBE et non de la cabine : c'est ce décalage qui fait qu'on se
-       sent assis d'un côté. */
-    function section(d, zAbs, sortie) {
-      var q = quaiA(zAbs);
-      var pw = q ? PQ * q.t : 0;
-      sortie.length = 0;
+    var tube = [XG, OEIL];
+    for (var angle = 0; angle <= 12; angle++) {
+      var theta = Math.PI * angle / 12;
+      tube.push(XC - RX * Math.cos(theta), OEIL - HM - (HV - HM) * Math.sin(theta));
+    }
+    tube.push(XD, OEIL);
+    var ptsA = [], ptsB = [], aVue = null;
 
-      function pt(X, Y) { sortie.push(px(X, d), py(Y, d)); }
-
-      pt(XG, 0);
-      if (pw > 0.01) {
-        pt(XG, HQ); pt(XG - pw, HQ); pt(XG - pw, HQT); pt(XG, HQT);
+    function section(d, pts) {
+      var e = f / d, milieu = cx + devers(d) * e;
+      for (var i = 0; i < tube.length; i += 2) {
+        pts[i] = milieu + tube[i] * e;
+        pts[i + 1] = cy + tube[i + 1] * e;
       }
-      pt(XG, HM);
-      for (var i = 0; i <= 10; i++) {
-        var th = Math.PI * (1 - i / 10);
-        pt(XC + RX * Math.cos(th), HM + (HV - HM) * Math.sin(th));
-      }
-      pt(XD, HM);
-      if (pw > 0.01) {
-        pt(XD, HQT); pt(XD + pw, HQT); pt(XD + pw, HQ); pt(XD, HQ);
-      }
-      pt(XD, 0);
-      return { pw: pw, q: q };
     }
 
     function cheminSection(c, pts, inverse) {
-      var n = pts.length / 2;
       if (inverse) {
-        for (var i = n - 1; i >= 0; i--) c.lineTo(pts[i * 2], pts[i * 2 + 1]);
+        for (var i = pts.length - 2; i >= 0; i -= 2) c.lineTo(pts[i], pts[i + 1]);
       } else {
         c.moveTo(pts[0], pts[1]);
-        for (var j = 1; j < n; j++) c.lineTo(pts[j * 2], pts[j * 2 + 1]);
+        for (var j = 2; j < pts.length; j += 2) c.lineTo(pts[j], pts[j + 1]);
       }
     }
 
-    var ptsA = [], ptsB = [], aVue = null;
-    /* Les tranches de quai mises de côté pendant la boucle du tunnel,
-       six nombres chacune. Un tableau réutilisé d'une image à l'autre
-       plutôt qu'un tableau d'objets recréé soixante fois par seconde —
-       le ramasse-miettes n'a rien à faire ici. */
-    var quais = [];
+    // Une face de la voûte garde la même pente à chaque profondeur.
+    // Pour chaque bord, retenir la contrainte la plus serrée entre
+    // la cabine et l'entrée, puis découper une seule fois le canevas.
+    var normales = [], limites = [], masqueA = [], masqueB = [];
+    for (var bord = 0; bord < tube.length; bord += 2) {
+      var suivant = (bord + 2) % tube.length;
+      var nx = tube[bord + 1] - tube[suivant + 1], ny = tube[suivant] - tube[bord];
+      normales.push(nx, ny, nx * tube[bord] + ny * tube[bord + 1]);
+    }
 
-    /* La station visible depuis la cabine — celle qu'on vise, ou celle
-       qu'on n'a pas encore fini de quitter. Au tout début du trajet, la
-       rame est à quai à la PREMIÈRE station alors qu'elle vise déjà la
-       deuxième : s'en tenir à la cible ouvrirait la partie en plein
-       tunnel, sans le quai sous les fenêtres. Calculée une fois par
-       image, puis relue par tout le dessin. */
+    function restreindre(d) {
+      var delta = devers(d), e = f / d;
+      for (var i = 0; i < normales.length; i += 3) {
+        limites[i] = Math.max(limites[i], (normales[i + 2] + normales[i] * delta) * e);
+      }
+    }
+
+    function ouvrirVue(c, entree) {
+      if (entree <= PRES) return true;
+      for (var i = 0; i < normales.length; i += 3) limites[i] = -Infinity;
+      restreindre(entree);
+      // En virage, le bord le plus proche de l'axe est parfois à mi-chemin.
+      for (var d = PRES; d < entree; d += 2) restreindre(d);
+      var p = masqueA, q = masqueB;
+      p.length = 0;
+      p.push(-cx, -cy, L - cx, -cy, L - cx, H - cy, -cx, H - cy);
+      for (var k = 0; k < normales.length; k += 3) {
+        var a = normales[k], b = normales[k + 1], seuil = limites[k];
+        var u = p[p.length - 2], v = p[p.length - 1], avant = a * u + b * v - seuil;
+        q.length = 0;
+        for (var j = 0; j < p.length; j += 2) {
+          var xx = p[j], yy = p[j + 1], apres = a * xx + b * yy - seuil;
+          if ((avant >= 0) !== (apres >= 0)) {
+            var t = avant / (avant - apres);
+            q.push(u + (xx - u) * t, v + (yy - v) * t);
+          }
+          if (apres >= 0) q.push(xx, yy);
+          u = xx; v = yy; avant = apres;
+        }
+        if (q.length < 6) return false;
+        var tmp = p; p = q; q = tmp;
+      }
+      c.beginPath();
+      c.moveTo(cx + p[0], cy + p[1]);
+      for (var h = 2; h < p.length; h += 2) c.lineTo(cx + p[h], cy + p[h + 1]);
+      c.closePath();
+      c.clip();
+      return true;
+    }
+
     function arretEnVue() {
       for (var i = Math.max(0, cible - 1); i <= cible; i++) {
         var a = arrets[i];
-        if (!a) continue;
-        if (x <= a.pos + MARGE_NEZ + 6 && x + portee >= a.pos - DEPART_QUAI - 3) return a;
+        if (a && x < a.pos + MARGE_NEZ && x + portee > a.pos - DEPART_QUAI) return a;
       }
       return null;
     }
 
     function dessinerTunnel(c) {
-      var reduit = Reglages.mouvementReduit();
       portee = PORTEE[phares];
       aVue = arretEnVue();
       majCourbe();
       majCouloir();
 
-      /* Les tranches sont découpées en PROGRESSION GÉOMÉTRIQUE et non
-         en mètres : une tranche lointaine couvre alors à l'écran la
-         même hauteur qu'une tranche proche, et le dégradé du tunnel n'a
-         pas de bandes. Elles sont fixes par rapport à la cabine — ce
-         qui donne le mouvement, ce sont les anneaux, les traverses, les
-         lampes et le quai, posés sur la voie. */
-      var n = reduit ? 26 : 38;
+      var n = Reglages.mouvementReduit() ? 26 : 38;
       var pas = Math.pow(portee / PRES, 1 / n);
-
+      var d2 = portee;
+      section(d2, ptsB);
       for (var k = n; k >= 1; k--) {
-        var d2 = PRES * Math.pow(pas, k);
-        var d1 = PRES * Math.pow(pas, k - 1);
-        var dm = (d1 + d2) / 2;
-
-        var iB = section(d2, x + d2, ptsB);
-        var iA = section(d1, x + d1, ptsA);
-        var l = lumiere(dm, iA.q ? iA.q.t : 0);
-
+        var d1 = d2 / pas;
+        section(d1, ptsA);
+        var l = lumiere((d1 + d2) * 0.5, 0);
         c.fillStyle = gris(58, 64, 74, l);
         c.beginPath();
         cheminSection(c, ptsB, false);
         cheminSection(c, ptsA, true);
         c.closePath();
         c.fill();
-
-        /* Le ballast, plus sombre que les piédroits. Il couvre les deux
-           voies d'un seul tenant : il n'y a qu'un radier. */
         face(c, [[XG, 0, d1], [XD, 0, d1], [XD, 0, d2], [XG, 0, d2]], gris(30, 33, 39, l));
-
-        if (iA.pw > 0.01 || iB.pw > 0.01) {
-          /* Les quais ne se dessinent PAS ici, et c'est la seconde
-             moitié de la correction « on voyait la station à travers
-             les parois ». La première ne couvrait que l'habillage —
-             carrelage, noms, bancs ; il restait la structure elle-même,
-             dalles, nez de quai et murs du fond, et elle se voyait
-             encore par les bords du tunnel.
-
-             La raison tient en une phrase : une tranche de tunnel n'est
-             pas un disque, c'est un ANNEAU. Elle ne peint que la bande
-             entre deux sections, donc elle ne recouvre rien de ce qui
-             a été peint HORS de sa propre silhouette. Or un quai est
-             quatre mètres plus large que le tube : projeté de loin, il
-             déborde justement par là, dans les coins de l'image que
-             plus aucune tranche ne viendra repeindre.
-
-             On met donc de côté, et on dessine après, en une passe
-             découpée à la bouche de la station. L'ordre du plus loin au
-             plus près est conservé puisqu'on parcourt la même boucle. */
-          var lq = Math.max(l, 0.5 * (iA.q ? iA.q.t : 0));
-          quais.push(iA.pw, iB.pw, d1, d2, l, lq);
-        }
+        var tmp = ptsA; ptsA = ptsB; ptsB = tmp;
+        d2 = d1;
       }
-
-      /* La passe des quais, à l'abri de la découpe. */
-      if (quais.length) {
-        var dBouche = aVue ? (aVue.pos - DEPART_QUAI - 3) - x : -1;
-        var coupe = dBouche > PRES;
-        if (coupe) {
-          c.save();
-          /* Le couloir AUSSI, et c'est ce qui manquait : la bouche de
-             la station seule suffisait en ligne droite, où elle est la
-             section la plus étroite du trajet. En courbe elle est
-             décalée et déborde des sections qu'on traverse pour y
-             arriver — et la structure du quai repassait par-dessus les
-             parois. Les deux découpes se cumulent. */
-          bandeCouloir(c, dBouche);
-          section(dBouche, aVue.pos - DEPART_QUAI - 3, ptsA);
-          c.beginPath();
-          cheminSection(c, ptsA, false);
-          c.closePath();
-          c.clip();
-        }
-        for (var iq = 0; iq < quais.length; iq += 6) {
-          trancheDeQuai(c, 1, quais[iq], quais[iq + 1], quais[iq + 2],
-                        quais[iq + 3], quais[iq + 4], quais[iq + 5]);
-          trancheDeQuai(c, -1, quais[iq], quais[iq + 1], quais[iq + 2],
-                        quais[iq + 3], quais[iq + 4], quais[iq + 5]);
-        }
-        if (coupe) c.restore();
-        quais.length = 0;
-      }
-
-      /* ---- Tout ce qui vient après le tube, par tranches ----
-
-         Et « tout » veut dire tout : la voie, les anneaux, les câbles,
-         les panneaux, les lampes, la poussière. La première version ne
-         faisait passer par le couloir que les objets posés — lampes et
-         panneaux — en laissant la voie et les anneaux dehors. Ils
-         traversaient donc les parois exactement comme le reste, et
-         c'est ce qu'on voyait encore : deux rails et des anneaux qui
-         continuaient tranquillement par-dessus le mur intérieur d'une
-         courbe. Ce qui est dessiné après le tube doit TOUT passer par
-         le couloir, sans exception — c'est la seule règle qui tienne.
-
-         Les tranches vont du plus loin au plus près, comme les tranches
-         du tube lui-même. Chacune reprend la découpe à zéro dans son
-         propre save() : on ne peut pas élargir une découpe, seulement
-         la resserrer, donc on ne peut pas aller du plus près au plus
-         loin en la cumulant. Dix découpes par image au lieu de quatre,
-         et c'est le prix de l'ordre juste. */
       dessinerCouche(c, PRES, 1e9);
       dessinerStation(c);
-
-      /* ---- Ce qu'on ne voit pas parce que la paroi est devant ----
-
-         Depuis que la ligne tourne, tout ce qui est dessiné APRÈS le
-         tube se posait par-dessus lui : les lampes, les panneaux, la
-         rame d'en face et jusqu'à la poussière traversaient les murs
-         dans les courbes. Le tube, lui, se masque tout seul — ses
-         tranches se peignent du plus loin au plus près. Ce qui vient
-         ensuite n'a pas cette chance.
-
-         La parade est le COULOIR : l'intersection des sections du tube
-         traversées avant d'arriver à l'objet. D'ici, un objet à
-         soixante mètres ne se voit que par le trou que laissent toutes
-         les sections comprises entre lui et nous — et en courbe, ce
-         trou se ferme. C'est aussi la raison pour laquelle on ne voit
-         pas loin dans une courbe réelle.
-
-         Les objets sont donc dessinés en TROIS GROUPES de profondeur,
-         chacun derrière un couloir un peu plus étroit que le précédent,
-         les découpes s'ajoutant les unes aux autres. Trois groupes et
-         non trente : la découpe est ce qui coûte le plus cher ici, et
-         au-delà de trois l'image ne change plus.
-
-         Le premier groupe n'a pas de découpe du tout. En deçà d'une
-         douzaine de mètres, aucune paroi ne s'interpose — et un objet
-         proche est justement celui qu'une découpe trop zélée ferait
-         disparaître sous le nez. */
-      /* La rame d'en face passe en dernier : elle est plus près de nous
-         que le quai d'en face, dont elle cache le bas quand elle est à
-         quai. Dessinée plus tôt, elle disparaîtrait derrière un mur
-         qu'elle masque en réalité. Elle est rangée d'après son NEZ, qui
-         est son point le plus proche, et bornée au plan rapproché :
-         quand elle nous dépasse, son nez est DERRIÈRE nous et sa
-         distance devient négative. */
       dessinerCroisement(c);
-
-
-      /* La matière et l'air, par-dessus tout ce qui est solide : le
-         mouchetis marbre les parois comme la rame d'en face, et la
-         poussière flotte devant les deux. Ils sont DANS le tunnel, donc
-         ils tremblent avec lui — voir dessinerCabineVue. */
       mouchetis(c);
     }
+
+
 
     /* Les jalons du couloir : les profondeurs auxquelles on relève une
        section pour en faire une découpe. Géométriques, comme tout ce
@@ -2308,31 +2196,6 @@
       return horsCouloir(sxG, d) || horsCouloir(sxD, d);
     }
 
-    /* Pour la station, le couloir devient une simple BANDE VERTICALE
-       posée en découpe. Un rectangle coûte à peu près rien là où quatre
-       polygones coûtaient cher, et il dit la même chose : en courbe,
-       c'est le décalage latéral qui ferme la vue, pas la hauteur. */
-    function bandeCouloir(c, d) {
-      var i = -1;
-      for (var k = 0; k < JALONS.length; k++) {
-        if (d > JALONS[k]) i = k; else break;
-      }
-      if (i < 0) return;
-      c.beginPath();
-      c.rect(bordG[i], 0, Math.max(0, bordD[i] - bordG[i]), H);
-      c.clip();
-    }
-
-    /* Tout ce qui est posé dans le tunnel et qui n'est pas le tunnel.
-       Rassemblé en une seule fonction pour que chaque groupe de
-       profondeur en fasse un appel — et pour qu'on n'oublie pas, en
-       ajoutant un objet un jour, de le faire passer par le couloir.
-
-       La rame d'en face est rangée d'après son NEZ, qui est son point
-       le plus proche : son arrière se trouve donc un peu moins découpé
-       qu'il ne devrait. Elle fait quatre-vingts mètres et le couloir ne
-       change guère sur cette longueur ; la découper voiture par voiture
-       coûterait cinq découpes pour un pixel. */
     function dessinerCouche(c, dMin, dMax) {
       dessinerVoie(c, dMin, dMax);
       dessinerAnneaux(c, dMin, dMax);
@@ -2342,40 +2205,6 @@
       dessinerLimitation(c, dMin, dMax);
       dessinerLampes(c, dMin, dMax);
       dessinerPoussiere(c, dMin, dMax);
-    }
-
-    /* Une tranche de quai, d'un côté ou de l'autre du tube. Les deux
-       quais d'une station passent par le même code : deux copies
-       finiraient par ne plus avoir la même bande d'éveil. « s » est la
-       direction vers l'extérieur — vers le mur du fond. */
-    function trancheDeQuai(c, s, pw1, pw2, d1, d2, l, lq) {
-      var bord = (s > 0) ? XD : XG;          /* le nez de quai */
-      var w1 = bord + s * pw1, w2 = bord + s * pw2;
-
-      // Dégradé en perspective. Les murs à gauche et à droite sont
-      // éclairés depuis le plafond, avec une ombre au ras de la dalle.
-      var dm = Math.sqrt(d1 * d2);
-      var mur = gris(205, 211, 218, lq);
-      if (dm < 75) {
-        mur = c.createLinearGradient(0, py(HQT, dm), 0, py(HQ, dm));
-        mur.addColorStop(0, gris(113, 127, 145, lq));
-        mur.addColorStop(0.18, gris(237, 235, 219, lq));
-        mur.addColorStop(0.58, gris(209, 218, 227, lq));
-        mur.addColorStop(1, gris(136, 151, 164, lq));
-      }
-
-      /* la dalle */
-      face(c, [[bord, HQ, d1], [w1, HQ, d1], [w2, HQ, d2], [bord, HQ, d2]],
-           gris(150, 152, 158, lq));
-      /* la bande d'éveil, au bord */
-      face(c, [[bord, HQ, d1], [bord + s * 0.5, HQ, d1],
-               [bord + s * 0.5, HQ, d2], [bord, HQ, d2]], gris(205, 170, 60, lq));
-      /* le nez de quai, sous la dalle */
-      face(c, [[bord, 0, d1], [bord, HQ, d1], [bord, HQ, d2], [bord, 0, d2]],
-           gris(44, 47, 53, l));
-      /* le mur du fond, carrelé */
-      face(c, [[w1, HQ, d1], [w1, HQT, d1], [w2, HQT, d2], [w2, HQ, d2]],
-           mur);
     }
 
     /* ---- Les irrégularités du ballast ----
@@ -2646,8 +2475,9 @@
         if (d < PRES || d > portee) continue;
         if (d < dMin || d >= dMax) continue;
         if (horsCouloirLarge(px(XG, d), px(XD, d), d)) continue;
-        var info = section(d, z, ptsA);
-        c.strokeStyle = gris(88, 95, 106, lumiere(d, info.q ? info.q.t : 0));
+        if (quaiA(z)) continue;
+        section(d, ptsA);
+        c.strokeStyle = gris(88, 95, 106, lumiere(d, 0));
         c.lineWidth = Math.max(1, (f / d) * 0.05);
         c.beginPath();
         cheminSection(c, ptsA, false);
@@ -2682,8 +2512,7 @@
                câbles traversent le carrelage comme deux rampes. Les deux
                parois s'ouvrant ensemble, les quatre câbles s'arrêtent
                ensemble. */
-            var q = quaiA(z);
-            if (q && q.t > 0.25) { premier = true; continue; }
+            if (quaiA(z)) { premier = true; continue; }
             /* une flèche entre deux supports : un câble tendu droit ne
                ressemble à rien */
             var fl = 0.07 * Math.sin((z % ECART_VOUSSOIR) / ECART_VOUSSOIR * Math.PI);
@@ -2701,6 +2530,7 @@
       var reduit = Reglages.mouvementReduit();
       var a = reduit ? 0.34 : 0.55;
       for (var i = lampes.length - 1; i >= 0; i--) {
+        if (quaiA(lampes[i].z)) continue;
         var d = lampes[i].z - x;
         if (d < PRES || d > portee * 1.6) continue;
         if (d < dMin || d >= dMax) continue;
@@ -2736,54 +2566,206 @@
        parce qu'une fois la rame arrêtée, c'est LUI qu'on lit : le nom de
        notre propre quai est alors à un mètre du pare-brise, étiré sur
        toute la largeur de l'écran et illisible. */
+    // La station se termine sur un mur fixe à la cote « fin ». Le dégradé
+    // suit sa hauteur physique, y compris au moment où la rame s'arrête.
+    var SOMMET = 5.85;
+    function fondStation(c, d, ligne) {
+      var e = f / d;
+      c.save();
+      c.translate(px(XC, d), cy);
+      c.scale(e, e);
+      var demi = RX + PQ, bas = OEIL - HQ, haut = OEIL - HQT;
+      var voute = OEIL - SOMMET;
+      var enduit = c.createLinearGradient(0, voute, 0, bas);
+      enduit.addColorStop(0, '#344354');
+      enduit.addColorStop(0.38, '#748493');
+      enduit.addColorStop(0.70, '#bcc5c8');
+      enduit.addColorStop(1, '#667583');
+      c.beginPath();
+      c.moveTo(-demi, bas);
+      c.lineTo(-demi, haut);
+      c.lineTo(-RX, voute);
+      c.lineTo(RX, voute);
+      c.lineTo(demi, haut);
+      c.lineTo(demi, bas);
+      c.lineTo(RX, bas);
+      for (var i = tube.length - 4; i >= 2; i -= 2) c.lineTo(tube[i] - XC, tube[i + 1]);
+      c.lineTo(-RX, bas);
+      c.closePath();
+      c.fillStyle = enduit;
+      c.fill();
+
+      // Double retour autour de l'ouverture du tunnel de sortie.
+      c.beginPath();
+      c.moveTo(-RX, bas);
+      for (var j = 2; j < tube.length - 2; j += 2) c.lineTo(tube[j] - XC, tube[j + 1]);
+      c.lineTo(RX, bas);
+      c.lineJoin = 'round';
+      c.lineWidth = 0.39;
+      c.strokeStyle = '#4c5a68';
+      c.stroke();
+      c.lineWidth = 0.22;
+      c.strokeStyle = '#1c2733';
+      c.stroke();
+
+      for (var s = -1; s <= 1; s += 2) {
+        var bord = s * (RX + 0.21), centre = s * (RX + PQ / 2);
+        c.fillStyle = '#414f5d';
+        c.fillRect(bord, bas - 0.32, s * (PQ - 0.21), 0.32);
+        c.fillStyle = ligne.couleur;
+        c.fillRect(bord, OEIL - 3.19, s * (PQ - 0.21), 0.17);
+        c.fillStyle = '#35404e';
+        c.fillRect(centre - 0.63, haut + 0.73, 1.26, bas - haut - 0.73);
+        c.fillStyle = '#5c6e7c';
+        c.fillRect(centre - 0.52, haut + 0.84, 1.04, bas - haut - 0.87);
+        c.fillStyle = '#c9d1cf';
+        c.fillRect(centre + 0.25, bas - 0.85, 0.16, 0.045);
+        c.fillStyle = '#fff1cb';
+        c.fillRect(centre - 0.8, haut + 0.24, 1.6, 0.10);
+      }
+      // Le cartouche frontal reste lisible sur une vitre étroite.
+      if (e > 4) {
+        c.fillStyle = '#283542';
+        c.fillRect(-3.78, voute + 0.21, 7.56, 1.14);
+        c.fillStyle = '#d1dce4';
+        c.fillRect(-3.74, voute + 0.11, 7.48, 1.12);
+        c.fillStyle = '#162e4e';
+        c.fillRect(-3.67, voute + 0.17, 7.34, 1.00);
+        c.beginPath();
+        c.arc(-3.08, voute + 0.67, 0.43, 0, Math.PI * 2);
+        c.fillStyle = ligne.couleur;
+        c.fill();
+        c.scale(0.01, 0.01);
+        c.textBaseline = 'middle';
+        c.textAlign = 'center';
+        c.font = 'bold 61px system-ui, sans-serif';
+        c.fillStyle = Reseau.surCouleur(ligne.couleur);
+        c.fillText(ligne.lettre, -308, (voute + 0.65) * 100, 67);
+        c.fillStyle = '#f5f8fc';
+        c.font = 'bold 78px system-ui, sans-serif';
+        c.fillText(aVue.nom, 56, (voute + 0.65) * 100, 584);
+      }
+      c.restore();
+    }
+
+    // Un seul chemin par surface, même en courbe. Les joints de construction
+    // sont fixes dans la station et indépendants du découpage du tunnel.
+    var profilQuai = [];
+    function stationLongitudinale(c, xa, ya, xb, yb, couleur) {
+      var p = profilQuai, i;
+      c.fillStyle = couleur;
+      c.beginPath();
+      for (i = 0; i < p.length; i += 2) {
+        c.lineTo(p[i] + xa * p[i+1], cy + (OEIL - ya) * p[i+1]);
+      }
+      for (i = p.length - 2; i >= 0; i -= 2) {
+        c.lineTo(p[i] + xb * p[i+1], cy + (OEIL - yb) * p[i+1]);
+      }
+      c.closePath();
+      c.fill();
+    }
+
+    function structureStation(c, debut, fin) {
+      var proche = Math.max(PRES, debut - x), loin = fin - x;
+      var ligne = Reseau.ligne(ligneIdx);
+      var n = Reglages.mouvementReduit() ? 12 : 18;
+      var pas = Math.pow(loin / proche, 1 / n);
+      profilQuai.length = 0;
+      for (var i = 0, d = proche; i <= n; i++, d *= pas) {
+        if (i === n) d = loin;
+        profilQuai.push(px(0, d), f / d);
+      }
+      fondStation(c, loin, ligne);
+      var bande = stationLongitudinale;
+      var toit = c.createLinearGradient(0, 0, 0, cy);
+      toit.addColorStop(0, '#243243');
+      toit.addColorStop(1, '#596c7f');
+      bande(c, XG, SOMMET, XD, SOMMET, toit);
+      // Un liseré de lumière sur la tête des rails, sous la verrière.
+      var reflet = c.createLinearGradient(0, cy, 0, H);
+      reflet.addColorStop(0, 'rgba(207,225,230,.12)');
+      reflet.addColorStop(1, 'rgba(249,231,196,.56)');
+      for (var rail = -1; rail <= 1; rail += 2) {
+        var xr = VOIE * rail;
+        bande(c, xr - 0.018, 0.17, xr + 0.018, 0.17, reflet);
+        bande(c, xr - ENTREVOIE - 0.018, 0.17, xr - ENTREVOIE + 0.018, 0.17, reflet);
+      }
+      for (var s = -1; s <= 1; s += 2) {
+        var bord = s > 0 ? XD : XG, mur = bord + s * PQ;
+        var corniche = bord + s * 0.86;
+        // Les surfaces suivent les points de fuite. Le halo s'atténue
+        // au-dessus et sous la ligne du diffuseur, sans filtre de flou.
+        var murEclaire = c.createLinearGradient(0, cy - H * 0.25, 0, cy + H * 0.12);
+        murEclaire.addColorStop(0, '#b8c2c9');
+        murEclaire.addColorStop(0.35, '#f2e7d0');
+        murEclaire.addColorStop(0.68, '#c6d1d7');
+        murEclaire.addColorStop(1, '#8a9ca9');
+        var plafond = c.createLinearGradient(cx, 0, cx + s * L / 2, 0);
+        plafond.addColorStop(0, '#46596a');
+        plafond.addColorStop(1, '#6d7f8e');
+        bande(c, bord, SOMMET, mur, HQT, plafond);
+        bande(c, bord, SOMMET, bord + s * 0.28, SOMMET - 0.13, '#293745');
+        bande(c, bord, 0, bord, HQ, '#252f3c');
+        bande(c, bord, HQ - 0.35, bord, HQ - 0.17, '#344252');
+        bande(c, bord, HQ - 0.29, bord, HQ - 0.26, '#516173');
+        var sol = c.createLinearGradient(0, cy, 0, cy + H * 0.3);
+        sol.addColorStop(0, '#788794');
+        sol.addColorStop(0.57, '#b3b4b2');
+        sol.addColorStop(1, '#919da7');
+        bande(c, bord, HQ, mur, HQ, sol);
+        bande(c, corniche, HQ, corniche + s * 0.45, HQ, 'rgba(255,235,180,.12)');
+        bande(c, bord, HQ, bord + s * 0.51, HQ, '#eab849');
+        bande(c, bord, HQ - 0.14, bord, HQ, '#131c28');
+        bande(c, bord, HQ, bord + s * 0.046, HQ, '#ffe29a');
+        bande(c, bord + s * 0.50, HQ, bord + s * 0.57, HQ, '#59534a');
+        bande(c, mur, HQ, mur, HQT, murEclaire);
+        bande(c, mur, HQ, mur, HQ + 0.31, '#556675');
+        bande(c, mur, 3.02, mur, 3.19, ligne.couleur);
+        bande(c, mur, HQT - 0.26, mur, HQT, '#8897a1');
+        bande(c, mur, HQ, mur - s * 0.65, HQ, 'rgba(25,39,55,.13)');
+        bande(c, mur, HQ, mur - s * 0.16, HQ, 'rgba(21,29,39,.32)');
+        // Suspension continue, une face sombre et un diffuseur en sous-face.
+        bande(c, corniche, HQT + 0.11, mur, HQT, '#81929f');
+        bande(c, corniche, HQT - 0.09, corniche + s * 1.18, HQT - 0.09, 'rgba(255,231,178,.24)');
+        bande(c, corniche, HQT + 0.13, corniche, HQT - 0.09, '#263242');
+        bande(c, corniche, HQT - 0.09, corniche + s * 0.54, HQT - 0.09, '#fff0c8');
+        bande(c, corniche, HQT, corniche, HQT - 0.08, '#fff4d8');
+        bande(c, mur, HQT - 0.29, mur, HQT - 0.23, '#f1ead5');
+      }
+      // Les nervures suivent la travée. Contraste faible, éclairage fixe.
+      if (!Reglages.mouvementReduit()) {
+        for (var z = fin - 8; z > Math.max(x + PRES, debut); z -= 13) {
+          var dz = z - x;
+          c.beginPath();
+          c.moveTo(px(XG - 0.86, dz), py(SOMMET - 0.4, dz));
+          c.lineTo(px(XG, dz), py(SOMMET, dz));
+          c.lineTo(px(XD, dz), py(SOMMET, dz));
+          c.lineTo(px(XD + 0.86, dz), py(SOMMET - 0.4, dz));
+          c.moveTo(px(XG - 0.86, dz), py(SOMMET - 0.4, dz));
+          c.lineTo(px(XG - 0.86, dz), py(HQT + 0.11, dz));
+          c.moveTo(px(XD + 0.86, dz), py(SOMMET - 0.4, dz));
+          c.lineTo(px(XD + 0.86, dz), py(HQT + 0.11, dz));
+          c.strokeStyle = 'rgba(15,27,42,.35)';
+          c.lineWidth = Math.max(0.5, 0.115 * f / dz);
+          c.stroke();
+        }
+      }
+    }
+
     function dessinerStation(c) {
       var a = aVue;
       if (!a) return;
       var debut = a.pos - DEPART_QUAI, fin = a.pos + MARGE_NEZ;
-
-      /* ---- On ne voit une station qu'à travers la bouche du tunnel ----
-
-         Le défaut, signalé en jeu : en approche, le carrelage de la
-         station se voyait À TRAVERS les parois du tunnel, de part et
-         d'autre. C'est le propre de l'algorithme du peintre, et cela
-         n'avait rien d'un détail de réglage : les tranches de tunnel se
-         peignent du plus loin au plus près, puis l'habillage du quai se
-         peint PAR-DESSUS TOUT, y compris par-dessus des parois qui sont
-         pourtant devant lui. Le mur de quai est à quatre mètres plus à
-         droite que le piédroit : projeté, il déborde largement de
-         l'ouverture, et ce débord se posait sur le tunnel.
-
-         La parade coûte quatre lignes : on découpe la section du tube à
-         l'entrée de la station, et on n'autorise l'habillage qu'à
-         l'intérieur. C'est exactement ce que fait l'œil — d'ici, une
-         station ne se voit que par le trou au bout du tunnel, et elle
-         s'élargit à mesure qu'on s'en approche parce que ce trou
-         s'élargit.
-
-         Une fois la bouche franchie, plus de découpe : on est dedans,
-         et il n'y a plus rien devant. */
-      var dBouche = (debut - 3) - x;
-      var decoupe = dBouche > PRES;
-      if (decoupe) {
-        c.save();
-        /* Le couloir d'abord, la bouche ensuite. La bouche seule
-           suffisait tant que la ligne était droite : elle est la
-           section la plus étroite du trajet jusqu'à la station. En
-           courbe elle ne l'est plus — elle est décalée, et elle déborde
-           des sections qu'on traverse pour y arriver. Les deux
-           découpes se cumulent, et c'est leur intersection qui est
-           juste. */
-        bandeCouloir(c, dBouche);
-        section(dBouche, debut - 3, ptsA);
-        c.beginPath();
-        cheminSection(c, ptsA, false);
-        c.closePath();
-        c.clip();
-      }
-
-      /* Celui d'en face d'abord : il est plus loin. */
+      var entree = debut - x;
+      if (fin - x <= PRES) return;
+      c.save();
+      if (!ouvrirVue(c, entree)) { c.restore(); return; }
+      c.globalAlpha = Math.min(1, (portee - entree) / 18);
+      structureStation(c, debut, fin);
       habillerQuai(c, a, -1, debut, fin);
       habillerQuai(c, a, 1, debut, fin);
+
+
 
       /* Le repère est lui aussi DANS la station — mât planté sur le
          quai, à quatre-vingts centimètres au-delà du piédroit — donc il
@@ -2850,7 +2832,7 @@
                      juste ? '#4FD08A' : '#F2C14E', lr);
       }
 
-      if (decoupe) c.restore();
+      c.restore();
     }
 
     /* Un quai : le carrelage du mur du fond, les bancs, le nom. « s »
@@ -2867,28 +2849,7 @@
     function habillerQuai(c, a, s, debut, fin) {
       var Xmur = (s > 0) ? (XD + PQ) : (XG - PQ);
 
-      // Les bandes suivent la courbe dans la même découpe que le mobilier.
-      // Aucun filtre plein écran, aucune texture ou lumière clignotante.
-      var proche = Math.max(PRES, debut - x), loin = Math.min(portee, fin - x);
       var bord = s > 0 ? XD : XG;
-      if (loin > proche) {
-        ruban(c, Xmur, HQ, Xmur - s * 0.62, HQ, proche, loin, 'rgba(20,32,49,.11)', 9);
-        ruban(c, Xmur, HQ, Xmur - s * 0.17, HQ, proche, loin, 'rgba(16,26,40,.22)', 9);
-        ruban(c, bord, HQ - 0.13, bord, HQ, proche, loin, 'rgba(0,6,16,.5)', 9);
-        ruban(c, bord, HQ, bord + s * 0.06, HQ, proche, loin, 'rgba(255,244,179,.53)', 9);
-        ruban(c, bord + s * 0.52, HQ, bord + s * 0.57, HQ, proche, loin, 'rgba(37,34,32,.5)', 9);
-        // Une corniche et son diffuseur continu. L'intensité décroît vers le tunnel.
-        var Xl = bord + s * 0.84;
-        var lum = c.createLinearGradient(px(Xl, proche), 0, px(Xl, loin), 0);
-        lum.addColorStop(0, 'rgba(255,243,203,.94)');
-        lum.addColorStop(1, 'rgba(217,222,215,.46)');
-        ruban(c, Xl, HQT, Xl, HQT - 0.115, proche, loin, '#26303c', 10);
-        ruban(c, Xl, HQT - 0.115, Xl + s * 0.32, HQT - 0.115, proche, loin, lum, 10);
-        ruban(c, Xl, HQT - 0.065, Xl, HQT - 0.11, proche, loin, lum, 10);
-        ruban(c, Xl + s * 0.32, HQT, Xmur, HQT, proche, loin, 'rgba(255,221,158,.16)', 10);
-      }
-
-      /* le carrelage : des joints verticaux tous les 1,2 m */
       var zd = Math.ceil(Math.max(debut, x + PRES) / 1.2) * 1.2;
       var zf = Math.floor(Math.min(fin, x + portee) / 1.2) * 1.2;
       for (var z = zf; z >= zd; z -= 1.2) {
@@ -2903,50 +2864,18 @@
           c.lineTo(px(Xmur, d), py(HQ, d));
           c.stroke();
         }
-        c.strokeStyle = gris(160, 170, 182, lumiere(d, 1));
+        if (d > 40) continue;
+        c.strokeStyle = 'rgba(36,58,77,' + (0.25 * (1 - d / 40)) + ')';
         c.lineWidth = Math.max(1, (f / d) * 0.012);
         c.beginPath();
         c.moveTo(px(Xmur, d), py(HQ, d));
-        c.lineTo(px(Xmur, d), py(HQT, d));
+        c.lineTo(px(Xmur, d), py(3.02, d));
         c.stroke();
       }
 
-      /* Et les joints HORIZONTAUX, qui manquaient. Ce sont eux qui
-         portent la profondeur : les verticaux se contentent de défiler,
-         tandis que les horizontaux fuient vers le point de fuite, et
-         c'est cette convergence qui dit au premier coup d'œil que le
-         mur s'éloigne. Un mur n'ayant que ses joints verticaux se lit
-         comme une palissade.
-
-         Cinq traits suffisent pour tout le quai — un par assise — parce
-         qu'un trait sur un plan parallèle au regard se projette en
-         segment DROIT : le mur fait quatre-vingts mètres et coûte cinq
-         traits, pas cinq cents. Leur clarté décroît par un dégradé posé
-         entre les deux bouts, comme pour les rails, puisqu'un trait
-         unique n'a qu'une couleur. */
-      var zh1 = Math.max(debut, x + PRES), zh2 = Math.min(fin, x + portee);
-      if (zh2 > zh1 + 0.6) {
-        var dh1 = zh1 - x, dh2 = zh2 - x;
-        for (var yj = HQ + 0.26; yj < HQT - 0.1; yj += 0.26) {
-          var xa = px(Xmur, dh1), ya = py(yj, dh1);
-          var xb = px(Xmur, dh2), yb = py(yj, dh2);
-          var gj = c.createLinearGradient(xa, ya, xb, yb);
-          gj.addColorStop(0, gris(172, 179, 188, lumiere(dh1, 1)));
-          gj.addColorStop(1, gris(172, 179, 188, lumiere(dh2, 1)));
-          c.strokeStyle = gj;
-          c.lineWidth = Math.max(1, (f / Math.max(dh1, 4)) * 0.009);
-          /* Une ligne brisée et non un segment : en courbe, le joint
-             suit le mur, et un segment unique le traverserait. Dix
-             points pour quatre-vingts mètres — le mur n'est pas un
-             rail, il n'a pas besoin de plus. */
-          c.beginPath();
-          for (var ij = 0; ij <= 10; ij++) {
-            var dj = dh1 + (dh2 - dh1) * (ij / 10);
-            if (ij === 0) c.moveTo(px(Xmur, dj), py(yj, dj));
-            else c.lineTo(px(Xmur, dj), py(yj, dj));
-          }
-          c.stroke();
-        }
+      // Les joints horizontaux épousent la courbe de la paroi.
+      for (var yj = HQ + 0.57; yj < 3.02; yj += 0.28) {
+        stationLongitudinale(c, Xmur, yj, Xmur, yj + 0.012, 'rgba(47,64,76,.22)');
       }
 
       /* ---- Le mobilier se dessine du plus loin au plus près ----
@@ -3552,7 +3481,7 @@
     }
 
     var POLICE_MUR = '700 100px -apple-system, "Segoe UI", Roboto, sans-serif';
-    var Y_NOM = HQ + 1.52;       /* le haut des lettres, au-dessus du quai */
+    var Y_NOM = HQ + 1.74;       /* le haut des lettres, au-dessus du quai */
     var mesures = {};            /* largeur de chaque lettre, à la taille 100 */
 
     /* Mesurer coûte cher et le résultat ne change jamais : la police est
@@ -3937,36 +3866,22 @@
        marbrure à montrer, il a des joints — et il les a déjà, les
        verticaux tous les 1,2 m et les horizontaux toutes les assises.
        Le mouchetis s'efface donc à mesure qu'on entre en station. Il
-       en reste un sixième, pour la voûte et le radier qui sont
-       toujours du béton : assez pour qu'ils ne redeviennent pas des
-       aplats, trop peu pour qu'on le lise sur du carrelage.
-
-       L'effacement se fait sur trente mètres, et non sur les trois
-       mètres de bouche dont se contente l'éclairage : une matière qui
-       disparaît en un tiers de seconde se remarque autant que la
-       matière elle-même.
-
-       À la sortie, le même calcul par l'autre bout : tant qu'il reste
-       du quai devant le pare-brise, pas de marbrure, et elle revient
-       sur les dix derniers mètres — six d'entre eux étant déjà
-       au-delà du quai. Ce n'est pas un réglage au jugé : c'est très
-       exactement là que la station cesse d'être « en vue » pour
-       arretEnVue, et les deux doivent s'éteindre ensemble, faute de
-       quoi le mouchetis reviendrait d'un coup. */
-    var RESTE_MOUCHETIS = 0.16;
+       disparaît totalement à quai. Les deux transitions suivent une
+       courbe douce sur les 30 m avant l'entrée et les 16 m avant la sortie. */
 
     function partStation() {
       var a = aVue;
       if (!a) return 0;
-      var bouche = (a.pos - DEPART_QUAI - 3) - x;   /* l'entrée du quai, devant nous */
+      var bouche = (a.pos - DEPART_QUAI) - x;   /* l'entrée du quai, devant nous */
       var reste = (a.pos + MARGE_NEZ) - x;          /* le quai qu'il reste devant nous */
-      return Math.max(0, Math.min(1, 1 - bouche / 30, (reste + 6) / 10));
+      var t = Math.max(0, Math.min(1, 1 - bouche / 30, reste / 16));
+      return t * t * (3 - 2 * t);
     }
 
     function mouchetis(c) {
+      var force = FORCE_MOUCHETIS * (1 - partStation());
+      if (force <= 0) return;
       if (!grainTuile) grainTuile = fabriquerGrain();
-      var force = FORCE_MOUCHETIS
-                * (1 - (1 - RESTE_MOUCHETIS) * partStation());
       c.globalCompositeOperation = 'overlay';
       if (Reglages.mouvementReduit()) {
         /* En mouvement réduit, la matière est là mais elle ne coule pas :
@@ -4065,8 +3980,7 @@
        En station, il faiblit : la lumière ne vient plus de nous, elle
        vient du quai, et un quai éclairé ne se vignette pas. */
     function lumiereDeLImage(c) {
-      var q = quaiA(x + 26);
-      var station = q ? q.t : 0;
+      var station = partStation();
       var force = (0.46 - 0.07 * phares) * (1 - 0.62 * station);
 
       /* Le cœur du faisceau est LARGE : il ne commence à décroître qu'au
@@ -4101,7 +4015,7 @@
          En « lighter », donc en ADDITION : un phare ajoute de la
          lumière, il n'en remplace pas. Posée en opacité ordinaire, la
          même flaque voilerait le tunnel de gris au lieu de l'éclairer. */
-      if (station < 0.85) {
+      if (station < 1) {
         /* La flaque est posée là où le faisceau TOUCHE, c'est-à-dire sur
            le radier une vingtaine de mètres devant — pas au point de
            fuite, qui est à l'infini et que nos phares n'atteignent
