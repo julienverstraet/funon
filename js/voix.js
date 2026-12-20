@@ -59,25 +59,44 @@
 
   function francaise(v) { return (v.lang || '').slice(0, 2).toLowerCase() === 'fr'; }
 
+  // Les identifiants sont conservés sur cet appareil. On ne garde jamais
+  // un objet de synthèse provenant d'une ancienne liste pour parler.
+  var preference = '', debit = 'normal', actualiser = null;
+  var envoi = 0, numero = 0, enCours = false;
+
+  function cle(v) { return v.voiceURI || (v.lang + '|' + v.name); }
+
+  function choisir() {
+    choisie = voix.find(function (v) { return cle(v) === preference; }) || voix[0] || null;
+  }
+
+  function configurer(id, rythme) {
+    preference = id;
+    debit = rythme;
+    choisir();
+  }
+
+  function liste() {
+    return voix.map(function (v) {
+      var nom = (v.name || '').replace(/ - (French|Français) .+$/i, '');
+      return { id: cle(v), nom: nom + ' (' + v.lang + ')' };
+    });
+  }
+
   function recharger() {
     if (!moteur) return;
-    var liste = [];
-    try { liste = synth.getVoices() || []; } catch (e) { liste = []; }
-    // Une liste vide invalide également la voix précédente.
-
-    voix = liste.filter(function (v) { return locale(v) && francaise(v); });
-
-    /* Une voix de la langue exacte de la page passe devant une variante
-       régionale, puis on trie par nom pour que le choix soit stable d'une
-       visite à l'autre plutôt que dépendant de l'ordre du système. */
-    voix.sort(function (a, b) {
-      var aa = a.lang === 'fr-FR' ? 0 : 1;
-      var bb = b.lang === 'fr-FR' ? 0 : 1;
-      if (aa !== bb) return aa - bb;
-      return (a.name || '').localeCompare(b.name || '');
+    var disponibles = [];
+    try { disponibles = synth.getVoices() || []; } catch (e) {}
+    voix = disponibles.filter(function (v) { return locale(v) && francaise(v); });
+    // Le choix automatique suit la préférence française du système.
+    function rang(v) {
+      return (/^fr[-_]fr$/i.test(v.lang) ? 0 : 2) + (v.default ? 0 : 1);
+    }
+    voix.sort(function (a,b) {
+      return rang(a) - rang(b) || (a.name || '').localeCompare(b.name || '');
     });
-
-    choisie = voix[0] || null;
+    choisir();
+    if (actualiser) actualiser();
   }
 
   if (moteur) {
@@ -99,9 +118,9 @@
     if (!v || !moteur) return null;
     var actuelles = [];
     try { actuelles = synth.getVoices() || []; } catch (e) { return null; }
-    if (actuelles.indexOf(v) >= 0 && locale(v)) return v;
+    if (actuelles.indexOf(v) >= 0 && locale(v) && francaise(v)) return v;
     for (var i = 0; i < actuelles.length; i++) {
-      if (actuelles[i].voiceURI === v.voiceURI && locale(actuelles[i])) return actuelles[i];
+      if (cle(actuelles[i]) === cle(v) && francaise(actuelles[i]) && locale(actuelles[i])) return actuelles[i];
     }
     return null;
   }
@@ -130,83 +149,81 @@
     if (!voix.length) recharger();
     var v = valide(choisie);
     if (!v) return;
-    amorcee = true;
     try {
       var u = new SpeechSynthesisUtterance(' ');
       u.voice = v; u.lang = v.lang; u.volume = 0;
       synth.speak(u);
+      amorcee = true;
     } catch (e) {}
-  }
-
-  function dire(texte) {
-    if (!enMarche() || !texte || !moteur) return;
-    var v = valide(choisie);
-    if (!v) { recharger(); v = valide(choisie); }
-    if (!v) return;                        /* plus aucune voix locale : on se tait */
-
-    var u = new SpeechSynthesisUtterance(texte);
-    u.voice = v;
-    u.lang = v.lang;
-    /* Un peu plus lent que la normale, et sans variation de hauteur : une
-       annonce de quai se comprend du premier coup ou ne sert à rien. */
-    u.rate = 0.95;
-    u.pitch = 1;
-    u.onerror = function (e) {
-      var motif = (e && e.error) || 'inconnue';
-      noter((motif === 'interrupted' || motif === 'canceled') ? 'coupé' : 'erreur : ' + motif);
-    };
-    u.onstart = function () { noter('parle'); };
-
-    /* Safari laisse parfois la synthèse en pause après une interruption. */
-    try { if (synth.paused) synth.resume(); } catch (e) {}
-
-    var coupe = false;
-    try {
-      if (synth.speaking || synth.pending) { synth.cancel(); coupe = true; }
-    } catch (e) {}
-
-    var envoyer = function () {
-      var active = valide(v);
-      if (!active || !enMarche()) return;
-      u.voice = active;
-      try { synth.speak(u); } catch (err) { noter('speak refusé'); }
-    };
-
-    /* Sur WebKit, reparler trop vite après un cancel() ne produit rien. */
-    if (coupe && webkitMobile) setTimeout(envoyer, 130);
-    else envoyer();
   }
 
   function taire() {
-    if (!moteur) return;
-    try { synth.cancel(); } catch (e) {}
+    numero++;
+    clearTimeout(envoi);
+    enCours = false;
+    try {
+      if (moteur && (synth.speaking || synth.pending)) {
+        synth.cancel();
+        return true;
+      }
+    } catch (e) {}
+    return false;
   }
 
-  /* ---- Les phrases ----
-     Elles sont fabriquées ici et pas dans le jeu, pour que le jeu n'ait à
-     connaître ni la grammaire ni la ponctuation qui fait respirer une
-     annonce. La virgule compte : sans elle, « prochaine station Clos
-     Mûrier » est dit d'un seul souffle. */
-
-  function listeLignes(lignes) {
-    var noms = lignes.map(function (l) { return l.lettre; });
-    if (noms.length === 1) return 'la ligne ' + noms[0];
-    return 'les lignes ' + noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1];
+  function dire(texte, essai) {
+    if (!moteur || !texte || (!souhait && !essai)) return;
+    if (!valide(choisie)) recharger();
+    if (!choisie) return;
+    var coupe = taire(), jeton = numero;
+    function envoyer() {
+      if (jeton !== numero || document.hidden || (!essai && !souhait)) return;
+      var v = valide(choisie);
+      if (!v) return;
+      var u = new SpeechSynthesisUtterance(texte);
+      u.voice = v;
+      u.lang = v.lang;
+      u.rate = debit === 'pose' ? 0.82 : 0.95;
+      u.pitch = 1;
+      u.onstart = function () {
+        if (jeton === numero) { enCours = true; noter('parle'); }
+      };
+      u.onend = function () { if (jeton === numero) enCours = false; };
+      u.onerror = function (e) {
+        u.onend();
+        noter((e && e.error) || 'interruption');
+      };
+      try {
+        if (synth.paused) synth.resume();
+        synth.speak(u);
+      } catch (err) { enCours = false; noter('speak refusé'); }
+    }
+    // Une annulation sur iOS exige un court délai. Un changement de
+    // trajet, une pause ou la fermeture du panneau annule aussi ce délai.
+    if (coupe && webkitMobile) envoi = setTimeout(envoyer, 130);
+    else envoyer();
   }
 
-  function prochaine(nom) { dire('Prochaine station, ' + nom + '.'); }
+  // Les noms restent inchangés à l'écran et dans l'éditeur de réseau.
+  function prononcer(nom) {
+    return nom.trim().replace(/[-‐‑]+/g, ' ').replace(/\s+/g, ' ');
+  }
+
+  function prochaine(nom, essai) {
+    dire('Prochaine station. ' + prononcer(nom) + '.', essai);
+  }
 
   function arrivee(nom, correspondances) {
-    var phrase = nom + '.';
+    var phrase = prononcer(nom) + '.';
     if (correspondances && correspondances.length) {
-      phrase += ' Correspondance avec ' + listeLignes(correspondances.map(function (c) {
-        return c.ligne;
-      })) + '.';
+      var lignes = correspondances.map(function (c) { return c.ligne.lettre; });
+      var derniere = lignes.pop();
+      phrase += ' Correspondance avec ' + (lignes.length ?
+        'les lignes ' + lignes.join(', ') + ' et ' : 'la ligne ') + derniere + '.';
     }
     dire(phrase);
   }
 
-  function terminus(nom) { dire(nom + '. Terminus, le trajet est terminé.'); }
+  function terminus(nom) { dire(prononcer(nom) + '. Terminus de la ligne.'); }
 
   /* De quoi comprendre un appareil qui reste muet, sans le deviner. */
   function diagnostic() {
@@ -229,6 +246,10 @@
 
   global.Voix = {
     disponible: disponible,
+    configurer: configurer,
+    liste: liste,
+    auChangement: function (f) { actualiser = f; },
+    parle: function () { return enCours && synth.speaking; },
     regler: regler,
     enMarche: enMarche,
     amorcer: amorcer,

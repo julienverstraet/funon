@@ -53,6 +53,8 @@
   var reglages = {
     son: 'doux',
     annonces: 'voix',
+    voixLocale: '',
+    debit: 'normal',
     mouvement: 'normal',
     /* La couleur des rames est le PREMIER réglage qui n'appartient pas à
        toute l'application mais à un seul jeu. Il est ici quand même, et
@@ -95,6 +97,9 @@
 
     reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'doux');
     reglages.annonces  = valide(garde.annonces, ['eteintes', 'voix'], 'voix');
+    reglages.voixLocale = typeof garde.voixLocale === 'string' ? garde.voixLocale : '';
+    reglages.debit = valide(garde.debit, ['normal', 'pose'], 'normal');
+    Voix.configurer(reglages.voixLocale, reglages.debit);
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
     reglages.rame      = valide(garde.rame, COULEURS_RAME, 'bleu');
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
@@ -111,6 +116,8 @@
     Memoire.ecrireObjet('reglages', {
       son: reglages.son,
       annonces: reglages.annonces,
+      voixLocale: reglages.voixLocale,
+      debit: reglages.debit,
       mouvement: reglages.mouvement,
       rame: reglages.rame,
       theme: reglages.theme
@@ -174,18 +181,39 @@
     cocher('rame', reglages.rame);
     cocher('theme', reglages.theme);
 
-    /* Sans voix locale en français, le réglage n'aurait aucun effet : on
-       le désactive et on dit pourquoi, plutôt que d'offrir un bouton qui
-       ne fait rien. C'est la même règle que le plein écran sur iPhone. */
-    var possible = Voix.disponible();
-    var cases = document.querySelectorAll('input[name="annonces"]');
-    for (var i = 0; i < cases.length; i++) cases[i].disabled = !possible;
+    remplirVoix();
+  }
+
+  function remplirVoix() {
+    var options = Voix.liste(), possible = options.length > 0;
+    var menu = $('voix-locale');
+    menu.options.length = 0;
+    if (possible) {
+      menu.add(new Option('Automatique · ' + options[0].nom, ''));
+      options.forEach(function (v) { menu.add(new Option(v.nom, v.id)); });
+      menu.value = reglages.voixLocale;
+      if (menu.selectedIndex === -1) menu.selectedIndex = 0;
+    }
+    $('debit-voix').value = reglages.debit;
+    $('options-voix').hidden = !possible;
     $('annonces-absentes').hidden = possible;
-    $('annonces-aide').hidden = !possible;
+    var cases = document.querySelectorAll('input[name="annonces"]');
+    for (var i = 0; i < cases.length; i++) {
+      cases[i].disabled = !possible && cases[i].value === 'voix';
+    }
+    cocher('annonces', possible ? reglages.annonces : 'eteintes');
   }
 
   function surChangement(e) {
     var cible = e.target;
+    if (cible === $('voix-locale') || cible === $('debit-voix')) {
+      Voix.taire();
+      if (cible === $('voix-locale')) reglages.voixLocale = cible.value;
+      else reglages.debit = cible.value;
+      Voix.configurer(reglages.voixLocale, reglages.debit);
+      enregistrer();
+      return;
+    }
     if (!cible || cible.tagName !== 'INPUT' || !cible.checked) return;
 
     if (cible.name === 'mode') {
@@ -202,7 +230,7 @@
       /* Le geste qui coche « voix » est un vrai geste de la personne :
          c'est le seul moment où iOS accepte qu'on amorce la synthèse. Les
          annonces, elles, partiront toutes seules en cours de trajet. */
-      Voix.amorcer();
+      if (reglages.annonces === 'voix') Voix.amorcer();
       Voix.regler(reglages.annonces === 'voix');
       if (!Voix.enMarche()) Voix.taire();
       enregistrer();
@@ -252,20 +280,13 @@
       Son.essai();
     });
 
-    /* Entendre une annonce avant de s'en remettre à elle : la voix est
-       celle de l'appareil, pas la nôtre, et elle peut être bien plus
-       forte que le jeu — son volume ne passe pas par notre limiteur. */
+    Voix.auChangement(function () { if (panneau.open) remplirVoix(); });
+    function arreterEssai() { if (panneau.open) Voix.taire(); }
+    panneau.addEventListener('close', Voix.taire);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) arreterEssai(); });
     $('btn-essai-voix').addEventListener('click', function () {
       Voix.amorcer();
-      if (!Voix.enMarche()) {
-        reglages.annonces = 'voix';
-        Voix.regler(true);
-        cocher('annonces', 'voix');
-        enregistrer();
-      }
-      Son.reveiller();
-      Son.annonce();
-      setTimeout(function () { Voix.prochaine('Fontaine-aux-Cerfs'); }, 700);
+      Voix.prochaine('Fontaine-aux-Cerfs', true);
     });
 
     $('btn-fermer-reglages').addEventListener('click', function () { panneau.close(); });

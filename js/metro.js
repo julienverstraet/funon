@@ -1002,7 +1002,7 @@
       if (portes === 'fermees') {
         portes = 'ouverture'; portesT = 0;
         desserte = 'encours';
-        Son.portes(true);
+        Son.portes(true, PORTES_DUREE);
       } else if (portes === 'ouvertes') {
         annoncerFermeture();
       } else if (portes === 'avertissement') {
@@ -1163,14 +1163,16 @@
       horlogeSon -= dt;
       if (horlogeSon <= 0) {
         horlogeSon = 0.05;
-        if (sons) sons.viser(v, cran < 0 ? -cran / CRANS : 0, partStation());
+        var fond = Voix.parle() ? 0.47 : 1;
+        if (sons) sons.viser(v, Math.max(0, -cran/CRANS), partStation(), Math.max(0, cran/CRANS), x, fond);
         if (bruitCroise) {
           /* Deux rames arrêtées côte à côte ne font aucun bruit d'air :
              le niveau suit la proximité ET la vitesse de rapprochement.
              C'est la somme des deux vitesses qui compte, pas la nôtre. */
           var p = proximiteCroise();
           var vr = croise ? (v + croise.v) : 0;
-          bruitCroise.viser(p * Math.min(1, vr / 9), p * Math.min(1, vr / 26));
+          bruitCroise.viser(fond * p * Math.min(1, vr / 9), p * Math.min(1, vr / 26),
+                            croise ? borne((x-croise.z)/LONG_RAME, 0, 1) : 0);
         }
       }
 
@@ -1279,7 +1281,7 @@
         if (portesT >= PORTES_AVERTISSEMENT) {
           portes = 'fermeture';
           portesT = 0;
-          Son.portes(false);
+          Son.portes(false, PORTES_DUREE);
           majCommandes();
         }
         return;
@@ -1289,6 +1291,7 @@
       portesT += dt;
       if (portesT < PORTES_DUREE) return;
       var fermait = (portes === 'fermeture');
+      Son.butee(fermait);
       portes = fermait ? 'fermees' : 'ouvertes';
       portesT = 0;
       if (fermait && desserte === 'encours') {
@@ -1314,7 +1317,9 @@
         if (reste < 170 && reste > 0) {
           derniereAnnonce = cible;
           Son.annonce();
-          parlerBientot(750, function () { Voix.prochaine(a.nom); });
+          parlerBientot(750, function () {
+            if (iQuai < 0 && arrets[cible] === a && x < a.pos) Voix.prochaine(a.nom);
+          });
         }
       }
 
@@ -1495,15 +1500,14 @@
       }
     }
 
-    /* De combien la rame d'en face est-elle proche, de 0 à 1 ? Les deux
-       rames sont des segments de voie : elles se frôlent dès que ces
-       segments se chevauchent, et la cabine est à l'origine du nôtre. */
+    // La cabine entend la rame qui arrive à 60 m. Après la dernière
+    // voiture, le souffle disparaît dans les 25 m précédant son retrait.
     function proximiteCroise() {
       if (!croise) return 0;
       var dN = croise.z - x, dQ = dN + LONG_RAME;
-      var ecart = (dN <= 0 && dQ >= -LONG_RAME) ? 0
-                : (dN > 0 ? dN : -(dQ + LONG_RAME));
-      var p = 1 - ecart / 60;
+      var ecart = (dN <= 0 && dQ >= 0) ? 0
+                : (dN > 0 ? dN : -dQ);
+      var p = 1 - ecart / (dQ < 0 ? 25 : 60);
       return p > 0 ? p * p : 0;
     }
 
@@ -2207,117 +2211,80 @@
       dessinerPoussiere(c, dMin, dMax);
     }
 
-    /* ---- Les irrégularités du ballast ----
+    /* Une petite surface dessinée une seule fois pour les deux voies.
+       Le haut de chaque bande est le bord le plus éloigné. Le relief
+       et la répartition des pierres ne changent jamais en roulant. */
+    var lit = null;
+    var PAS_LIT = .20, BANDES_LIT = 67, HAUTEUR_LIT = 10;
 
-       Le radier était une nappe unie, et une nappe unie n'est pas du
-       ballast — c'est du bitume. On y sème donc une cinquantaine de
-       taches, plus claires ou plus sombres que le fond, de tailles et
-       de places irrégulières.
-
-       Elles sont tirées d'un HASARD REPRODUCTIBLE : un sinus haché,
-       fonction du numéro de la tache, qui redonne toujours le même
-       nombre pour le même numéro. C'est la condition pour qu'elles
-       restent clouées au sol — avec un Math.random() par image, elles
-       grouilleraient, et un sol qui grouille est pire qu'un sol uni.
-       Aucun tableau à garder non plus : la position se recalcule, elle
-       ne se mémorise pas.
-
-       Le pas est irrégulier À DESSEIN, et c'est aussi ce qui les rend
-       sûres : des taches régulièrement espacées redeviendraient un
-       motif qui bat à la vitesse de la rame. Leur contraste reste
-       faible pour la même raison. */
-    function alea(n) {
-      var s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-      return s - Math.floor(s);
+    function fabriquerLit() {
+      var tuile = document.createElement('canvas');
+      tuile.width = 400;
+      tuile.height = HAUTEUR_LIT * BANDES_LIT;
+      var g = tuile.getContext('2d');
+      var graine = 723;
+      function tirage() {
+        graine = (Math.imul(graine, 1664525) + 1013904223) >>> 0;
+        return graine / 4294967296;
+      }
+      var tons = ['#191c23','#333740','#363538','#464851','#4b4c4e','#565456'];
+      g.fillStyle = '#22252c';
+      g.fillRect(0,0,tuile.width,tuile.height);
+      for (var i = 0; i < 7500; i++) {
+        var a = tirage()*tuile.width, b = tirage()*tuile.height;
+        var w = 1.1 + 3.9*tirage(), h = 1.2 + 3.2*tirage();
+        var sommet = a + w*(tirage()-.5);
+        g.fillStyle = tons[(tirage()*tons.length)|0];
+        g.beginPath();
+        g.moveTo(a-w,b);
+        g.lineTo(sommet,b-h);
+        g.lineTo(a+w,b-.3*h);
+        g.lineTo(a+.68*w,b+.74*h);
+        g.lineTo(a-w*.43,b+h);
+        g.fill();
+        if (w < 3.1) continue;
+        g.fillStyle = 'rgba(178,180,185,.36)';
+        g.beginPath();
+        g.moveTo(a-w,b);
+        g.lineTo(sommet,b-h);
+        g.lineTo(a+.28*w,b-.1*h);
+        g.fill();
+        g.fillStyle = 'rgba(5,9,16,.47)';
+        g.beginPath();
+        g.moveTo(a-w,b);
+        g.lineTo(a+.68*w,b+.74*h);
+        g.lineTo(a-.43*w,b+h);
+        g.fill();
+      }
+      return tuile;
     }
 
-    /* Petites et nombreuses plutôt que grosses et rares : c'est ce qui
-       fait la différence entre du ballast et des flaques. Le pas est
-       passé de quatre-vingt-dix à vingt-six centimètres et les tailles
-       ont fondu d'autant — on en sème trois fois plus pour le même prix,
-       parce que le coût est dans le nombre de CHEMINS ouverts et non
-       dans le nombre de rectangles : quatre casiers, quatre chemins,
-       qu'il y en ait cinquante ou deux cents.
-
-       En contrepartie, la portée se raccourcit : une tache plus petite
-       tombe sous le pixel plus tôt, et une tache d'un pixel qui se
-       déplace scintille au lieu de texturer. Celles qui n'ont plus la
-       taille d'être vues ne sont donc pas écrasées à un pixel — elles
-       sont abandonnées. */
-    var PAS_BALLAST = 0.26;
-    var LOIN_BALLAST = 34;
-
-    /* Cinquante taches, mais QUATRE appels de dessin. Chacune pour soi,
-       c'était cinquante chemins ouverts et refermés par image, et cela
-       se mesurait : la cadence tombait d'un bon tiers. Elles sont donc
-       rangées en quatre casiers de clarté, et chaque casier part en un
-       seul chemin et un seul remplissage.
-
-       Un rectangle d'écran plutôt qu'un quadrilatère projeté, aussi :
-       une tache de vingt centimètres vue à trente mètres fait trois
-       pixels, et personne ne verra jamais que sa perspective a été
-       arrondie. C'est le genre d'économie qu'on ne s'autorise que là où
-       elle ne se voit pas — la même approximation sur une paroi se
-       verrait tout de suite. */
-    var CASIERS = 4;
-
     function ballast(c, dMin, dMax) {
-      var fin = Math.min(portee, LOIN_BALLAST, dMax);
-      var k0 = Math.floor((x + PRES) / PAS_BALLAST);
-      var k1 = Math.floor((x + fin) / PAS_BALLAST);
-      var casiers = [], i;
-      for (i = 0; i < CASIERS; i++) casiers.push(null);
-
-      for (var k = k1; k >= k0; k--) {
-        var d = (k + alea(k)) * PAS_BALLAST - x;
-        /* Rien en deçà de trois mètres : sous la rame, le radier n'est
-           plus dans le champ, et c'est là que toute approximation de
-           perspective coûte le plus cher. */
-        if (d < 3 || d > fin || d < dMin) continue;
-        var w = 0.035 + alea(k + 1700) * 0.085;
-        /* Entre les deux piédroits, et pas un centimètre au-delà : le
-           radier va de XG à XD, et une tache tirée hors de cet
-           intervalle se posait sur le mur, à mi-hauteur, comme un
-           timbre collé là. On a mis un moment à comprendre ce que
-           faisaient ces petits rectangles sombres sur la paroi. */
-        var Xc = XG + 0.35 + alea(k + 9001) * (XD - XG - 0.7);
-        var lg = Math.min(1, lumiere(d, 0) * (0.70 + alea(k + 555) * 0.66));
-
-        /* La hauteur du rectangle se PROJETTE, elle ne s'estime pas.
-           Estimée — « la largeur, fois un facteur d'écrasement » —, elle
-           tenait la route au loin et explosait de près : à deux mètres,
-           une tache de trente centimètres se dessinait sur cent pixels
-           de haut, c'est-à-dire un gros rectangle sombre posé en
-           travers du bas de l'image, par-dessus le nez de quai et les
-           piédroits. C'était ce que l'on voyait « à travers les parois
-           du quai ».
-
-           Deux soustractions donnent la vraie hauteur : le bord proche
-           moins le bord lointain. Le raccourci ne valait rien et ne
-           faisait rien gagner. */
-        var len = w * 2.2;
-        var yPres = py(0.035, d), yLoin = py(0.035, d + len);
-        var sh = yPres - yLoin;
-        var sw = px(Xc + w, d) - px(Xc - w, d);
-        if (sw < 1.3 || sh < 0.7) continue;      /* trop petite : elle scintillerait */
-        var sxc = px(Xc, d);
-        if (horsCouloir(sxc, d)) continue;
-        var r = [sxc - sw / 2, yLoin, sw, sh];
-        var ic = Math.min(CASIERS - 1, (lg * CASIERS) | 0);
-        if (!casiers[ic]) casiers[ic] = [];
-        casiers[ic].push(r);
+      if (!lit) lit = fabriquerLit();
+      var reduit = Reglages.mouvementReduit();
+      var pres = Math.max(dMin, (OEIL-.05)*f/(H-cy+2));
+      var limite = reduit ? 9 : 13;
+      var fin = Math.min(dMax, portee, limite);
+      if (fin <= pres) return;
+      var force = (reduit ? .26 : .74-.35*borne(v/15,0,1)) * (.78+.22*partStation());
+      var loin = Math.floor((x+fin)/PAS_LIT);
+      var proche = Math.floor((x+pres)/PAS_LIT);
+      c.save();
+      // Les bandes sont ancrées en mètres à la voie. Leur largeur et
+      // leur hauteur suivent la projection. Une marge évite les coutures.
+      var bas = py(.05,proche*PAS_LIT-x);
+      for (var k = proche; k <= loin; k++) {
+        var d = k*PAS_LIT-x;
+        var haut = py(.05,d+PAS_LIT);
+        var m = d+PAS_LIT*.5;
+        var g = px(XG+.12,m), large = (XD-XG-.24)*f/m;
+        var bande = ((-k%BANDES_LIT)+BANDES_LIT)%BANDES_LIT;
+        c.globalAlpha = force * borne((limite-m)/(limite-5),0,1);
+        c.drawImage(lit,0,bande*HAUTEUR_LIT,lit.width,HAUTEUR_LIT,
+                    g,haut,large,bas-haut+.42);
+        bas = haut;
       }
-
-      for (i = 0; i < CASIERS; i++) {
-        var lot = casiers[i];
-        if (!lot) continue;
-        c.fillStyle = gris(38, 41, 48, (i + 0.5) / CASIERS);
-        c.beginPath();
-        for (var j = 0; j < lot.length; j++) {
-          c.rect(lot[j][0], lot[j][1], lot[j][2], lot[j][3]);
-        }
-        c.fill();
-      }
+      c.restore();
     }
 
     function dessinerVoie(c, dMin, dMax) {

@@ -234,14 +234,14 @@
 
     var vivant = true;
     return {
-      viser: function (v, f) {
+      viser: function (v, f, effort) {
         if (!vivant || !ctx) return;
         var t = ctx.currentTime;
         var cible = actif() ? Math.max(0.0001, Math.min(1, v)) * gainMax : 0.0001;
         try {
           gain.gain.setTargetAtTime(cible, t, 0.10);
           osc.frequency.setTargetAtTime(Math.max(28, Math.min(260, f)), t, 0.14);
-          bq.frequency.setTargetAtTime(Math.max(180, Math.min(1400, f * 7)), t, 0.14);
+          bq.frequency.setTargetAtTime(Math.max(180, Math.min(1400, f * (4 + 3*effort))), t, 0.14);
         } catch (e) {}
       },
       arreter: function () {
@@ -274,18 +274,27 @@
 
     return {
       /* v : vitesse en m/s. frein : 0 à 1. */
-      viser: function (v, frein, station) {
+      viser: function (v, frein, station, traction, position, fond) {
         if (!vivant) return;
         var r = Math.min(1, v / 16);
-        // Le même bruit de roulement se fait plus clair et plus discret
-        // en débouchant à quai. Les trois sources restent muettes à l’arrêt.
         var ouverture = station || 0;
-        roule.viser((r * r * 0.9 + (v > 0.2 ? 0.08 : 0)) * (1 - 0.55 * ouverture));
-        roule.couper(180 + r * 900 + 450 * ouverture);
-        moteur.viser(v > 0.2 ? (0.25 + r * 0.75) * (1 - 0.46 * ouverture) : 0, 34 + v * 4.4);
-        var lent = Math.max(0, 1 - v / 7);        /* n'existe qu'en dessous
-                                                     de 25 km/h environ */
-        crisse.viser(frein > 0.15 && v > 0.4 ? frein * lent * (1 - 0.24 * ouverture) : 0);
+        var effort = traction || 0;
+        var mix = fond === undefined ? 1 : fond;
+        // Deux essieux franchissent le même joint. Le relief module
+        // le bruit continu et suit la distance, même en ralentissant.
+        var z = (position || 0) % 18;
+        var joint = Math.max(0, 1 - Math.min(Math.abs(z-3), Math.abs(z-5.3)) / .98);
+        var roulement = r*r*.73 + (v > .2 ? .08 : 0) + joint*r*.17;
+        roule.viser(roulement * (1 - .55 * ouverture) * mix);
+        roule.couper(180 + r*820 + 450*ouverture + 145*joint*r);
+        // En roue libre le roulement domine. Le moteur s'éclaircit
+        // avec l'effort, sans changer de hauteur d'un cran à l'autre.
+        var charge = .46 + .54*effort;
+        moteur.viser(v > .2 ? (.25+r*.75)*charge*(1-.46*ouverture)*mix : 0,
+                     34 + v*4.4, effort);
+        var lent = Math.max(0, 1-v/7) * Math.min(1, v/1.5);
+        crisse.couper(920 + 135 * Math.min(v,7) + 145*frein);
+        crisse.viser(frein > .15 && v > .4 ? frein*lent*(1-.24*ouverture)*mix : 0);
       },
       arreter: function () {
         if (!vivant) return;
@@ -369,11 +378,7 @@
     }
   }
 
-  /* ---- L'annonce de station ----
-     Deux notes posées, montantes, très douces : le carillon qu'on
-     entend avant une annonce. Pas de voix de synthèse — rien à
-     télécharger, et une voix dirait un nom de station que la personne
-     vient peut-être de renommer elle-même. */
+  /* Deux notes avant la prise de parole. */
   function annonce() {
     if (!actif() || !reveiller()) return;
     placeLibre();
@@ -385,7 +390,7 @@
   }
 
   /* ---- Les portes ----
-     À l'ouverture, un souffle d'air comprimé et rien d'autre.
+     À l'ouverture comme à la fermeture, un souffle puis la butée.
 
      À la fermeture, la SONNERIE : UNE note, franche, que le jeu répète
      une fois par seconde pendant les cinq secondes d'avertissement. Le
@@ -404,12 +409,36 @@
     note('sine', 1976, 1976, 0.17, 0.075);
   }
 
-  function portes(ouvre) {
+  // Un seul souffle filtré par manœuvre. La soupape laisse place au
+  // glissement du vantail. Le jeu déclenche la butée en fin de course.
+  function portes(ouvre, duree) {
     if (!actif() || !reveiller()) return;
-    var n = nappe('bandpass', ouvre ? 1500 : 1100, 1.2, 0.22);
-    n.viser(1);
-    setTimeout(function () { n.viser(0); }, ouvre ? 260 : 200);
-    setTimeout(function () { n.arreter(); }, 700);
+    var t = ctx.currentTime, fin = t + duree;
+    var src = ctx.createBufferSource();
+    src.buffer = tampon();
+    var bq = ctx.createBiquadFilter();
+    bq.type = 'bandpass';
+    bq.Q.value = 1.15;
+    bq.frequency.setValueAtTime(ouvre ? 1480 : 930, t);
+    bq.frequency.exponentialRampToValueAtTime(ouvre ? 510 : 680, t+.34);
+    bq.frequency.linearRampToValueAtTime(ouvre ? 350 : 420, fin);
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(.17,t+.065);
+    gain.gain.exponentialRampToValueAtTime(.068,t+.34);
+    gain.gain.linearRampToValueAtTime(.045,fin-.12);
+    gain.gain.exponentialRampToValueAtTime(.0001,fin);
+    src.connect(bq);
+    bq.connect(gain);
+    gain.connect(filtre);
+    src.start(t);
+    src.stop(fin+.02);
+  }
+
+  function butee(fermee) {
+    if (!actif() || !reveiller()) return;
+    placeLibre();
+    note('triangle', fermee ? 164 : 122, 64, .16, fermee ? .084 : .048);
   }
 
   /* ---- Le croisement ----
@@ -428,9 +457,9 @@
     var n = nappe('bandpass', 620, 0.75, 0.30);
     return {
       /* niveau : 0 à 1. brillance : 0 à 1, l'aigu du frôlement. */
-      viser: function (niveau, brillance) {
+      viser: function (niveau, brillance, passage) {
         n.viser(niveau);
-        n.couper(420 + 2300 * Math.max(0, Math.min(1, brillance)));
+        n.couper(420 + (2250 - 1000*passage) * Math.max(0, Math.min(1, brillance)));
       },
       arreter: function () { n.arreter(); }
     };
@@ -447,8 +476,8 @@
     if (!actif() || !reveiller()) return;
     var c = conduite();
     c.viser(2, 0);
-    setTimeout(function () { c.viser(13, 0); }, 300);
-    setTimeout(function () { c.viser(4, 0.7); }, 1200);
+    setTimeout(function () { c.viser(13, 0, 0, 1); }, 300);
+    setTimeout(function () { c.viser(4, 0.7, 1); }, 1200);
     setTimeout(function () { c.viser(0, 0); }, 1900);
     setTimeout(function () { c.arreter(); }, 2300);
     /* Deux notes de la sonnerie, une seconde d'écart : c'est le rythme
@@ -469,6 +498,7 @@
     avertisseur: avertisseur,
     annonce: annonce,
     portes: portes,
+    butee: butee,
     sonnerie: sonnerie,
     essai: essai
   };

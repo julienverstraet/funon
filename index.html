@@ -17,11 +17,11 @@
      sur iPhone, où requestFullscreen n'existe pas. Ce n'est pas une
      installation : rien ne passe par un magasin, et l'application marche à
      l'identique sans ce raccourci. -->
-<link rel="manifest" href="manifeste.webmanifest?v=19">
+<link rel="manifest" href="manifeste.webmanifest?v=20">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fun'On">
-<link rel="apple-touch-icon" href="icone-180.png?v=19">
+<link rel="apple-touch-icon" href="icone-180.png?v=20">
 
 <!-- Le numéro de version force le navigateur à recharger le fichier quand il
      change, au lieu de garder celui qu'il a en cache. GitHub Pages sert les
@@ -31,7 +31,7 @@
      page : à incrémenter partout d'un coup à chaque mise en ligne. Calm'On a
      déjà livré une fois du CSS neuf contre du JS ancien faute de l'avoir
      fait. -->
-<link rel="stylesheet" href="css/app.css?v=19">
+<link rel="stylesheet" href="css/app.css?v=20">
 </head>
 <body>
 
@@ -242,21 +242,30 @@
             <path d="M5.6 11.3a6.4 6.4 0 0 0 12.8 0M12 17.7V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>voix</span></label>
       </div>
-      <div class="essai">
-        <button type="button" class="btn" id="btn-essai-voix">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M8 5l12 7-12 7z" fill="currentColor"/>
-          </svg>Entendre une annonce
-        </button>
+      <div id="options-voix" hidden>
+        <div class="choix-voix">
+          <label>Voix française
+            <select id="voix-locale"></select>
+          </label>
+          <label>Débit
+            <select id="debit-voix">
+              <option value="normal">Normal</option>
+              <option value="pose">Plus lent</option>
+            </select>
+          </label>
+        </div>
+        <div class="essai">
+          <button type="button" class="btn" id="btn-essai-voix" aria-describedby="annonces-aide">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M8 5l12 7-12 7z" fill="currentColor"/>
+            </svg>Écouter un exemple
+          </button>
+        </div>
+        <p class="aide" id="annonces-aide">
+          Le volume de la voix dépend de l’appareil. L’essai conserve votre choix entre carillon et voix.
+          Seules les voix locales lisent les noms de votre réseau.
+        </p>
       </div>
-      <p class="aide" id="annonces-aide">
-        La voix dit le nom de la prochaine station, puis celui de la station où
-        l'on s'arrête et ses correspondances. Elle lit du texte, pas des
-        enregistrements : elle prononcera donc aussi les noms que vous aurez
-        inventés dans le réseau. C'est la voix installée sur l'appareil — son
-        volume est celui de l'appareil, et il ne passe pas par le limiteur du
-        jeu, contrairement au reste.
-      </p>
       <p class="note" id="annonces-absentes" hidden>
         Cet appareil n'a aucune voix française installée qui fonctionne sans
         Internet. Les annonces parlées sont donc indisponibles ici — le
@@ -335,19 +344,18 @@
       </div>
     </fieldset>
 
-    <div class="panneau-pied">
-      <button type="button" class="btn pousse" id="btn-fermer-reglages">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-        </svg>Fermer
-      </button>
-    </div>
-
     <p class="note">
       On ne peut pas perdre : ni score, ni chronomètre, ni échec. Les portes
       s'ouvrent même mal arrêté, et on peut toujours repartir doucement pour se
       recaler.
     </p>
+  </div>
+  <div class="panneau-pied">
+    <button type="button" class="btn pousse" id="btn-fermer-reglages">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>Fermer
+    </button>
   </div>
 </dialog>
 
@@ -425,12 +433,12 @@
   </div>
 </dialog>
 
-<script src="js/memoire.js?v=19"></script>
-<script src="js/son.js?v=19"></script>
-<script src="js/voix.js?v=19"></script>
-<script src="js/reglages.js?v=19"></script>
-<script src="js/reseau.js?v=19"></script>
-<script src="js/metro.js?v=19"></script>
-<script src="js/app.js?v=19"></script>
+<script src="js/memoire.js?v=20"></script>
+<script src="js/son.js?v=20"></script>
+<script src="js/voix.js?v=20"></script>
+<script src="js/reglages.js?v=20"></script>
+<script src="js/reseau.js?v=20"></script>
+<script src="js/metro.js?v=20"></script>
+<script src="js/app.js?v=20"></script>
 </body>
 </html>

@@ -945,8 +945,31 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
 /* Des choix côte à côte, pas un curseur : on désigne un réglage, on ne
    le dose pas. Des vrais boutons radio dessous, donc le clavier et les
    lecteurs d'écran les parcourent sans rien de particulier à écrire. */
+.choix-voix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.choix-voix label { flex: 1 1 110px; min-width: 0; font-size: 14px; font-weight: 600; }
+.choix-voix label:first-child { flex: 2 1 190px; }
+.choix-voix select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px;
+  font: 16px system-ui, sans-serif;
+  color: var(--ui-texte);
+  background: var(--ui-bouton);
+  border: 2px solid var(--ui-bouton-bord-fort);
+  border-radius: 9px;
+  text-overflow: ellipsis;
+}
+.choix-voix select:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+
 .segments { display: flex; gap: 8px; flex-wrap: wrap; }
-.segments label { flex: 1 1 auto; min-width: 92px; }
+.segments label { position: relative; flex: 1 1 auto; min-width: 92px; }
 .segments input {
   position: absolute;
   width: 1px; height: 1px;
@@ -990,6 +1013,7 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
   padding-top: 14px;
   border-top: 1px solid var(--ui-bord);
 }
+#panneau-reglages > .panneau-pied { flex: none; margin: 0; padding: 8px 16px; }
 .panneau-pied .pousse { margin-left: auto; }
 
 .note { margin: 12px 0 0; font-size: 13px; color: var(--ui-note); }
