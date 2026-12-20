@@ -1163,7 +1163,7 @@
       horlogeSon -= dt;
       if (horlogeSon <= 0) {
         horlogeSon = 0.05;
-        if (sons) sons.viser(v, cran < 0 ? -cran / CRANS : 0);
+        if (sons) sons.viser(v, cran < 0 ? -cran / CRANS : 0, partStation());
         if (bruitCroise) {
           /* Deux rames arrêtées côte à côte ne font aucun bruit d'air :
              le niveau suit la proximité ET la vitesse de rapprochement.
@@ -2437,7 +2437,7 @@
            économise huit dégradés par rail. */
         var g = c.createLinearGradient(xP, yP, xL, yL);
         g.addColorStop(0, gris(158, 166, 180, lumiere(PRES, 0) * eclat));
-        g.addColorStop(0.30, gris(132, 140, 152,
+        g.addColorStop(0.77, gris(144, 153, 164,
                        Math.max(0.46, lumiere(portee * 0.18, 0)) * eclat));
         g.addColorStop(1, gris(104, 112, 126,
                        Math.max(0.20, lumiere(portee, 0)) * eclat));
@@ -2445,7 +2445,7 @@
 
         var h = c.createLinearGradient(xP, yP, xL, yL);
         h.addColorStop(0, 'rgba(238,244,252,' + (0.52 * eclat).toFixed(3) + ')');
-        h.addColorStop(0.20, 'rgba(214,226,240,' + (0.15 * eclat).toFixed(3) + ')');
+        h.addColorStop(0.79, 'rgba(214,226,240,' + (0.24 * eclat).toFixed(3) + ')');
         h.addColorStop(1, 'rgba(196,210,228,0)');
         ruban(c, Xr - 0.017, 0.166, Xr + 0.017, 0.166, rd1, rd2, h, 5);
       }
@@ -2485,71 +2485,115 @@
       }
     }
 
+    // Les ancrages restent au même endroit sur la voie. Un échantillon
+    // tous les deux mètres suffit pour le ventre des trois câbles.
+    var faisceau = [], attaches = [];
     function dessinerCables(c, dMin, dMax) {
-      var l = lumiere(portee * 0.3, 0);
+      var debut = Math.max(PRES, dMin), fin = Math.min(54, portee, dMax);
+      var reduit = Reglages.mouvementReduit();
+      if (fin <= debut) return;
+      var entree = aVue ? aVue.pos - DEPART_QUAI - x : Infinity;
+      var sortie = aVue ? aVue.pos + MARGE_NEZ - x : Infinity;
       for (var s = -1; s <= 1; s += 2) {
-        for (var h = 0; h < 2; h++) {
-          /* Sous la hauteur de l'œil, et c'est délibéré : un câble posé
-             juste à hauteur d'œil se projette en droite parfaitement
-             horizontale, quelle que soit la distance, et ne ressemble
-             plus à rien. */
-          var Y = 1.45 + h * 0.28;
-          var X = (s > 0) ? (XD - 0.10) : (XG + 0.10);
-          c.strokeStyle = gris(70, 74, 82, l);
-          c.lineWidth = Math.max(1, (f / (portee * 0.5)) * 0.02);
-          c.beginPath();
-          var premier = true;
-          for (var z = Math.ceil((x + PRES) / 4) * 4; z < x + portee; z += 4) {
-            var d = z - x;
-            /* Un pas de marge de chaque côté : la ligne brisée est
-               découpée en tranches comme le reste, et sans ce
-               recouvrement il resterait un trou de quatre mètres à
-               chaque frontière. */
-            if (d < dMin - 4.5 || d > dMax + 4.5) { premier = true; continue; }
-            /* Là où la paroi s'ouvre sur les quais, il n'y a plus de
-               paroi pour porter un câble : le trait s'interrompt, puis
-               reprend de l'autre côté de la station. Sans cela, les
-               câbles traversent le carrelage comme deux rampes. Les deux
-               parois s'ouvrant ensemble, les quatre câbles s'arrêtent
-               ensemble. */
-            if (quaiA(z)) { premier = true; continue; }
-            /* une flèche entre deux supports : un câble tendu droit ne
-               ressemble à rien */
-            var fl = 0.07 * Math.sin((z % ECART_VOUSSOIR) / ECART_VOUSSOIR * Math.PI);
-            var sx = px(X, d), sy = py(Y - fl, d);
-            if (horsCouloir(sx, d)) { premier = true; continue; }
-            if (premier) { c.moveTo(sx, sy); premier = false; } else c.lineTo(sx, sy);
-          }
-          c.stroke();
-        }
+        var mur = s > 0 ? XD : XG;
+        if (entree > debut) cablesSurMur(c, mur, s, debut, Math.min(fin, entree), reduit);
+        if (sortie < fin) cablesSurMur(c, mur, s, Math.max(debut, sortie), fin, reduit);
       }
     }
 
-    /* ---- Les lampes de service ---- */
+    function cablesSurMur(c, mur, s, debut, fin, reduit) {
+      if (fin - debut < 0.1) return;
+      var p = faisceau;
+      p.length = 0;
+      attaches.length = 0;
+      for (var d = debut; ; d = Math.min(fin, (Math.floor((x + d + 0.001) / 2) + 1) * 2 - x)) {
+        var sx = px(mur - s * 0.14, d);
+        if (horsCouloir(sx, d)) break;
+        var u = (x + d) / 8;
+        u -= Math.floor(u);
+        var e = f / d;
+        p.push(sx, e, 0.34 * u * (1 - u));
+        if (!reduit && d < 28 && (u < 0.0001 || u > 0.9999)) attaches.push(d);
+        if (d >= fin) break;
+      }
+      if (p.length < 6) return;
+      // Une silhouette commune dans l'ombre, un filet sur la gaine du haut.
+      function gaine(y, rayon, couleur) {
+        c.fillStyle = couleur;
+        c.beginPath();
+        var i;
+        for (i = 0; i < p.length; i += 3)
+          c.lineTo(p[i], cy + (OEIL - y + p[i+2] - rayon) * p[i+1]);
+        for (i = p.length - 3; i >= 0; i -= 3)
+          c.lineTo(p[i], cy + (OEIL - y + p[i+2] + rayon) * p[i+1]);
+        c.closePath();
+        c.fill();
+      }
+      gaine(1.47, 0.195, 'rgba(9,14,22,.34)');
+      gaine(1.68, 0.051, '#101720');
+      gaine(1.54, 0.047, '#141d28');
+      gaine(1.40, 0.044, '#0f171e');
+      if (reduit) return;
+      gaine(1.71, 0.010, 'rgba(157,171,187,.44)');
+      gaine(1.56, 0.010, 'rgba(191,137,94,.48)');
+      for (var j = 0; j < attaches.length; j++) {
+        var z = attaches[j], patte = mur - s * 0.23;
+        face(c, [[mur,1.31,z],[patte,1.31,z],[patte,1.83,z],[mur,1.83,z]], '#1c252f');
+        face(c, [[patte,1.34,z],[patte,1.8,z],[patte,1.8,z+0.12],[patte,1.34,z+0.12]], '#516071');
+      }
+    }
+
+    // L'espacement vient toujours de semerLampes. Une seule source
+    // par boîtier, sans modulation ni alternance de l'intensité.
     function dessinerLampes(c, dMin, dMax) {
       var reduit = Reglages.mouvementReduit();
-      var a = reduit ? 0.34 : 0.55;
       for (var i = lampes.length - 1; i >= 0; i--) {
-        if (quaiA(lampes[i].z)) continue;
-        var d = lampes[i].z - x;
-        if (d < PRES || d > portee * 1.6) continue;
-        if (d < dMin || d >= dMax) continue;
-        var sx = px(lampes[i].cote > 0 ? (XD - 0.14) : (XG + 0.14), d);
-        if (horsCouloir(sx, d)) continue;
-        var sy = py(LAMPE_HAUTEUR, d);
-        var r = Math.max(1.2, (f / d) * (reduit ? 0.055 : 0.085));
-        var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4);
-        g.addColorStop(0, 'rgba(255,228,180,' + a + ')');
-        g.addColorStop(0.35, 'rgba(255,214,150,' + (a * 0.34) + ')');
-        g.addColorStop(1, 'rgba(255,200,130,0)');
-        c.fillStyle = g;
-        c.beginPath();
-        c.arc(sx, sy, r * 4, 0, 6.2832);
-        c.fill();
-        c.fillStyle = 'rgba(255,240,215,' + (a + 0.3) + ')';
-        c.beginPath();
-        c.arc(sx, sy, r, 0, 6.2832);
-        c.fill();
+        var lampe = lampes[i], d = lampe.z - x;
+        if (quaiA(lampe.z) || d < Math.max(PRES, dMin) || d > portee * 1.6 || d >= dMax) continue;
+        var s = lampe.cote, mur = s > 0 ? XD : XG;
+        var corps = mur - s * 0.19, y = LAMPE_HAUTEUR;
+        var sx = px(corps, d), sy = py(y, d), e = f / d;
+        if (horsCouloir(sx, d) || sx < -e || sx > L + e) continue;
+        var proche = d < 34;
+        if (proche && !reduit) {
+          // L'ellipse s'étire dans l'axe du mur et baigne aussi les gaines.
+          c.save();
+          c.globalAlpha *= Math.min(1, (34-d)/12);
+          c.translate(sx, sy);
+          c.transform(Math.max(0.24, Math.abs(mur) * 1.7 / d), s * 0.08, 0, 1, 0, 0);
+          var g = c.createRadialGradient(0, 0, 0, 0, 0, e * 1.16);
+          g.addColorStop(0, 'rgba(255,221,167,.31)');
+          g.addColorStop(0.36, 'rgba(255,208,135,.13)');
+          g.addColorStop(1, 'rgba(251,187,115,0)');
+          c.fillStyle = g;
+          c.fillRect(-1.2*e, -1.2*e, 2.4*e, 2.4*e);
+          c.restore();
+        }
+        // Boîtier saillant et diffuseur vus en perspective.
+        if (proche) {
+          var z2 = d + 0.92;
+          face(c, [[mur,y-.17,d],[corps,y-.17,d],[corps,y+.17,d],[mur,y+.17,d]], '#202632');
+          quadFlanc(c, corps, y-.17, y+.17, d, z2, '#141d28');
+          quadFlanc(c, corps, y-.135, y+.135, d+0.04, z2-0.04, '#857662');
+          quadFlanc(c, corps, y-.094, y+.094, d+0.07, z2-0.07, reduit ? '#bcb29c' : '#f7d9a1');
+          if (!reduit) quadFlanc(c, corps, y-.044, y+.052, d+0.09, z2-0.09, '#fff3d4');
+          if (!reduit && d < 12) {
+            quadFlanc(c, corps, y-.14, y+.14, d+.18, d+.208, '#665d50');
+            quadFlanc(c, corps, y-.14, y+.14, z2-.208, z2-.18, '#665d50');
+          }
+          face(c, [[corps,y-.17,d],[mur,y-.17,d],[mur,y-.17,z2],[corps,y-.17,z2]], '#544a40');
+        }
+        var taille = Math.max(1.2, e * 0.115);
+        if (!reduit) {
+          var rayon = taille * 4;
+          var lueur = c.createRadialGradient(sx,sy,0,sx,sy,rayon);
+          lueur.addColorStop(0,'rgba(255,230,187,.36)');
+          lueur.addColorStop(1,'rgba(255,197,124,0)');
+          c.fillStyle = lueur;
+          c.fillRect(sx-rayon,sy-rayon,2*rayon,2*rayon);
+        }
+        c.fillStyle = reduit ? '#b0a389' : '#ffe5b6';
+        c.fillRect(sx - taille * 0.54, sy - taille * 0.72, taille * 1.08, taille * 1.44);
       }
     }
 
@@ -2568,8 +2612,95 @@
        toute la largeur de l'écran et illisible. */
     // La station se termine sur un mur fixe à la cote « fin ». Le dégradé
     // suit sa hauteur physique, y compris au moment où la rame s'arrête.
+    // Trois profils, lus aussi par le mur du fond. Les correspondances
+    // conservent leur architecture quel que soit le sens du trajet.
     var SOMMET = 5.85;
-    function fondStation(c, d, ligne) {
+    var halles = [
+      { // Voûte en céramique, avec un bandeau de faîtage.
+        profil: [0.9,5.85, 2.8,5.74, 4.65,5.43, 6.36,4.99, 7.72,4.38, RX+PQ,HQT],
+        tons: ['#536575','#5e7181','#6b7e8d','#7c8e9b','#91a3ae','#a2b3bc'],
+        haut: '#485d71', bas: '#b3c2ca', pied: '#436371', pas: 14
+      },
+      { // Atelier, poutres en acier et plafond à lames.
+        profil: [RX+0.86,SOMMET, RX+0.86,5.24, RX+PQ,5.24, RX+PQ,HQT],
+        tons: ['#755b4d','#473f3c','#927765','#5d5550'],
+        haut: '#453e3e', bas: '#bcae9c', pied: '#5e514a', pas: 16
+      },
+      { // Verrière centrale sur une charpente à pans coupés.
+        profil: [2.28,SOMMET, RX,5.30, RX+PQ,HQT],
+        tons: ['#83a9b5','#485e70','#62798b'],
+        haut: '#2c495b', bas: '#8faeb8', pied: '#35576a', pas: 13
+      }
+    ];
+
+    function architecture(nom) {
+      var h = 0;
+      for (var i = 0; i < nom.length; i++) h = (h * 53 + nom.charCodeAt(i)) >>> 0;
+      return halles[h % halles.length];
+    }
+
+    function plafondStation(c, halle, debut, fin) {
+      var p = halle.profil, bande = stationLongitudinale;
+      var verre = halle === halles[2], atelier = halle === halles[1];
+      var reduit = Reglages.mouvementReduit();
+      var fond = c.createLinearGradient(0, 0, 0, cy);
+      fond.addColorStop(0, halle.haut);
+      fond.addColorStop(1, halle.tons[0]);
+      bande(c, XC-p[0], SOMMET, XC+p[0], SOMMET, fond);
+      var s, j;
+      for (s = -1; s <= 1; s += 2) {
+        for (j = 2; j < p.length; j += 2) {
+          bande(c, XC+s*p[j-2], p[j-1], XC+s*p[j], p[j+1], halle.tons[j/2]);
+        }
+        var rive = XC+s*p[0];
+        bande(c, rive-s*0.13, SOMMET, rive, SOMMET, '#2c3944');
+        if (atelier) {
+          for (j = 0.6; j < p[0]; j += 1.12) {
+            bande(c, XC+s*j, SOMMET, XC+s*(j+0.075), SOMMET, '#443b37');
+          }
+        } else if (verre) {
+          bande(c, XC+s*0.68, SOMMET, XC+s*0.76, SOMMET, '#334e62');
+          bande(c, rive, SOMMET-0.18, rive+s*0.48, SOMMET-0.32, '#9cbcca');
+        } else {
+          bande(c, rive, SOMMET-0.04, rive+s*0.32, SOMMET-0.07, '#ccd3cc');
+        }
+      }
+      if (reduit) return;
+      // Les traverses, solidaires de la station, ont une sous-face ombrée.
+      for (var z = fin - 8; z > Math.max(x + PRES, debut); z -= halle.pas) {
+        var d = z - x;
+        if (d > 70) continue;
+        var e = f / d, milieu = px(XC, d);
+        c.beginPath();
+        for (j = p.length - 2; j >= 0; j -= 2) c.lineTo(milieu - p[j]*e, py(p[j+1], d));
+        for (j = 0; j < p.length; j += 2) c.lineTo(milieu + p[j]*e, py(p[j+1], d));
+        if (verre || atelier) {
+          var y = py(atelier ? 5.22 : 5.30, d), large = (RX+0.86)*e;
+          c.moveTo(milieu-large, y);
+          c.lineTo(milieu+large, y);
+          if (verre) {
+            c.moveTo(milieu-2.28*e, py(SOMMET,d));
+            c.lineTo(milieu-1.42*e, y);
+            c.moveTo(milieu+2.28*e, py(SOMMET,d));
+            c.lineTo(milieu+1.42*e, y);
+          }
+        }
+        c.strokeStyle = atelier ? 'rgba(27,34,41,.75)' : 'rgba(26,41,55,.52)';
+        c.lineWidth = Math.max(0.55, (atelier ? 0.19 : 0.10) * e);
+        c.stroke();
+        c.beginPath();
+        for (s = -1; s <= 1; s += 2) {
+          var support = milieu + s * (RX+0.86)*e;
+          c.moveTo(support, py(atelier ? 5.22 : verre ? 5.30 : 5.36,d));
+          c.lineTo(support, py(HQT + 0.11,d));
+        }
+        c.strokeStyle = 'rgba(31,43,54,.56)';
+        c.lineWidth = Math.max(0.5, 0.07 * e);
+        c.stroke();
+      }
+    }
+
+    function fondStation(c, d, ligne, halle) {
       var e = f / d;
       c.save();
       c.translate(px(XC, d), cy);
@@ -2577,16 +2708,15 @@
       var demi = RX + PQ, bas = OEIL - HQ, haut = OEIL - HQT;
       var voute = OEIL - SOMMET;
       var enduit = c.createLinearGradient(0, voute, 0, bas);
-      enduit.addColorStop(0, '#344354');
+      enduit.addColorStop(0, halle.haut);
       enduit.addColorStop(0.38, '#748493');
-      enduit.addColorStop(0.70, '#bcc5c8');
+      enduit.addColorStop(0.70, halle.bas);
       enduit.addColorStop(1, '#667583');
       c.beginPath();
       c.moveTo(-demi, bas);
-      c.lineTo(-demi, haut);
-      c.lineTo(-RX, voute);
-      c.lineTo(RX, voute);
-      c.lineTo(demi, haut);
+      var p = halle.profil;
+      for (var k = p.length-2; k >= 0; k -= 2) c.lineTo(-p[k], OEIL-p[k+1]);
+      for (var r = 0; r < p.length; r += 2) c.lineTo(p[r], OEIL-p[r+1]);
       c.lineTo(demi, bas);
       c.lineTo(RX, bas);
       for (var i = tube.length - 4; i >= 2; i -= 2) c.lineTo(tube[i] - XC, tube[i + 1]);
@@ -2675,12 +2805,10 @@
         if (i === n) d = loin;
         profilQuai.push(px(0, d), f / d);
       }
-      fondStation(c, loin, ligne);
+      var halle = architecture(aVue.nom);
+      fondStation(c, loin, ligne, halle);
+      plafondStation(c, halle, debut, fin);
       var bande = stationLongitudinale;
-      var toit = c.createLinearGradient(0, 0, 0, cy);
-      toit.addColorStop(0, '#243243');
-      toit.addColorStop(1, '#596c7f');
-      bande(c, XG, SOMMET, XD, SOMMET, toit);
       // Un liseré de lumière sur la tête des rails, sous la verrière.
       var reflet = c.createLinearGradient(0, cy, 0, H);
       reflet.addColorStop(0, 'rgba(207,225,230,.12)');
@@ -2700,11 +2828,6 @@
         murEclaire.addColorStop(0.35, '#f2e7d0');
         murEclaire.addColorStop(0.68, '#c6d1d7');
         murEclaire.addColorStop(1, '#8a9ca9');
-        var plafond = c.createLinearGradient(cx, 0, cx + s * L / 2, 0);
-        plafond.addColorStop(0, '#46596a');
-        plafond.addColorStop(1, '#6d7f8e');
-        bande(c, bord, SOMMET, mur, HQT, plafond);
-        bande(c, bord, SOMMET, bord + s * 0.28, SOMMET - 0.13, '#293745');
         bande(c, bord, 0, bord, HQ, '#252f3c');
         bande(c, bord, HQ - 0.35, bord, HQ - 0.17, '#344252');
         bande(c, bord, HQ - 0.29, bord, HQ - 0.26, '#516173');
@@ -2719,7 +2842,7 @@
         bande(c, bord, HQ, bord + s * 0.046, HQ, '#ffe29a');
         bande(c, bord + s * 0.50, HQ, bord + s * 0.57, HQ, '#59534a');
         bande(c, mur, HQ, mur, HQT, murEclaire);
-        bande(c, mur, HQ, mur, HQ + 0.31, '#556675');
+        bande(c, mur, HQ, mur, HQ + 0.31, halle.pied);
         bande(c, mur, 3.02, mur, 3.19, ligne.couleur);
         bande(c, mur, HQT - 0.26, mur, HQT, '#8897a1');
         bande(c, mur, HQ, mur - s * 0.65, HQ, 'rgba(25,39,55,.13)');
@@ -2731,24 +2854,6 @@
         bande(c, corniche, HQT - 0.09, corniche + s * 0.54, HQT - 0.09, '#fff0c8');
         bande(c, corniche, HQT, corniche, HQT - 0.08, '#fff4d8');
         bande(c, mur, HQT - 0.29, mur, HQT - 0.23, '#f1ead5');
-      }
-      // Les nervures suivent la travée. Contraste faible, éclairage fixe.
-      if (!Reglages.mouvementReduit()) {
-        for (var z = fin - 8; z > Math.max(x + PRES, debut); z -= 13) {
-          var dz = z - x;
-          c.beginPath();
-          c.moveTo(px(XG - 0.86, dz), py(SOMMET - 0.4, dz));
-          c.lineTo(px(XG, dz), py(SOMMET, dz));
-          c.lineTo(px(XD, dz), py(SOMMET, dz));
-          c.lineTo(px(XD + 0.86, dz), py(SOMMET - 0.4, dz));
-          c.moveTo(px(XG - 0.86, dz), py(SOMMET - 0.4, dz));
-          c.lineTo(px(XG - 0.86, dz), py(HQT + 0.11, dz));
-          c.moveTo(px(XD + 0.86, dz), py(SOMMET - 0.4, dz));
-          c.lineTo(px(XD + 0.86, dz), py(HQT + 0.11, dz));
-          c.strokeStyle = 'rgba(15,27,42,.35)';
-          c.lineWidth = Math.max(0.5, 0.115 * f / dz);
-          c.stroke();
-        }
       }
     }
 
@@ -3060,6 +3165,97 @@
        éclairée de l'intérieur. C'est ce qui fait que de loin, dans le
        noir, on n'en voit qu'un trait lumineux — et c'est exactement ce
        qu'on en voit en vrai. */
+    // Le nez est dans un seul plan. Dessin en mètres à partir du rail,
+    // avec un seul changement de repère pour toutes les pièces de façade.
+    function nezRame(c, axe, d, lv, liv, t) {
+      var e = f / d, l = Math.max(0.26, lv);
+      c.save();
+      c.translate(px(axe, d), py(0, d));
+      c.scale(e, e);
+      function piece(x, y, w, h, r, couleur) {
+        c.fillStyle = couleur;
+        if (!r || e*r < 0.6) { c.fillRect(x, -y, w, h); return; }
+        var b = -y + h, a = x + w;
+        c.beginPath();
+        c.moveTo(x+r,-y);
+        c.arcTo(a,-y,a,b,r);
+        c.arcTo(a,b,x,b,r);
+        c.arcTo(x,b,x,-y,r);
+        c.arcTo(x,-y,a,-y,r);
+        c.closePath();
+        c.fill();
+      }
+      var coque = c.createLinearGradient(-1.3,0,1.3,0);
+      coque.addColorStop(0, gris(69,83,98,l));
+      coque.addColorStop(0.15, gris(174,184,194,l));
+      coque.addColorStop(0.68, gris(204,214,220,l));
+      coque.addColorStop(0.94, gris(146,160,171,l));
+      coque.addColorStop(1, gris(76,92,109,l));
+      piece(-1.19,0.61,2.38,0.39,0.14,'#0e151f');
+      piece(-LARG_RAME,HAUT_RAME,LARG_RAME*2,HAUT_RAME-BAS_RAME,0.3,coque);
+      piece(-1.22,2.99,2.44,1.46,0.28,'#0b1521');
+      var verre = c.createLinearGradient(0,-2.61,0,-1.69);
+      verre.addColorStop(0,gris(73,98,124,l));
+      verre.addColorStop(0.74,'#17293b');
+      verre.addColorStop(1,'#0b1722');
+      piece(-1.08,2.57,2.16,0.86,0.15,verre);
+      piece(-1.29,1.49,2.58,0.4,0.04,gris(liv.filet[0],liv.filet[1],liv.filet[2],l));
+      piece(-1.3,1.45,2.6,0.32,0,gris(liv.bande[0],liv.bande[1],liv.bande[2],l));
+      piece(-1.15,1.06,2.3,0.37,0.16,'#101822');
+      if (e > 12) {
+        // Afficheur de ligne sous le troisième feu et numéro de parc.
+        c.save();
+        c.scale(0.01,0.01);
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = 'bold 19px sans-serif';
+        c.fillStyle = '#ffce80';
+        c.fillText(Reseau.ligne(ligneIdx).lettre,0,-269);
+        c.font = 'bold 13px sans-serif';
+        c.fillStyle = '#ecf1f3';
+        c.fillText(croise.numero,0,-129,78);
+        c.restore();
+        piece(-0.035,2.58,0.07,0.9,0,'#101c28');
+        piece(-0.27,0.62,0.54,0.33,0.06,'#080e16');
+        piece(-0.17,0.54,0.34,0.16,0.03,gris(106,122,134,l));
+        for (var s = -1; s <= 1; s += 2) {
+          c.save();
+          c.scale(s,1);
+          // Reflet du ciel de quai, balai et optique encastrée.
+          c.beginPath();
+          c.moveTo(0.13,-2.55); c.lineTo(0.54,-2.55);
+          c.lineTo(0.94,-1.74); c.lineTo(0.68,-1.74);
+          c.fillStyle = 'rgba(' + t.vitre + ',.12)';
+          c.fill();
+          c.beginPath();
+          c.moveTo(0.22,-1.72); c.lineTo(0.71,-2.04);
+          c.moveTo(0.52,-1.85); c.lineTo(0.96,-2.29);
+          c.lineWidth = 0.027; c.strokeStyle = '#080f19'; c.stroke();
+          piece(0.62,1.06,0.48,0.28,0.14,'#59677a');
+          piece(0.65,1.04,0.42,0.24,0.12,'#121f2b');
+          piece(0.44,0.61,0.58,0.055,0.02,'#35424e');
+          c.restore();
+        }
+      }
+      c.restore();
+    }
+
+    // L'éclat suit le nez, y compris au freinage. Aucun cycle d'animation.
+    function refletRails(c, axe, d, t) {
+      var proche = Math.max(PRES, d - 15);
+      c.save();
+      c.globalAlpha *= Math.min(1, (52-d)/22);
+      var g = c.createLinearGradient(0,py(0.17,proche),0,py(0.17,d));
+      g.addColorStop(0,'rgba(' + t.halo + ',0)');
+      g.addColorStop(0.78,'rgba(' + t.halo + ',.52)');
+      g.addColorStop(1,'rgba(' + t.vitre + ',.69)');
+      for (var s = -1; s <= 1; s += 2) {
+        var rail = axe + s*VOIE;
+        ruban(c,rail-.042,.17,rail+.042,.17,proche,d,g,5);
+      }
+      c.restore();
+    }
+
     function dessinerCroisement(c) {
       if (!croise) return;
       var t = TEINTES[croise.teinte];
@@ -3095,12 +3291,12 @@
         var z1 = z0 + LONG_VOITURE;
         var d0 = z0 - x, d1 = z1 - x;
         if (d1 < PRES || d0 > 240) continue;
-        var lv = eclat((Math.max(PRES, d0) + d1) / 2, (z0 + z1) / 2);
+        var dm = (Math.max(PRES, d0) + d1) / 2;
         /* Voiture par voiture : en courbe, l'arrière d'une rame de
            quatre-vingts mètres est derrière la paroi quand son nez est
            encore en vue. */
-        var dmv = (Math.max(PRES, d0) + d1) / 2;
-        if (horsCouloirLarge(px(axe - LARG_RAME, dmv), px(Xf, dmv), dmv)) continue;
+        var lv = eclat(dm, (z0 + z1) / 2);
+        if (horsCouloirLarge(px(axe - LARG_RAME, dm), px(Xf, dm), dm)) continue;
 
         /* La caisse, en DÉGRADÉ et non en aplat. Un flanc de huit mètres
            de long sur trois de haut était la plus grande surface unie de
@@ -3110,7 +3306,7 @@
            calculé à la profondeur du MILIEU de la voiture — une voiture
            fait huit mètres, et sur huit mètres la hauteur apparente ne
            change pas assez pour que l'approximation se voie. */
-        var dm = (Math.max(PRES, d0) + d1) / 2;
+        var detail = !reduit && d0 < 24;
         var gc = c.createLinearGradient(0, py(HAUT_RAME, dm), 0, py(BAS_RAME, dm));
         gc.addColorStop(0, gris(118, 125, 137, lv));
         gc.addColorStop(0.62, gris(99, 106, 117, lv));
@@ -3135,11 +3331,18 @@
         /* Quatre baies, puis trois portes — chacune dans son encadrement.
            Une vitre posée à même la tôle est un trou ; le cadre sombre
            de six centimètres autour est ce qui en fait une fenêtre. */
+        if (detail) quadFlanc(c, Xf, 1.53, 2.52, d0+0.46, d1-0.46, '#15202b');
         for (var ib = 0; ib < BAIES.length; ib += 2) {
           var zv1 = z0 + BAIES[ib] * LONG_VOITURE - x;
           var zv2 = z0 + BAIES[ib + 1] * LONG_VOITURE - x;
           quadFlanc(c, Xf, 1.56, 2.50, zv1 - 0.06, zv2 + 0.06, gris(54, 59, 68, lv));
           quadFlanc(c, Xf, 1.62, 2.44, zv1, zv2, vitre);
+          if (detail && zv2 > PRES) {
+            var montant = (zv1+zv2)/2;
+            quadFlanc(c, Xf, 1.62, 1.82, zv1, zv2, 'rgba(26,49,71,.56)');
+            quadFlanc(c, Xf, 2.32, 2.39, zv1, zv2, 'rgba(255,255,242,.74)');
+            quadFlanc(c, Xf, 1.62, 2.44, montant-.047, montant+.047, '#344352');
+          }
         }
         for (var jp = 0; jp < PORTES_V.length; jp++) {
           var za = z0 + (PORTES_V[jp] - DEMI_PORTE) * LONG_VOITURE - x;
@@ -3190,140 +3393,24 @@
           quadFlanc(c, Xf, 1.08, 1.52, zc - 0.015, zc + 0.015, gris(44, 48, 56, lv));
         }
 
-        /* l'intervalle entre deux voitures */
-        if (k > 0) quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d0 - 0.55, d0, gris(16, 19, 24, lv));
+        // Le flanc de la voiture suivante se dessine devant le bord du
+        // soufflet. Poser celui-ci sur les derniers centimètres visibles.
+        if (k < VOITURES - 1) {
+          quadFlanc(c, Xf, BAS_RAME, HAUT_RAME, d1-0.55, d1, gris(16,19,24,lv));
+          if (detail) {
+            for (var pli = 1; pli <= 3; pli++) {
+              var joint = d1 - pli * 0.14;
+              quadFlanc(c, Xf, BAS_RAME+.18, HAUT_RAME-.12, joint-.06, joint, gris(75,84,93,lv));
+            }
+          }
+        }
       }
 
       /* La face avant, et le pare-brise de l'autre conducteur. */
       if (dN > PRES &&
           !horsCouloirLarge(px(axe - LARG_RAME, dN), px(axe + LARG_RAME, dN), dN)) {
-        var lf = eclat(dN, croise.z);
-        face(c, [[axe - LARG_RAME, BAS_RAME, dN], [axe + LARG_RAME, BAS_RAME, dN],
-                 [axe + LARG_RAME, HAUT_RAME, dN], [axe - LARG_RAME, HAUT_RAME, dN]],
-             gris(84, 90, 100, Math.max(lf, 0.13)));
-        /* Le pare-brise de l'autre conducteur est SOMBRE, et il fallait
-           s'y reprendre : une vitre claire faisait de son nez un écran
-           blanc de deux mètres, plus visible que ses propres feux. Une
-           cabine n'est pas éclairée — on ne verrait pas la voie — donc
-           vue du dehors, sa vitre est un trou noir à peine teinté par ce
-           qu'elle reflète. */
-        /* L'encadrement du pare-brise, puis la vitre. Une vitre posée à
-           même la tôle est un trou ; le cadre sombre tout autour est ce
-           qui la fait RENTRÉE, et une cabine dont la vitre est rentrée
-           cesse d'être un décalque. C'est la même règle que pour les
-           baies du flanc, et elle vaut partout. */
-        face(c, [[axe - 0.95, 1.76, dN], [axe + 0.95, 1.76, dN],
-                 [axe + 0.95, 2.62, dN], [axe - 0.95, 2.62, dN]],
-             gris(44, 49, 58, Math.max(lf, 0.14)));
-        face(c, [[axe - 0.84, 1.84, dN], [axe + 0.84, 1.84, dN],
-                 [axe + 0.84, 2.56, dN], [axe - 0.84, 2.56, dN]],
-             'rgba(16,22,32,.86)');
-        face(c, [[axe - 0.84, 2.30, dN], [axe + 0.84, 2.30, dN],
-                 [axe + 0.84, 2.56, dN], [axe - 0.84, 2.56, dN]],
-             'rgba(' + t.vitre + ',.13)');
-
-        /* La girouette : le bandeau de destination, au-dessus du
-           pare-brise. Elle est ÉCLAIRÉE DE L'INTÉRIEUR, donc elle ne
-           suit pas la lumière de nos phares — c'est la seule chose de
-           cette rame, avec ses feux et ses baies, qui reste aussi
-           claire à cent mètres qu'à dix. C'est précisément ce qui la
-           rend lisible de loin dans un tunnel noir, et c'est pour cela
-           qu'on en met une. */
-        face(c, [[axe - 0.62, 2.63, dN], [axe + 0.62, 2.63, dN],
-                 [axe + 0.62, 2.88, dN], [axe - 0.62, 2.88, dN]],
-             'rgba(18,22,30,.92)');
-        face(c, [[axe - 0.56, 2.67, dN], [axe + 0.56, 2.67, dN],
-                 [axe + 0.56, 2.84, dN], [axe - 0.56, 2.84, dN]],
-             'rgba(' + t.vitre + ',.62)');
-        /* Et la lettre de la ligne dessus. Elle ne coûte rien — un plan
-           à profondeur constante, donc un simple changement d'échelle —
-           et elle dit quelque chose de vrai : la rame d'en face fait la
-           même ligne que nous, en sens inverse. */
-        var lg = Reseau.ligne(ligneIdx);
-        if (lg && lg.lettre) {
-          texteFace(c, lg.lettre, axe, 2.755, dN, 0.155, 'rgba(22,28,38,.88)');
-        }
-
-        /* Les bandeaux de livrée passent sur la face avant à la hauteur
-           EXACTE de ceux du flanc. C'est tout l'intérêt de les y mettre :
-           quand la rame est de trois quarts, on voit la bande tourner
-           l'angle, et deux surfaces séparées deviennent un seul objet.
-           Mal alignés, ils feraient l'inverse. */
-        face(c, [[axe - LARG_RAME, 1.08, dN], [axe + LARG_RAME, 1.08, dN],
-                 [axe + LARG_RAME, 1.12, dN], [axe - LARG_RAME, 1.12, dN]],
-             gris(liv.filet[0], liv.filet[1], liv.filet[2], Math.max(lf, 0.16)));
-        face(c, [[axe - LARG_RAME, 1.12, dN], [axe + LARG_RAME, 1.12, dN],
-                 [axe + LARG_RAME, 1.48, dN], [axe - LARG_RAME, 1.48, dN]],
-             gris(liv.bande[0], liv.bande[1], liv.bande[2], Math.max(lf, 0.16)));
-        face(c, [[axe - LARG_RAME, 1.48, dN], [axe + LARG_RAME, 1.48, dN],
-                 [axe + LARG_RAME, 1.52, dN], [axe - LARG_RAME, 1.52, dN]],
-             gris(liv.filet[0], liv.filet[1], liv.filet[2], Math.max(lf, 0.16)));
-
-        /* Le bandeau sombre sous le pare-brise : une face avant
-           entièrement unie est un carton. */
-        face(c, [[axe - LARG_RAME, 1.56, dN], [axe + LARG_RAME, 1.56, dN],
-                 [axe + LARG_RAME, 1.74, dN], [axe - LARG_RAME, 1.74, dN]],
-             gris(58, 63, 72, Math.max(lf, 0.13)));
-
-        /* La plaque de la rame, dans ce bandeau. Elle ne se lit que de
-           près, et c'est très bien ainsi : texteFace renonce en dessous
-           de cinq pixels plutôt que de barbouiller trois pixels gris au
-           milieu du nez. On lit le numéro au moment où la rame passe,
-           comme on lit celui d'un vrai matériel — pas avant. */
-        face(c, [[axe - 0.45, 1.565, dN], [axe + 0.45, 1.565, dN],
-                 [axe + 0.45, 1.735, dN], [axe - 0.45, 1.735, dN]],
-             gris(206, 212, 222, Math.max(lf, 0.22)));
-        face(c, [[axe - 0.42, 1.583, dN], [axe + 0.42, 1.583, dN],
-                 [axe + 0.42, 1.717, dN], [axe - 0.42, 1.717, dN]],
-             gris(238, 242, 248, Math.max(lf, 0.26)));
-        texteFace(c, croise.numero, axe, 1.651, dN, 0.125,
-                  gris(28, 34, 44, Math.max(lf, 0.5)));
-
-        /* Les essuie-glaces, et c'est le détail qui fait la cabine.
-           Deux traits de rien du tout, mais ce sont les deux seules
-           lignes obliques de toute la rame : tout le reste y est
-           horizontal ou vertical, et l'œil s'accroche à ce qui rompt. */
-        var ke = f / dN;
-        if (ke * 0.5 > 6) {
-          c.strokeStyle = 'rgba(176,186,200,.72)';
-          c.lineWidth = Math.max(1, ke * 0.022);
-          c.lineCap = 'round';
-          for (var ie = -1; ie <= 1; ie += 2) {
-            c.beginPath();
-            c.moveTo(px(axe + ie * 0.30, dN), py(1.90, dN));
-            c.lineTo(px(axe + ie * 0.72, dN), py(2.34, dN));
-            c.stroke();
-          }
-          c.lineCap = 'butt';
-        }
-
-        /* Les trois niches de feux : un feu posé sur la tôle est une
-           tache, un feu au fond d'une niche sombre est un phare. Elles
-           sont dessinées avant les feux eux-mêmes, qui viennent plus
-           bas avec leur halo. */
-        var niches = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.74]];
-        for (var jn2 = 0; jn2 < 3; jn2++) {
-          var Xn = niches[jn2][0], Yn = niches[jn2][1];
-          face(c, [[Xn - 0.22, Yn - 0.19, dN], [Xn + 0.22, Yn - 0.19, dN],
-                   [Xn + 0.22, Yn + 0.19, dN], [Xn - 0.22, Yn + 0.19, dN]],
-               'rgba(14,18,26,.92)');
-          face(c, [[Xn - 0.17, Yn - 0.14, dN], [Xn + 0.17, Yn - 0.14, dN],
-                   [Xn + 0.17, Yn + 0.14, dN], [Xn - 0.17, Yn + 0.14, dN]],
-               gris(96, 102, 112, Math.max(lf, 0.2)));
-        }
-
-        /* l'attelage et son tablier, en bas */
-        face(c, [[axe - 0.52, BAS_RAME - 0.22, dN], [axe + 0.52, BAS_RAME - 0.22, dN],
-                 [axe + 0.52, BAS_RAME + 0.06, dN], [axe - 0.52, BAS_RAME + 0.06, dN]],
-             gris(34, 38, 45, Math.max(lf, 0.13)));
-        /* les deux marchepieds de nez, de part et d'autre de l'attelage */
-        for (var im2 = -1; im2 <= 1; im2 += 2) {
-          face(c, [[axe + im2 * 0.72, BAS_RAME - 0.30, dN],
-                   [axe + im2 * 1.06, BAS_RAME - 0.30, dN],
-                   [axe + im2 * 1.06, BAS_RAME - 0.20, dN],
-                   [axe + im2 * 0.72, BAS_RAME - 0.20, dN]],
-               gris(108, 114, 124, Math.max(lf, 0.16)));
-        }
+        if (!reduit && dN < 52) refletRails(c, axe, dN, t);
+        nezRame(c, axe, dN, eclat(dN, croise.z), liv, t);
       }
 
       /* Les feux sont ce qu'on voit d'elle à trois cents mètres, donc
@@ -3356,7 +3443,7 @@
       var a = reduit ? 0.56 : 0.90;
       var r = Math.max(1.3, (f / d) * (reduit ? 0.09 : 0.13));
       var axe = -ENTREVOIE;
-      var feux = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.74]];
+      var feux = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.92]];
       for (var i = 0; i < 3; i++) {
         var sx = px(feux[i][0], d), sy = py(feux[i][1], d);
         var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4.5);
@@ -3366,7 +3453,11 @@
         c.fillStyle = g;
         c.beginPath(); c.arc(sx, sy, r * 4.5, 0, 6.2832); c.fill();
         c.fillStyle = t.feu;
-        c.beginPath(); c.arc(sx, sy, r, 0, 6.2832); c.fill();
+        c.beginPath(); c.arc(sx, sy, i === 2 ? r*0.68 : r, 0, 6.2832); c.fill();
+        if (!reduit && r > 2.5) {
+          c.fillStyle = 'rgba(248,252,255,.92)';
+          c.beginPath(); c.arc(sx, sy, r * (i === 2 ? .33 : .59), 0, 6.2832); c.fill();
+        }
       }
     }
 
@@ -4073,30 +4164,49 @@
       c.fillRect(0, 0, L, H);
     }
 
-    /* Le montant de la cabine : un cadre sombre qui tient le pare-brise.
-       Il coûte quatre rectangles et change tout — sans lui, on regarde
-       un tunnel ; avec lui, on est dedans. */
+    // Joint du pare-brise et montant métallique, sans calque plein écran.
     function dessinerMontant(c) {
-      var e = Math.max(4, H * 0.035);
-      c.fillStyle = 'rgba(12,16,22,.92)';
-      c.fillRect(0, 0, L, e);
-      c.fillRect(0, H - e * 0.6, L, e * 0.6);
-      c.fillRect(0, 0, e * 0.8, H);
-      c.fillRect(L - e * 0.8, 0, e * 0.8, H);
+      var e = Math.max(4, Math.min(H * 0.035, L * 0.038));
+      var r = e * 1.65;
+      c.save();
+      c.beginPath();
+      c.moveTo(r,0);
+      c.arcTo(L,0,L,H,r);
+      c.arcTo(L,H,0,H,r);
+      c.arcTo(0,H,0,0,r);
+      c.arcTo(0,0,L,0,r);
+      c.closePath();
+      c.lineWidth = 2*e; c.strokeStyle = '#090f16'; c.stroke();
+      c.lineWidth = 1.59*e; c.strokeStyle = gris(86,101,115,0.62+0.38*partStation()); c.stroke();
+      c.lineWidth = 1.34*e; c.strokeStyle = '#1c2733'; c.stroke();
+      c.lineWidth = 0.68*e; c.strokeStyle = '#101823'; c.stroke();
+      // Balai au repos, en retrait de la voie et des signaux.
+      c.translate(L*0.89,H-e*0.67);
+      c.scale(Math.min(e,L/34),Math.min(e,L/34));
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(0,0); c.lineTo(-2.2,-1.13); c.lineTo(-4.3,-1.36);
+      c.moveTo(-1.85,-1.18); c.lineTo(-6.9,-1.56);
+      c.strokeStyle = '#080f18'; c.lineWidth = 0.29; c.stroke();
+      c.strokeStyle = '#485563'; c.lineWidth = 0.082; c.stroke();
+      c.beginPath(); c.arc(0,0,0.44,0,Math.PI*2);
+      c.fillStyle = '#0a1119'; c.fill(); c.stroke();
+      c.restore();
+
+      // Une seule montée puis extinction, sans effet pulsé des fenêtres.
+      if (!croise || Reglages.mouvementReduit()) return;
+      var d = croise.z - x;
+      var a = borne((18 - d) / 17,0,1) * borne((d + LONG_RAME) / 14,0,1);
+      if (!a || (d > PRES && horsCouloirLarge(px(-ENTREVOIE-.86,d),px(-ENTREVOIE+.86,d),d))) return;
+      var rgb = TEINTES[croise.teinte].halo;
+      var g = c.createLinearGradient(0,0,L*0.22,0);
+      g.addColorStop(0,'rgba(' + rgb + ',' + (0.32*a) + ')');
+      g.addColorStop(0.35,'rgba(' + rgb + ',' + (0.085*a) + ')');
+      g.addColorStop(1,'rgba(' + rgb + ',0)');
+      c.fillStyle = g;
+      c.fillRect(0,0,L*0.22,H);
     }
 
-    /* L'ordre dit qui tremble et qui ne tremble pas, et ce n'est pas un
-       détail de mise en œuvre : c'est le sujet.
-
-       Le tunnel est le MONDE : il bouge sous nous, donc il reçoit la
-       secousse. La lumière, elle, est accrochée à la cabine — les
-       phares tremblent AVEC nous, donc à l'écran ils ne bougent pas.
-       Le montant du pare-brise non plus, pour la même raison : c'est la
-       cabine, et on ne voit jamais sa propre cabine trembler.
-
-       Mettre la lumière du mauvais côté se voit tout de suite, sans
-       qu'on sache dire pourquoi : le tunnel paraît alors stable et
-       c'est le faisceau qui danse. */
     function dessinerCabineVue() {
       var c = ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);

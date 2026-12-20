@@ -274,17 +274,18 @@
 
     return {
       /* v : vitesse en m/s. frein : 0 à 1. */
-      viser: function (v, frein) {
+      viser: function (v, frein, station) {
         if (!vivant) return;
         var r = Math.min(1, v / 16);
-        roule.viser(r * r * 0.9 + (v > 0.2 ? 0.08 : 0));
-        roule.couper(180 + r * 900);
-
-        moteur.viser(v > 0.2 ? 0.25 + r * 0.75 : 0, 34 + v * 4.4);
-
+        // Le même bruit de roulement se fait plus clair et plus discret
+        // en débouchant à quai. Les trois sources restent muettes à l’arrêt.
+        var ouverture = station || 0;
+        roule.viser((r * r * 0.9 + (v > 0.2 ? 0.08 : 0)) * (1 - 0.55 * ouverture));
+        roule.couper(180 + r * 900 + 450 * ouverture);
+        moteur.viser(v > 0.2 ? (0.25 + r * 0.75) * (1 - 0.46 * ouverture) : 0, 34 + v * 4.4);
         var lent = Math.max(0, 1 - v / 7);        /* n'existe qu'en dessous
                                                      de 25 km/h environ */
-        crisse.viser(frein > 0.15 && v > 0.4 ? frein * lent : 0);
+        crisse.viser(frein > 0.15 && v > 0.4 ? frein * lent * (1 - 0.24 * ouverture) : 0);
       },
       arreter: function () {
         if (!vivant) return;
