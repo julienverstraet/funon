@@ -33,9 +33,7 @@
    aucune — auquel cas les annonces parlées sont simplement indisponibles,
    et le réglage le dit. Mieux vaut un carillon qu'une promesse fausse.
 
-   Le drapeau localService manque sur quelques moteurs. On ne peut alors que
-   constater qu'il ne dit pas le contraire : on garde la voix, et on ne
-   prétend pas en savoir plus. */
+   En l'absence de localService, les noms personnalisés restent à l'écran. */
 (function (global) {
   'use strict';
 
@@ -57,9 +55,7 @@
     if (journal.length > 6) journal.shift();
   }
 
-  /* Locale, sauf preuve du contraire. Voir l'en-tête : c'est la garde qui
-     tient la promesse de la suite, pas une optimisation. */
-  function locale(v) { return v.localService !== false; }
+  function locale(v) { return !!v && v.localService === true; }
 
   function francaise(v) { return (v.lang || '').slice(0, 2).toLowerCase() === 'fr'; }
 
@@ -67,7 +63,7 @@
     if (!moteur) return;
     var liste = [];
     try { liste = synth.getVoices() || []; } catch (e) { liste = []; }
-    if (!liste.length) return;             /* pas encore prêtes */
+    // Une liste vide invalide également la voix précédente.
 
     voix = liste.filter(function (v) { return locale(v) && francaise(v); });
 
@@ -103,7 +99,7 @@
     if (!v || !moteur) return null;
     var actuelles = [];
     try { actuelles = synth.getVoices() || []; } catch (e) { return null; }
-    if (actuelles.indexOf(v) >= 0) return v;
+    if (actuelles.indexOf(v) >= 0 && locale(v)) return v;
     for (var i = 0; i < actuelles.length; i++) {
       if (actuelles[i].voiceURI === v.voiceURI && locale(actuelles[i])) return actuelles[i];
     }
@@ -131,11 +127,13 @@
      ensuite toute seule — et ici, toutes les annonces viennent ensuite. */
   function amorcer() {
     if (!moteur || amorcee) return;
-    amorcee = true;
     if (!voix.length) recharger();
+    var v = valide(choisie);
+    if (!v) return;
+    amorcee = true;
     try {
       var u = new SpeechSynthesisUtterance(' ');
-      u.volume = 0;
+      u.voice = v; u.lang = v.lang; u.volume = 0;
       synth.speak(u);
     } catch (e) {}
   }
@@ -168,6 +166,9 @@
     } catch (e) {}
 
     var envoyer = function () {
+      var active = valide(v);
+      if (!active || !enMarche()) return;
+      u.voice = active;
       try { synth.speak(u); } catch (err) { noter('speak refusé'); }
     };
 

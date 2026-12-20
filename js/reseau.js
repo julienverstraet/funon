@@ -335,18 +335,19 @@
 
     var couleurs = document.createElement('div');
     couleurs.className = 'couleurs';
-    COULEURS.forEach(function (c) {
+    var noms = ['Rouge', 'Orange', 'Jaune', 'Vert', 'Turquoise', 'Bleu', 'Violet', 'Rose'];
+    COULEURS.forEach(function (c, i) {
       var label = document.createElement('label');
       var r = document.createElement('input');
       r.type = 'radio';
       r.name = 'couleur-ligne';
+      r.setAttribute('aria-label', noms[i]);
       r.value = c;
       r.checked = (c === l.couleur);
       r.addEventListener('change', function () {
         if (!r.checked) return;
         l.couleur = c;
         construireOnglets();
-        construireIdentite();
         changer();
       });
       var s = document.createElement('span');
@@ -354,7 +355,8 @@
       var encre = surCouleur(c);
       s.style.color = encre;
       s.style.textShadow = encre === '#FFFFFF' ? '0 1px 2px rgba(0,0,0,.45)' : 'none';
-      s.title = 'Couleur de la ' + l.nom;
+      s.title = noms[i];
+      s.setAttribute('aria-hidden', 'true');
       label.appendChild(r);
       label.appendChild(s);
       couleurs.appendChild(label);

@@ -1602,7 +1602,7 @@
       var bascule = document.createElement('button');
       bascule.type = 'button';
       bascule.className = 'btn petit' + (mode === 'promenade' ? ' marque' : '');
-      bascule.textContent = (mode === 'promenade') ? 'Prendre la main' : 'Revenir en Promenade';
+      bascule.textContent = (mode === 'promenade') ? 'Conduire' : 'Promenade';
       bascule.addEventListener('click', function () {
         if (mode === 'promenade') { prendreLaMain(); manip.focus(); }
         else rendreLaMain();
@@ -1610,13 +1610,14 @@
       zoneChoix.appendChild(bascule);
 
       /* Au terminus, et seulement là : repartir dans l'autre sens. */
+      var suite = document.createDocumentFragment();
       if (terminus && iQuai >= 0 && arrets.length > 1) {
         var inv = document.createElement('button');
         inv.type = 'button';
         inv.className = 'btn petit marque';
         inv.textContent = 'Repartir vers ' + arrets[0].nom;
         inv.addEventListener('click', repartirInverse);
-        zoneChoix.appendChild(inv);
+        suite.appendChild(inv);
       }
 
       /* À une correspondance, à l'arrêt : changer de ligne. Chaque
@@ -1634,7 +1635,7 @@
             b.appendChild(Reseau.pastille(c.ligne));
             b.appendChild(document.createTextNode('vers ' + c.ligne.stations[but]));
             b.addEventListener('click', function () { changerDeLigne(c.index, versFin); });
-            zoneChoix.appendChild(b);
+            suite.appendChild(b);
           });
         });
       }
@@ -1656,6 +1657,8 @@
         Reseau.ouvrir();
       });
       zoneChoix.appendChild(reseau);
+      zoneChoix.appendChild(suite);
+      zoneChoix.scrollTop = 0;
 
       majCommandes();
     }
@@ -2349,6 +2352,18 @@
       var bord = (s > 0) ? XD : XG;          /* le nez de quai */
       var w1 = bord + s * pw1, w2 = bord + s * pw2;
 
+      // Dégradé en perspective. Les murs à gauche et à droite sont
+      // éclairés depuis le plafond, avec une ombre au ras de la dalle.
+      var dm = Math.sqrt(d1 * d2);
+      var mur = gris(205, 211, 218, lq);
+      if (dm < 75) {
+        mur = c.createLinearGradient(0, py(HQT, dm), 0, py(HQ, dm));
+        mur.addColorStop(0, gris(113, 127, 145, lq));
+        mur.addColorStop(0.18, gris(237, 235, 219, lq));
+        mur.addColorStop(0.58, gris(209, 218, 227, lq));
+        mur.addColorStop(1, gris(136, 151, 164, lq));
+      }
+
       /* la dalle */
       face(c, [[bord, HQ, d1], [w1, HQ, d1], [w2, HQ, d2], [bord, HQ, d2]],
            gris(150, 152, 158, lq));
@@ -2360,7 +2375,7 @@
            gris(44, 47, 53, l));
       /* le mur du fond, carrelé */
       face(c, [[w1, HQ, d1], [w1, HQT, d1], [w2, HQT, d2], [w2, HQ, d2]],
-           gris(214, 219, 226, lq));
+           mur);
     }
 
     /* ---- Les irrégularités du ballast ----
@@ -2795,6 +2810,7 @@
            règle que pour les traverses, et elle vaut pour tout ce qui
            est posé le long de la voie. */
         var Xr2 = Xr + 0.09;
+        ombreAuSol(c, Xr - 0.08, Xr2 + 0.08, dr - 0.06, dr + 0.11, 1);
         face(c, [[Xr, HQ, dr], [Xr, HQ + 2.3, dr],
                  [Xr, HQ + 2.3, dr + 0.09], [Xr, HQ, dr + 0.09]],
              gris(74, 79, 88, lr));
@@ -2839,16 +2855,55 @@
 
     /* Un quai : le carrelage du mur du fond, les bancs, le nom. « s »
        donne le côté — 1 le nôtre, -1 celui d'en face. */
+    function ombreAuSol(c, a, b, d1, d2, s) {
+      if (d1 < PRES || d1 > 55) return;
+      var z = Math.max(PRES, d1 - 0.10);
+      face(c, [[a-s*0.06,HQ,z], [b,HQ,z], [b+s*0.22,HQ,d2+0.38],
+               [a+s*0.12,HQ,d2+0.38]], 'rgba(15,24,40,.18)');
+      face(c, [[a,HQ,d1], [b,HQ,d1], [b+s*0.12,HQ,d2+0.19],
+               [a+s*0.10,HQ,d2+0.19]], 'rgba(10,18,30,.32)');
+    }
+
     function habillerQuai(c, a, s, debut, fin) {
       var Xmur = (s > 0) ? (XD + PQ) : (XG - PQ);
 
+      // Les bandes suivent la courbe dans la même découpe que le mobilier.
+      // Aucun filtre plein écran, aucune texture ou lumière clignotante.
+      var proche = Math.max(PRES, debut - x), loin = Math.min(portee, fin - x);
+      var bord = s > 0 ? XD : XG;
+      if (loin > proche) {
+        ruban(c, Xmur, HQ, Xmur - s * 0.62, HQ, proche, loin, 'rgba(20,32,49,.11)', 9);
+        ruban(c, Xmur, HQ, Xmur - s * 0.17, HQ, proche, loin, 'rgba(16,26,40,.22)', 9);
+        ruban(c, bord, HQ - 0.13, bord, HQ, proche, loin, 'rgba(0,6,16,.5)', 9);
+        ruban(c, bord, HQ, bord + s * 0.06, HQ, proche, loin, 'rgba(255,244,179,.53)', 9);
+        ruban(c, bord + s * 0.52, HQ, bord + s * 0.57, HQ, proche, loin, 'rgba(37,34,32,.5)', 9);
+        // Une corniche et son diffuseur continu. L'intensité décroît vers le tunnel.
+        var Xl = bord + s * 0.84;
+        var lum = c.createLinearGradient(px(Xl, proche), 0, px(Xl, loin), 0);
+        lum.addColorStop(0, 'rgba(255,243,203,.94)');
+        lum.addColorStop(1, 'rgba(217,222,215,.46)');
+        ruban(c, Xl, HQT, Xl, HQT - 0.115, proche, loin, '#26303c', 10);
+        ruban(c, Xl, HQT - 0.115, Xl + s * 0.32, HQT - 0.115, proche, loin, lum, 10);
+        ruban(c, Xl, HQT - 0.065, Xl, HQT - 0.11, proche, loin, lum, 10);
+        ruban(c, Xl + s * 0.32, HQT, Xmur, HQT, proche, loin, 'rgba(255,221,158,.16)', 10);
+      }
+
       /* le carrelage : des joints verticaux tous les 1,2 m */
       var zd = Math.ceil(Math.max(debut, x + PRES) / 1.2) * 1.2;
-      var zf = Math.min(fin, x + portee);
+      var zf = Math.floor(Math.min(fin, x + portee) / 1.2) * 1.2;
       for (var z = zf; z >= zd; z -= 1.2) {
         var d = z - x;
         if (d < PRES) continue;
-        c.strokeStyle = gris(176, 182, 190, lumiere(d, 1));
+        // Les joints au sol s'estompent dans la distance.
+        if (d < 26 && !Reglages.mouvementReduit()) {
+          c.strokeStyle = 'rgba(27,39,54,' + (0.32 * (1 - d / 26)) + ')';
+          c.lineWidth = Math.max(0.7, f / d * 0.012);
+          c.beginPath();
+          c.moveTo(px(bord + s * 0.58, d), py(HQ, d));
+          c.lineTo(px(Xmur, d), py(HQ, d));
+          c.stroke();
+        }
+        c.strokeStyle = gris(160, 170, 182, lumiere(d, 1));
         c.lineWidth = Math.max(1, (f / d) * 0.012);
         c.beginPath();
         c.moveTo(px(Xmur, d), py(HQ, d));
@@ -2914,39 +2969,39 @@
       for (var zb = debut + 14; zb < fin - 6; zb += 26) {
         meubles.push({ z: zb + 0.95, banc: true, z0: zb });
       }
-      /* Un banc était une planche posée en l'air et un bout de pied :
-         vu d'ici, deux rectangles. Il en a maintenant six, et aucun
-         n'est gratuit — dossier, assise, chant de l'assise, deux pieds,
-         et le bout tourné vers nous.
-
-         Les PIEDS et le BOUT sont les seules faces perpendiculaires au
-         regard, donc les seules que nos phares frappent de face : ce
-         sont elles qui font qu'on voit un objet et non un aplat. Tout
-         ce qui longe le quai, assise comprise, ne reçoit la lumière
-         qu'en rasant. C'est la règle qui vaut depuis les traverses, et
-         c'est la raison pour laquelle on dessine ici des bouts plutôt
-         que des longueurs. */
+      // Les faces de bout prennent plus de lumière que le bois côté voie.
+      // Les détails de menuiserie disparaissent avant de devenir trop fins.
       function dessinerBanc(c, db) {
         if (db < PRES || db > portee) return;
         var lb = lumiere(db, 1);
-        var Xa = Xmur - s * 1.52;      /* le bord, côté voie */
+        var Xa = Xmur - s * 1.10;      /* le bord, côté voie */
         var Xb = Xmur - s * 0.40;      /* contre le mur */
         var Ys = HQ + 0.45;
         var z1 = db, z2 = db + 1.9;
 
+        // Double ombre de contact, dessinée avant les pieds.
+        ombreAuSol(c, Xa, Xb, z1, z2, s);
         /* le dossier */
         face(c, [[Xb, Ys + 0.07, z1], [Xb, Ys + 0.56, z1],
                  [Xb, Ys + 0.56, z2], [Xb, Ys + 0.07, z2]], gris(112, 92, 68, lb));
-        /* les deux pieds, de face */
-        for (var p = 0; p < 2; p++) {
+        if (db < 26) {
+          face(c, [[Xb, Ys + 0.53, z1], [Xb, Ys + 0.56, z1],
+                   [Xb, Ys + 0.56, z2], [Xb, Ys + 0.53, z2]], gris(203, 169, 118, lb));
+          face(c, [[Xb, Ys + 0.28, z1], [Xb, Ys + 0.31, z1],
+                   [Xb, Ys + 0.31, z2], [Xb, Ys + 0.28, z2]], gris(58, 46, 37, lb));
+        }
+        // Deux supports métalliques, du plus lointain au plus proche.
+        for (var p = 1; p >= 0; p--) {
           var zp = z1 + 0.18 + p * 1.4;
-          face(c, [[Xa + s * 0.12, HQ, zp], [Xb - s * 0.1, HQ, zp],
-                   [Xb - s * 0.1, Ys, zp], [Xa + s * 0.12, Ys, zp]],
-               gris(78, 82, 90, lb));
+          var pied = Xa + s * 0.23, dos = Xb - s * 0.14;
+          face(c, [[pied, HQ, zp], [dos, HQ, zp], [dos, Ys, zp], [pied, Ys, zp]],
+               gris(100, 111, 121, lb));
+          face(c, [[pied, HQ, zp], [pied, Ys, zp], [pied, Ys, zp + 0.13],
+                   [pied, HQ, zp + 0.13]], gris(49, 56, 67, lb));
         }
         /* l'assise, vue de dessus, et son chant côté voie */
         face(c, [[Xa, Ys, z1], [Xb, Ys, z1], [Xb, Ys, z2], [Xa, Ys, z2]],
-             gris(136, 113, 85, lb));
+             gris(160, 128, 87, lb));
         face(c, [[Xa, Ys - 0.08, z1], [Xa, Ys, z1],
                  [Xa, Ys, z2], [Xa, Ys - 0.08, z2]], gris(94, 77, 58, lb));
         /* le bout : la tranche de l'assise et celle du dossier */
@@ -3029,6 +3084,8 @@
       var d1 = Math.max(PRES, d - demi), d2 = d + demi;
       if (d2 <= d1) return;
 
+      face(c, [[Xmur, HQ, d1], [Xmur - s * 0.66, HQ, d1 + 0.08],
+               [Xmur - s * 0.66, HQ, d2 - 0.08], [Xmur, HQ, d2]], 'rgba(17,25,41,.25)');
       /* l'encadrement, puis la baie */
       face(c, [[Xmur, HQ, d1], [Xmur, HQT - 0.02, d1],
                [Xmur, HQT - 0.02, d2], [Xmur, HQ, d2]], gris(168, 174, 184, l));
@@ -3569,6 +3626,9 @@
       var e1 = Math.max(d1, 5), e2 = Math.min(d2, portee);
       if (e2 <= e1) return;
 
+      var pied = Math.max(HQ, bas - 0.09);
+      face(c, [[Xmur, pied, e1], [Xmur, haut - 0.08, e1],
+               [Xmur, haut - 0.08, e2 + 0.18], [Xmur, pied, e2 + 0.18]], 'rgba(13,25,42,.38)');
       face(c, [[Xmur, bas, e1], [Xmur, haut, e1], [Xmur, haut, e2], [Xmur, bas, e2]],
            gris(PLAQUE_LISTEL[0], PLAQUE_LISTEL[1], PLAQUE_LISTEL[2], l));
 

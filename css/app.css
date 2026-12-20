@@ -1113,3 +1113,84 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: reduce) {
   .btn:active, .btn-entete:active, .cmd:active, .lien-compass:active { transform: none; }
 }
+
+
+/* Davantage de place pour la vue tant que le métro est le seul jeu. */
+.jeux:has(> .jeu:only-child) { display:none; }
+.btn-entete, .mini { min-width:44px; min-height:44px; }
+.choix .btn.petit { min-height:44px; }
+.voyant:not(.allume):not(.attention) { color:var(--ui-texte-doux); }
+.manip { box-shadow:inset 0 2px 6px rgba(0,0,0,.24); }
+.manip-poignee { box-shadow:0 3px 4px rgba(0,0,0,.34), inset 0 2px 0 rgba(255,255,255,.25); }
+
+
+
+/* Les commandes restent à portée du pouce sous la vitesse.
+   Les correspondances défilent sans repousser le pare-brise. */
+.choix { max-height: 148px; overflow-y: auto; }
+.choix .btn { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 600px) and (orientation: portrait),
+       (max-width: 730px) and (orientation: landscape) and (min-height: 561px) {
+  .pupitre {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-areas: "levier vitesse" "levier actions" "etat etat" "modes modes";
+    gap: 5px 8px;
+    padding: 6px 8px;
+  }
+  .manip { grid-area: levier; width: 100%; min-height: 112px; }
+  .cadrans { grid-area: vitesse; gap: 3px; }
+  .vitesse .nombre { font-size: 25px; }
+  .commandes { grid-area: actions; gap: 5px; }
+  .cmd { flex: 1 1 0; min-width: 0; min-height: 47px; font-size: 11px; padding: 3px 1px; }
+  .cmd.klaxon { flex-grow: 1.3; }
+  .voyants { grid-area: etat; gap: 4px; }
+  .voyant { padding: 2px 4px; gap: 4px; font-size: 11px; }
+  .choix { grid-area: modes; gap: 5px; max-height: 101px; }
+  .choix .mot-cle { display: none; }
+  .choix .mot { font-size: 12px; }
+  .choix .btn.petit { padding: 4px 7px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .choix { max-height: none; gap: 5px; }
+  .choix .mot { font-size: 12px; }
+  .choix .btn.petit { padding: 4px 6px; }
+}
+
+/* En paysage court, grouper Conduire, Trajet et Réseau sur un rang.
+   Le mode reste écrit au-dessus des trois boutons. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .pupitre { padding: 4px 6px; gap: 4px; }
+  .choix { display: grid; grid-template-columns: 1.25fr 1fr 1fr; }
+  .choix .mot { grid-column: 1 / -1; }
+  .choix .btn.petit { margin-left: 0 !important; min-height: 44px; padding: 3px; }
+  .choix .btn:nth-child(n+5) { grid-column: 1 / -1; }
+  .voyants { gap: 3px; }
+  .voyant { padding: 2px 3px; gap: 3px; }
+  .cmd { flex: 1; }
+  .cmd.klaxon { flex-grow: 1.3; }
+  .plan-tete { padding: 5px 7px; }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  .manip { min-height: 84px; }
+  .cadrans { gap: 2px; }
+}
+/* Tablettes et écrans larges. Les voyants restent sous les cadrans,
+   les commandes tactiles occupent la hauteur disponible à droite. */
+@media (orientation: portrait) and (min-width: 601px),
+       (orientation: landscape) and (min-width: 731px) and (min-height: 561px) {
+  .pupitre {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    grid-template-areas: "levier vitesse actions" "levier etat etat" "modes modes modes";
+    gap: 8px 12px;
+  }
+  .manip { grid-area: levier; width: 100%; }
+  .cadrans { grid-area: vitesse; justify-content: center; }
+  .commandes { grid-area: actions; align-content: stretch; }
+  .cmd { min-width: 66px; min-height: 68px; font-size: 12px; }
+  .cmd svg { width: 26px; height: 26px; }
+  .voyants { grid-area: etat; align-items: center; }
+  .choix { grid-area: modes; }
+  .choix .btn.petit { min-height: 48px; }
+}

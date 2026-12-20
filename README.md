@@ -599,6 +599,8 @@ elle prononcera donc aussi bien les vingt stations livrées que le nom inventé
 il y a deux minutes dans l'éditeur. Un jeu d'annonces pré-enregistrées aurait
 été muet sur tout ce que l'application cherche justement à encourager.
 
+Le jeu utilise uniquement les voix françaises que le navigateur déclare locales. Si cette information manque, le nom de la station reste lisible sur le plan.
+
 Les annonces sont un réglage à part du son, et ce n'est pas un oubli : la voix
 est celle de l'appareil, elle a son propre volume, et **elle ne passe pas par
 le limiteur du jeu**. Les mêler laisserait croire que « doux » la borne aussi.
