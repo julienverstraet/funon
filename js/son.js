@@ -97,6 +97,7 @@
 
   function regler(n) {
     niveau = (n === 'doux' || n === 'moyen') ? n : 'eteint';
+    if (!actif()) finSonnerie();
     if (!bus || !ctx) return;
     /* Une rampe, jamais un saut : un changement de gain instantané
        s'entend comme un clic. */
@@ -389,24 +390,87 @@
     }, 220);
   }
 
-  /* ---- Les portes ----
-     À l'ouverture comme à la fermeture, un souffle puis la butée.
+  // Réflexions courtes de la salle. Un seul retard amorti, créé à la
+  // demande, en amont du volume général et du limiteur. La parole locale
+  // reste sèche. Le son direct baisse à mesure que le retour augmente.
+  var salle = null;
+  function ambiance(type, ouverture) {
+    var part = actif() && type >= 0 ? ouverture : 0;
+    if (!ctx || (!part && !salle)) return;
+    if (!salle) {
+      var delai = ctx.createDelay(.12), amorti = ctx.createBiquadFilter();
+      var retour = ctx.createGain(), sec = ctx.createGain(), effet = ctx.createGain();
+      effet.gain.value = 0;
+      amorti.type = 'lowpass';
+      amorti.Q.value = .4;
+      retour.gain.value = .29;
+      filtre.disconnect(bus);
+      filtre.connect(sec); sec.connect(bus);
+      filtre.connect(effet); effet.connect(delai);
+      delai.connect(amorti); amorti.connect(bus);
+      amorti.connect(retour); retour.connect(delai);
+      salle = { sec:sec, effet:effet, delai:delai, amorti:amorti, type:-1, part:0 };
+    }
+    var t = ctx.currentTime;
+    if (part > 0 && salle.type !== type) {
+      salle.type = type;
+      salle.delai.delayTime.value = [.056,.038,.074][type];
+      salle.amorti.frequency.value = [1810,1230,2420][type];
+    }
+    if (part === salle.part) return;
+    salle.part = part;
+    salle.sec.gain.setTargetAtTime(1-.24*part,t,.09);
+    salle.effet.gain.setTargetAtTime(.16*part,t,.09);
+  }
 
-     À la fermeture, la SONNERIE : UNE note, franche, que le jeu répète
-     une fois par seconde pendant les cinq secondes d'avertissement. Le
-     rythme appartient au jeu et non à ce fichier — c'est lui qui sait
-     combien de temps dure l'avertissement, et c'est lui qui fait battre
-     le bouton sur la même seconde.
+  function libererSalle() {
+    if (!salle) return;
+    filtre.disconnect(salle.effet);
+    filtre.disconnect(salle.sec);
+    filtre.connect(bus);
+    salle.delai.disconnect(); salle.amorti.disconnect(); salle.retour.disconnect();
+    salle.sec.disconnect(); salle.effet.disconnect();
+    salle = null;
+  }
 
-     Deux voix empilées, la fondamentale et son octave : une note seule à
-     ce volume reste maigre, et c'est ce qui la faisait passer inaperçue.
-     L'octave coûte peu et donne le timbre perçant d'un signal de quai,
-     sans qu'il faille monter le niveau. */
-  function sonnerie() {
-    if (!actif() || !reveiller()) return;
-    placeLibre();
-    note('square', 988, 988, 0.19, 0.20);
-    note('sine', 1976, 1976, 0.17, 0.075);
+  // Signal tenu de départ, avec une légère montée à la mise sous
+  // tension et un deuxième partiel discret. La commande de porte peut
+  // l'interrompre, sans attendre la fin des cinq secondes.
+  var signal = null;
+  function finSonnerie() {
+    if (!signal) return;
+    var t = ctx.currentTime;
+    signal.gain.gain.cancelScheduledValues(t);
+    signal.gain.gain.setTargetAtTime(.0001,t,.012);
+    signal.sources.forEach(function (o) { try { o.stop(t+.075); } catch (e) {} });
+    signal = null;
+  }
+
+  function sonnerie(duree) {
+    finSonnerie();
+    if (!actif() || !reveiller() || duree < .12) return;
+    var t = ctx.currentTime, fin = t + duree;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(.117,t+.055);
+    g.gain.linearRampToValueAtTime(.091,fin-.05);
+    g.gain.exponentialRampToValueAtTime(.0001,fin);
+    g.connect(filtre);
+    signal = { gain:g, sources:[] };
+    for (var i=0;i<2;i++) {
+      var osc = ctx.createOscillator(), frequence = i ? 1748 : 872;
+      osc.type = i ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(frequence*.981,t);
+      osc.frequency.linearRampToValueAtTime(frequence,t+.06);
+      if (i) {
+        var timbre = ctx.createGain(); timbre.gain.value = .23;
+        osc.connect(timbre); timbre.connect(g);
+      } else osc.connect(g);
+      osc.start(t); osc.stop(fin+.02);
+      signal.sources.push(osc);
+    }
+    var ici = signal;
+    ici.sources[0].onended = function () { if (signal === ici) signal = null; };
   }
 
   // Un seul souffle filtré par manœuvre. La soupape laisse place au
@@ -419,9 +483,9 @@
     var bq = ctx.createBiquadFilter();
     bq.type = 'bandpass';
     bq.Q.value = 1.15;
-    bq.frequency.setValueAtTime(ouvre ? 1480 : 930, t);
-    bq.frequency.exponentialRampToValueAtTime(ouvre ? 510 : 680, t+.34);
-    bq.frequency.linearRampToValueAtTime(ouvre ? 350 : 420, fin);
+    bq.frequency.setValueAtTime(ouvre ? 1480 : 1240, t);
+    bq.frequency.exponentialRampToValueAtTime(ouvre ? 510 : 520, t+.34);
+    bq.frequency.linearRampToValueAtTime(ouvre ? 350 : 825, fin);
     var gain = ctx.createGain();
     gain.gain.setValueAtTime(.0001,t);
     gain.gain.linearRampToValueAtTime(.17,t+.065);
@@ -438,6 +502,10 @@
   function butee(fermee) {
     if (!actif() || !reveiller()) return;
     placeLibre();
+    if (fermee) {
+      note('sine', 348, 182, .075, .044);
+      placeLibre();
+    }
     note('triangle', fermee ? 164 : 122, 64, .16, fermee ? .084 : .048);
   }
 
@@ -480,10 +548,7 @@
     setTimeout(function () { c.viser(4, 0.7, 1); }, 1200);
     setTimeout(function () { c.viser(0, 0); }, 1900);
     setTimeout(function () { c.arreter(); }, 2300);
-    /* Deux notes de la sonnerie, une seconde d'écart : c'est le rythme
-       qu'on entendra vraiment avant que les portes se ferment. */
-    setTimeout(sonnerie, 2150);
-    setTimeout(sonnerie, 3150);
+    setTimeout(function () { sonnerie(1.5); }, 2150);
     setTimeout(annonce, 3900);
     setTimeout(avertisseur, 4600);
   }
@@ -500,6 +565,9 @@
     portes: portes,
     butee: butee,
     sonnerie: sonnerie,
+    finSonnerie: finSonnerie,
+    ambiance: ambiance,
+    libererSalle: libererSalle,
     essai: essai
   };
 })(window);

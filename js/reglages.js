@@ -66,6 +66,8 @@
        app.js qui le dit, au moment où il change de jeu. Avec un seul
        jeu la question ne se pose pas encore, mais la mécanique est là
        pour le jour où elle se posera. */
+    voyageurs: false,
+    resonance: false,
     rame: 'bleu',
     theme: 'appareil'
   };
@@ -101,6 +103,8 @@
     reglages.debit = valide(garde.debit, ['normal', 'pose'], 'normal');
     Voix.configurer(reglages.voixLocale, reglages.debit);
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
+    reglages.voyageurs = garde.voyageurs === true;
+    reglages.resonance = garde.resonance === true;
     reglages.rame      = valide(garde.rame, COULEURS_RAME, 'bleu');
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 
@@ -119,6 +123,8 @@
       voixLocale: reglages.voixLocale,
       debit: reglages.debit,
       mouvement: reglages.mouvement,
+      voyageurs: reglages.voyageurs,
+      resonance: reglages.resonance,
       rame: reglages.rame,
       theme: reglages.theme
     });
@@ -178,6 +184,8 @@
     cocher('son', reglages.son);
     cocher('annonces', reglages.annonces);
     cocher('mouvement', reglages.mouvement);
+    $('voyageurs').checked = reglages.voyageurs;
+    $('resonance').checked = reglages.resonance;
     cocher('rame', reglages.rame);
     cocher('theme', reglages.theme);
 
@@ -211,6 +219,11 @@
       if (cible === $('voix-locale')) reglages.voixLocale = cible.value;
       else reglages.debit = cible.value;
       Voix.configurer(reglages.voixLocale, reglages.debit);
+      enregistrer();
+      return;
+    }
+    if (cible === $('voyageurs') || cible === $('resonance')) {
+      reglages[cible.id] = cible.checked;
       enregistrer();
       return;
     }
@@ -252,7 +265,7 @@
 
   /* Les groupes propres à un jeu. La liste est tenue ici et non dans le
      jeu : c'est le panneau qui sait ce qu'il contient. */
-  var GROUPES_JEU = { rame: 'groupe-rame' };
+  var GROUPES_JEU = { station: 'groupe-station', rame: 'groupe-rame' };
 
   function groupesDuJeu(cles) {
     for (var k in GROUPES_JEU) {

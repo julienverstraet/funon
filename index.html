@@ -17,11 +17,11 @@
      sur iPhone, où requestFullscreen n'existe pas. Ce n'est pas une
      installation : rien ne passe par un magasin, et l'application marche à
      l'identique sans ce raccourci. -->
-<link rel="manifest" href="manifeste.webmanifest?v=20">
+<link rel="manifest" href="manifeste.webmanifest?v=21">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fun'On">
-<link rel="apple-touch-icon" href="icone-180.png?v=20">
+<link rel="apple-touch-icon" href="icone-180.png?v=21">
 
 <!-- Le numéro de version force le navigateur à recharger le fichier quand il
      change, au lieu de garder celui qu'il a en cache. GitHub Pages sert les
@@ -31,7 +31,7 @@
      page : à incrémenter partout d'un coup à chaque mise en ligne. Calm'On a
      déjà livré une fois du CSS neuf contre du JS ancien faute de l'avoir
      fait. -->
-<link rel="stylesheet" href="css/app.css?v=20">
+<link rel="stylesheet" href="css/app.css?v=21">
 </head>
 <body>
 
@@ -294,6 +294,15 @@
       </p>
     </fieldset>
 
+    <fieldset class="groupe" id="groupe-station">
+      <legend>Ambiance des stations</legend>
+      <div class="segments">
+        <label><input type="checkbox" id="voyageurs"><span>Voyageurs</span></label>
+        <label><input type="checkbox" id="resonance"><span>Réverbération</span></label>
+      </div>
+      <p class="aide">Affichez quelques voyageurs immobiles ou ajoutez un léger écho aux bruits du métro en station. La voix reste claire.</p>
+    </fieldset>
+
     <fieldset class="groupe" id="groupe-rame">
       <legend>Couleur des rames</legend>
       <div class="segments" id="seg-rame">
@@ -433,12 +442,12 @@
   </div>
 </dialog>
 
-<script src="js/memoire.js?v=20"></script>
-<script src="js/son.js?v=20"></script>
-<script src="js/voix.js?v=20"></script>
-<script src="js/reglages.js?v=20"></script>
-<script src="js/reseau.js?v=20"></script>
-<script src="js/metro.js?v=20"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/memoire.js?v=21"></script>
+<script src="js/son.js?v=21"></script>
+<script src="js/voix.js?v=21"></script>
+<script src="js/reglages.js?v=21"></script>
+<script src="js/reseau.js?v=21"></script>
+<script src="js/metro.js?v=21"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>

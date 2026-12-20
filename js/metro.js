@@ -65,17 +65,7 @@
 
   var PORTES_DUREE = 1.3; /* secondes, ouverture comme fermeture */
 
-  /* ---- L'avertissement de fermeture ----
-     Les portes ne se ferment pas sur l'appui : une sonnerie prévient
-     pendant cinq secondes, une note par seconde, et le bouton bat au même
-     rythme. C'est ce que fait un vrai métro, et ici cela sert deux choses
-     de plus — on entend que quelque chose arrive avant de le voir, et on a
-     le temps de changer d'avis, puisque appuyer de nouveau pendant
-     l'avertissement rouvre au lieu de fermer.
-
-     Une note par seconde, donc un battement à 1 Hz : très loin des trois
-     éclats par seconde du seuil photosensible, pour le son comme pour le
-     clignotement du bouton. */
+  // Signal continu annulable pendant cinq secondes. Le bouton garde son rythme visuel.
   var PORTES_AVERTISSEMENT = 5;
   var PORTES_BATTEMENT = 1;
 
@@ -832,6 +822,10 @@
           corresp: Reseau.correspondances(nom, idxLigne),
           limite: 0
         });
+        var arret = arrets[arrets.length-1];
+        arret.style = identite(nom);
+        arret.droite = agencer(arret,1);
+        arret.gauche = agencer(arret,-1);
         precedent = nom;
         if (i === destination) break;
       }
@@ -850,6 +844,7 @@
       cible = arrets.length > 1 ? 1 : 0;
       iQuai = 0;
       terminus = arrets.length <= 1;
+      Son.finSonnerie();
       portes = 'fermees'; portesT = 0;
       attente = 0;
       desserte = 'sautee';
@@ -1009,6 +1004,7 @@
         /* On change d'avis, et il ne se passe rien d'autre. Rien ne se
            perd jamais ici : un appui de trop ne doit pas condamner à
            attendre que les portes se ferment puis se rouvrent. */
+        Son.finSonnerie();
         portes = 'ouvertes'; portesT = 0;
       }
       attente = 0;
@@ -1022,7 +1018,7 @@
     function annoncerFermeture() {
       portes = 'avertissement';
       portesT = 0;
-      Son.sonnerie();          /* la première des cinq notes, tout de suite */
+      Son.sonnerie(PORTES_AVERTISSEMENT);
     }
 
     /* Les portes ne manœuvrent qu'à l'arrêt, le long d'un quai. Hors
@@ -1163,6 +1159,9 @@
       horlogeSon -= dt;
       if (horlogeSon <= 0) {
         horlogeSon = 0.05;
+        if (Reglages.courant().resonance) {
+          Son.ambiance(aVue ? halles.indexOf(aVue.style.halle) : -1, partStation());
+        }
         var fond = Voix.parle() ? 0.47 : 1;
         if (sons) sons.viser(v, Math.max(0, -cran/CRANS), partStation(), Math.max(0, cran/CRANS), x, fond);
         if (bruitCroise) {
@@ -1268,17 +1267,9 @@
 
     function majPortes(dt) {
       if (portes === 'avertissement') {
-        /* Une note par seconde. On compte les secondes franchies plutôt
-           que d'accumuler un minuteur à part : à dt variable, un compteur
-           séparé dérive, et la sonnerie finit par ne plus tomber avec le
-           clignotement du bouton. */
-        var avant = Math.floor(portesT / PORTES_BATTEMENT);
         portesT += dt;
-        if (Math.floor(portesT / PORTES_BATTEMENT) > avant &&
-            portesT < PORTES_AVERTISSEMENT) {
-          Son.sonnerie();
-        }
         if (portesT >= PORTES_AVERTISSEMENT) {
+          Son.finSonnerie();
           portes = 'fermeture';
           portesT = 0;
           Son.portes(false, PORTES_DUREE);
@@ -1554,7 +1545,7 @@
          l'autre. */
       elCible.classList.toggle('atteint', auRepere());
 
-      /* Le bouton bat à la même seconde que la sonnerie. En mouvement
+      /* Le bouton bat une fois par seconde. En mouvement
          réduit il reste allumé au lieu de clignoter : la personne a
          demandé moins d'animations, pas moins d'avertissement. */
       if (portes === 'avertissement') {
@@ -2600,10 +2591,125 @@
       }
     ];
 
-    function architecture(nom) {
+    // Même lieu dans les deux sens et sur toutes les lignes. Les stations
+    // personnalisées utilisent la même gamme, sans tirage à chaque visite.
+    var lieux = [
+      ['Trois Pigeons', '#38689a', 'ailes'], ['Clos Mûrier', '#7a466d', 'feuilles'],
+      ['Pont de Tuile', '#ae5437', 'arches'], ['Halle aux Grains', '#96632c', 'epis'],
+      ['Les Charbonniers', '#435268', 'losanges'], ['Fontaine-aux-Cerfs', '#157b84', 'ondes'],
+      ['Vieux Lavoir', '#386993', 'ondes'], ['Haute-Garenne', '#53723e', 'collines'],
+      ['Carrière Blanche', '#677d8d', 'losanges'], ['Les Quatre Vents', '#267d96', 'ailes'],
+      ['Jardin des Sables', '#a0653a', 'feuilles'], ['Marché Couvert', '#863e45', 'arches'],
+      ['Côte Saint-Roch', '#80638d', 'collines'], ['Les Peupliers', '#397765', 'feuilles'],
+      ['Bois Joli', '#326352', 'collines'], ['Pré aux Ânes', '#77772e', 'epis'],
+      ['Grange Rouge', '#9c4030', 'epis'], ['Rue des Teinturiers', '#594b8d', 'losanges'],
+      ['Fort de la Motte', '#736151', 'arches'], ['Écluse Neuve', '#16637a', 'ondes']
+    ];
+
+    function identite(nom) {
       var h = 0;
       for (var i = 0; i < nom.length; i++) h = (h * 53 + nom.charCodeAt(i)) >>> 0;
-      return halles[h % halles.length];
+      var lieu = lieux.find(function (p) { return p[0] === nom; }) || lieux[h % lieux.length];
+      return { halle: halles[h % 3], teinte: lieu[1], motif: lieu[2], variante: h % 5 };
+    }
+
+    // Frise émaillée dessinée dans un carré de deux unités.
+    function embleme(c, style, a, b, rayon) {
+      c.save();
+      c.translate(a,b);
+      c.scale(rayon,rayon);
+      c.strokeStyle = '#fff3d4';
+      c.lineWidth = .12;
+      c.lineCap = 'round';
+      c.beginPath();
+      var i;
+      switch (style.motif) {
+        case 'ondes':
+          for (i=-.5; i<=.5; i+=.5) {
+            c.moveTo(-.92,i);
+            c.bezierCurveTo(-.25,i-.67,.25,i+.67,.92,i);
+          }
+          break;
+        case 'arches':
+          c.moveTo(-.9,-.54); c.lineTo(.9,-.54);
+          c.moveTo(-.84,.55); c.arc(0,.55,.84,Math.PI,2*Math.PI);
+          c.moveTo(-.48,.55); c.arc(0,.55,.48,Math.PI,2*Math.PI);
+          break;
+        case 'ailes':
+          for (i=0;i<3;i++) {
+            var u=(i-1)*.52, v=i===1 ? -.56 : .33;
+            c.moveTo(u-.42,v-.2); c.quadraticCurveTo(u-.09,v-.2,u,v+.18);
+            c.quadraticCurveTo(u+.09,v-.2,u+.42,v-.2);
+          }
+          break;
+        case 'feuilles':
+          c.moveTo(-.68,.7); c.quadraticCurveTo(-1,-.66,.72,-.82);
+          c.quadraticCurveTo(.76,.7,-.68,.7); c.lineTo(.25,-.35);
+          break;
+        case 'epis':
+          c.moveTo(0,.9); c.lineTo(0,-.8);
+          for (i=-.82;i<.28;i+=.43) {
+            c.moveTo(-.55,i); c.lineTo(0,i+.44); c.lineTo(.55,i);
+          }
+          break;
+        case 'collines':
+          c.moveTo(-.94,.52); c.lineTo(-.19,-.71); c.lineTo(.6,.52);
+          c.moveTo(.09,-.23); c.lineTo(.44,-.58); c.lineTo(.96,.52);
+          break;
+        default:
+          c.moveTo(0,-.94); c.lineTo(.83,0); c.lineTo(0,.94); c.lineTo(-.83,0);
+          c.closePath(); c.moveTo(0,-.37); c.lineTo(0,.37);
+      }
+      c.stroke();
+      c.restore();
+    }
+
+    // Derrière l'encadrement, les marches se resserrent et les rampes
+    // convergent. Toute la perspective est bornée par le mur du fond.
+    function acces(c, centre, bas, style, escalier, detail) {
+      c.save();
+      c.translate(centre, bas);
+      c.fillStyle = style.teinte;
+      c.fillRect(-1.91,-2.69,3.82,2.69);
+      c.fillStyle = '#24323f';
+      c.fillRect(-1.35,-2.24,2.7,2.24);
+      c.fillStyle = '#445667';
+      c.fillRect(-1.19,-2.12,2.38,2.12);
+      if (detail) {
+        c.fillStyle = '#253447';
+        c.fillRect(-.46,-1.47,.92,.89);
+        for (var s=-1;s<=1;s+=2) {
+          c.beginPath();
+          c.moveTo(s*1.19,-2.12); c.lineTo(s*.46,-1.47);
+          c.lineTo(s*.46,-.58); c.lineTo(s*1.19,0);
+          c.fillStyle = s>0 ? '#748391' : '#93a4ae'; c.fill();
+        }
+        c.fillStyle = '#fff0bd';
+        c.fillRect(-.71,-2.06,1.42,.09); c.fillRect(-.44,-1.77,.88,.06);
+        c.fillRect(-.25,-1.57,.5,.04);
+        var n = escalier ? 8 : 4;
+        for (var j=0;j<n;j++) {
+          var p = 1-Math.pow(1-j/n,1.6), w=1.19-p*.73;
+          var y = -(escalier ? 1.18 : .58)*p;
+          c.fillStyle = escalier ? '#26384a' : '#566979';
+          c.fillRect(-w,y-.06,w*2,.06);
+          c.fillStyle = escalier ? '#ced4d2' : '#99a8af';
+          c.fillRect(-w,y-.078,w*2,.026);
+        }
+        c.strokeStyle = '#e9c281'; c.lineWidth = .043;
+        for (var q=-1;q<=1;q+=2) {
+          c.beginPath(); c.moveTo(q*1.09,-.08); c.lineTo(q*1.09,-.84);
+          c.lineTo(q*.47,escalier ? -1.42 : -.96); c.stroke();
+        }
+        embleme(c,style,-1.63,-1.43,.22);
+        embleme(c,style,1.63,-1.43,.22);
+      }
+      c.fillStyle = '#105949'; c.fillRect(-1,-2.67,2,.42);
+      if (detail) {
+        c.scale(.01,.01); c.fillStyle = '#f4fff8'; c.textAlign = 'center';
+        c.textBaseline = 'middle'; c.font = 'bold 29px sans-serif'; c.fillText('↑ SORTIE',0,-245);
+      }
+      c.restore();
     }
 
     function plafondStation(c, halle, debut, fin) {
@@ -2711,14 +2817,7 @@
         c.fillRect(bord, bas - 0.32, s * (PQ - 0.21), 0.32);
         c.fillStyle = ligne.couleur;
         c.fillRect(bord, OEIL - 3.19, s * (PQ - 0.21), 0.17);
-        c.fillStyle = '#35404e';
-        c.fillRect(centre - 0.63, haut + 0.73, 1.26, bas - haut - 0.73);
-        c.fillStyle = '#5c6e7c';
-        c.fillRect(centre - 0.52, haut + 0.84, 1.04, bas - haut - 0.87);
-        c.fillStyle = '#c9d1cf';
-        c.fillRect(centre + 0.25, bas - 0.85, 0.16, 0.045);
-        c.fillStyle = '#fff1cb';
-        c.fillRect(centre - 0.8, haut + 0.24, 1.6, 0.10);
+        acces(c,centre,bas,aVue.style,s>0,e>6);
       }
       // Le cartouche frontal reste lisible sur une vitre étroite.
       if (e > 4) {
@@ -2726,7 +2825,7 @@
         c.fillRect(-3.78, voute + 0.21, 7.56, 1.14);
         c.fillStyle = '#d1dce4';
         c.fillRect(-3.74, voute + 0.11, 7.48, 1.12);
-        c.fillStyle = '#162e4e';
+        c.fillStyle = aVue.style.teinte;
         c.fillRect(-3.67, voute + 0.17, 7.34, 1.00);
         c.beginPath();
         c.arc(-3.08, voute + 0.67, 0.43, 0, Math.PI * 2);
@@ -2772,7 +2871,7 @@
         if (i === n) d = loin;
         profilQuai.push(px(0, d), f / d);
       }
-      var halle = architecture(aVue.nom);
+      var halle = aVue.style.halle;
       fondStation(c, loin, ligne, halle);
       plafondStation(c, halle, debut, fin);
       var bande = stationLongitudinale;
@@ -2809,7 +2908,9 @@
         bande(c, bord, HQ, bord + s * 0.046, HQ, '#ffe29a');
         bande(c, bord + s * 0.50, HQ, bord + s * 0.57, HQ, '#59534a');
         bande(c, mur, HQ, mur, HQT, murEclaire);
-        bande(c, mur, HQ, mur, HQ + 0.31, halle.pied);
+        bande(c, mur, HQ, mur, HQ + 0.31, aVue.style.teinte);
+        bande(c,mur,3.22,mur,3.51,aVue.style.teinte);
+        bande(c,mur,1.42,mur,1.47,aVue.style.teinte);
         bande(c, mur, 3.02, mur, 3.19, ligne.couleur);
         bande(c, mur, HQT - 0.26, mur, HQT, '#8897a1');
         bande(c, mur, HQ, mur - s * 0.65, HQ, 'rgba(25,39,55,.13)');
@@ -2918,58 +3019,321 @@
                [a+s*0.10,HQ,d2+0.19]], 'rgba(10,18,30,.32)');
     }
 
+    // Sur le quai opposé seule une rame effectivement programmée a un
+    // temps d'attente. Il tient compte du freinage et des arrêts restants.
+    function prochainPassage(a, s) {
+      if (s > 0) {
+        if (arrets[iQuai] === a) return 'À quai';
+        if (x > a.pos) return 'Départ';
+        return 'Approche';
+      }
+      if (!croise) return '– –';
+      var i = arrets.indexOf(a);
+      if (croise.pause > 0 && croise.i + 1 === i) return 'À quai';
+      if (croise.i < i) return '– –';
+      var d = croise.z - arretCroise(a);
+      if (d < 80) return 'Approche';
+      var temps = Math.max(0,croise.pause) + d / VMAX_CROISE +
+        VMAX_CROISE/(2*DECEL_CROISE) + (croise.i-i)*(ARRET_CROISE+VMAX_CROISE/DECEL_CROISE);
+      return Math.ceil(temps / 60) + ' min';
+    }
+
+    // Dessin de face en centimètres à partir du sol. Le point d'ancrage
+    // reste sur la courbe du quai même près de la bouche du tunnel.
+    function surQuai(c, X, d) {
+      var e = f / d / 100;
+      c.save();
+      c.translate(px(X,d),py(HQ,d));
+      c.scale(e,e);
+    }
+
+    function pastille(c, l, a, b, rayon) {
+      c.beginPath(); c.arc(a,b,rayon,0,Math.PI*2);
+      c.fillStyle = l.couleur; c.fill();
+      c.fillStyle = Reseau.surCouleur(l.couleur);
+      c.font = 'bold ' + Math.round(1.38*rayon) + 'px sans-serif';
+      c.textBaseline = 'middle'; c.textAlign = 'center';
+      c.fillText(l.lettre,a,b+1,rayon*1.6);
+    }
+
+    function afficheur(c, a, s, X, d) {
+      var e = f/d;
+      var l = Reseau.ligne(ligneIdx);
+      var retour = l.stations[iDepart < iDestination ? 0 : l.stations.length-1];
+      var but = s > 0 ? arrets[arrets.length-1].nom : retour;
+      surQuai(c,X,d);
+      c.fillStyle = '#283643';
+      c.fillRect(-97,-272,5,39); c.fillRect(92,-272,5,39);
+      c.fillRect(-146,-244,294,82);
+      c.fillStyle = '#839297'; c.fillRect(-145,-247,290,79);
+      c.fillStyle = '#101f2c'; c.fillRect(-142,-244,284,73);
+      c.fillStyle = '#364855'; c.fillRect(-87,-203,223,2);
+      if (e > 8) {
+        pastille(c,l,-115,-220,19);
+        c.textAlign = 'left'; c.fillStyle = '#eff7ff';
+        c.font = 'bold 29px sans-serif';
+        c.fillText(a.nom === but ? 'Terminus' : but, -86,-220,212);
+        c.fillStyle = '#ffc56d'; c.font = 'bold 25px sans-serif';
+        c.textAlign = 'right'; c.fillText(prochainPassage(a,s),128,-185,124);
+        c.textAlign = 'left';
+        if (a.corresp.length) {
+          c.fillStyle = '#e5ecee'; c.fillText('↔',-133,-185);
+          for (var i=0;i<a.corresp.length;i++) {
+            var r = Math.min(13, 49/a.corresp.length);
+            pastille(c,a.corresp[i].ligne,-100+i*(2*r+3),-185,r);
+          }
+        } else {
+          c.fillStyle = '#a6bac6'; c.font = 'bold 19px sans-serif';
+          c.fillText('Quai '+(s>0 ? (iDepart<iDestination ? 1 : 2) : (iDepart<iDestination ? 2 : 1)), -130,-185);
+        }
+      }
+      c.restore();
+    }
+
+    function horloge(c, X, d) {
+      surQuai(c,X,d);
+      c.fillStyle = '#263645'; c.fillRect(-3,-275,6,64);
+      c.translate(0,-201);
+      c.beginPath(); c.arc(0,0,43,0,Math.PI*2); c.fill();
+      c.beginPath(); c.arc(0,0,37,0,Math.PI*2); c.fillStyle = '#fff5dd'; c.fill();
+      var maintenant = new Date();
+      var minutes = maintenant.getMinutes();
+      c.fillStyle = '#163045';
+      for (var i=0;i<12;i++) { c.fillRect(-1.6,-34,3.2,6); c.rotate(Math.PI/6); }
+      c.rotate(Math.PI/6*(maintenant.getHours()+minutes/60));
+      c.fillRect(-3,-21,6,26);
+      c.rotate(Math.PI/30*minutes-Math.PI/6*(maintenant.getHours()+minutes/60));
+      c.fillRect(-1.7,-29,3.4,32);
+      c.fillStyle = '#a3322c'; c.fillRect(-3,-3,6,6);
+      c.restore();
+    }
+
+    function pilier(c, X, s, d, style) {
+      var bord = X-s*.23;
+      ombreAuSol(c,bord,X+s*.23,d,d+.48,s);
+      quadFlanc(c,bord,HQ,HQT,d,d+.48,'#465768');
+      quadFlanc(c,bord,HQ+1.01,HQ+1.83,d,d+.48,style.teinte);
+      surQuai(c,X,d);
+      c.fillStyle = '#b2bdbe'; c.fillRect(-23,-271,46,271);
+      c.fillStyle = '#e5e3d8'; c.fillRect(-16,-271,30,271);
+      c.fillStyle = style.teinte;
+      c.fillRect(-23,-183,46,82); c.fillRect(-23,-96,46,5);
+      c.fillStyle = '#334455'; c.fillRect(-26,-22,52,22);
+      c.fillRect(-27,-271,54,17);
+      c.fillStyle = '#8b989c'; c.fillRect(-24,-254,48,9);
+      if (f/d > 14) embleme(c,style,0,-142,18);
+      c.restore();
+    }
+
+    function mobilier(c, X, s, d, genre, style) {
+      var bac = genre === 'bac', plan = genre === 'plan';
+      var w = bac ? .28 : plan ? .74 : .52;
+      var h = bac ? .98 : plan ? 2.10 : 1.94;
+      var z = bac ? .49 : plan ? .13 : .78;
+      ombreAuSol(c,X-s*w,X+s*w,d,d+z,s);
+      quadFlanc(c,X-s*w,HQ,HQ+h,d,d+z,'#364656');
+      surQuai(c,X,d);
+      c.fillStyle = '#243847'; c.fillRect(-w*100,-h*100,w*200,h*100);
+      c.fillStyle = '#95a8ae'; c.fillRect(-w*100+3,-h*100+4,w*200-6,h*100-13);
+      if (bac) {
+        c.fillStyle = '#192734'; c.fillRect(-22,-88,44,19);
+        c.fillStyle = style.teinte; c.fillRect(-25,-64,50,48);
+        c.fillStyle = '#e3ece5'; c.fillRect(-9,-47,18,4);
+      } else if (plan) {
+        c.fillStyle = '#ecede2'; c.fillRect(-66,-202,132,161);
+        c.fillStyle = style.teinte; c.fillRect(-66,-202,132,27);
+        if (f/d > 14) {
+          c.fillStyle = '#fff'; c.font = 'bold 18px sans-serif'; c.textAlign='center';
+          c.fillText('PLAN',0,-182);
+          var lignes = Reseau.lignes();
+          for (var i=0;i<Math.min(4,lignes.length);i++) {
+            var y=-150+i*27;
+            c.strokeStyle=lignes[i].couleur; c.lineWidth=5;
+            c.beginPath(); c.moveTo(-54,y); c.lineTo(-23+i*10,y);
+            c.lineTo(9+i*10,y+24); c.lineTo(56,y+24); c.stroke();
+            c.fillStyle='#324665'; c.fillRect(-54,y-3,6,6); c.fillRect(51,y+21,6,6);
+          }
+        }
+      } else {
+        c.fillStyle = style.teinte; c.fillRect(-48,-189,96,164);
+        c.fillStyle = '#102536'; c.fillRect(-40,-160,80,68);
+        c.fillStyle = '#bce2e6'; c.fillRect(-34,-154,68,46);
+        c.fillStyle = '#42718b'; c.fillRect(-29,-149,57,9);
+        c.fillRect(-29,-133,23,17); c.fillRect(0,-133,28,17);
+        c.fillStyle = '#181e2a'; c.fillRect(-31,-65,62,18);
+        c.fillStyle = '#d4cda3'; c.fillRect(19,-86,17,8);
+        if (f/d > 16) {
+          c.font = 'bold 16px sans-serif'; c.textAlign='center';
+          c.fillStyle = 'white'; c.fillText('TICKETS',0,-168,85);
+        }
+      }
+      c.restore();
+    }
+
+    // Silhouettes fixes, derrière la bande de sécurité, sans animation
+    // supplémentaire. Le nombre ne dépend ni de la vitesse ni du temps.
+    function voyageur(c, X, s, d, n) {
+      var forme = n%3;
+      ombreAuSol(c,X-s*.24,X+s*.24,d,d+.18,s);
+      surQuai(c,X,d);
+      c.scale(s*(forme===1 ? -1 : 1),.94+forme*.055);
+      c.fillStyle='#1f2c3b';
+      c.fillRect(-16,-82,12,80); c.fillRect(5,-82,12,80);
+      c.fillRect(-21,-6,17,6); c.fillRect(2,-6,17,6);
+      c.fillStyle=['#a75845','#415d79','#88603e','#387060','#745275'][n%5];
+      c.beginPath(); c.moveTo(-23,-72); c.lineTo(-20,-131);
+      c.quadraticCurveTo(-20,-150,0,-149); c.quadraticCurveTo(22,-149,22,-130);
+      c.lineTo(26,-72); c.closePath(); c.fill();
+      c.fillStyle=['#bd8260','#885840','#d5a176'][forme];
+      c.beginPath(); c.arc(0,-158,13,0,Math.PI*2); c.fill();
+      c.fillStyle='#2d2930';
+      c.beginPath(); c.arc(1,-161,14,Math.PI*.05,Math.PI*1.12,true); c.fill();
+      c.fillRect(4,-164,10,16);
+      c.fillStyle='rgba(12,21,32,.32)'; c.fillRect(8,-132,8,50);
+      if (forme !== 2) {
+        c.fillStyle=forme ? '#b79861' : '#273748';
+        c.fillRect(15,-118,17,41); c.fillRect(10,-127,5,21);
+      }
+      c.restore();
+    }
+
+    // Tri une fois par arrêt et par quai. La dernière travée dégage
+    // le repère de conduite et la plaque frontale du nom de la station.
+    // Affiches internes de la suite, sans lien ni ressource distante.
+    // Les pictos reprennent les formes de l'accueil Com'Pass.
+    var affiches = [];
+    function affiche(i) {
+      if (affiches[i]) return affiches[i];
+      var t = document.createElement('canvas');
+      t.width=192; t.height=262;
+      var g=t.getContext('2d');
+      var couleur=['#a73a64','#1c9c4d','#6b4fd0','#4a6e99'][i];
+      var fond=g.createLinearGradient(0,0,180,254);
+      fond.addColorStop(0,couleur);
+      fond.addColorStop(1,['#ed8b00','#52c6ea','#52c6ea','#a8c4de'][i]);
+      g.fillStyle=fond; g.fillRect(0,0,192,262);
+      g.fillStyle='rgba(255,255,255,.16)';
+      g.beginPath(); g.arc(176,63,108,0,Math.PI*2); g.fill();
+      g.fillStyle='#fff9ee'; g.fillRect(0,151,192,111);
+      g.textAlign='center'; g.fillStyle='#152a42'; g.font='bold 41px sans-serif';
+      g.fillText(['Pictool','Com’On','Time’On','Calm’On'][i],96,204,174);
+      g.font='bold 21px sans-serif';
+      g.fillText(['Créer un support','Parler en images','Voir le temps','Jouer au toucher'][i],96,238,172);
+      g.translate(12,-7); g.scale(5.25,5.25);
+      g.fillStyle='#fff';
+      function rectangle(a,b,w,h,r) {
+        g.beginPath();
+        if (g.roundRect) g.roundRect(a,b,w,h,r);
+        else g.rect(a,b,w,h);
+        g.fill();
+      }
+      function cercle(a,b,r) { g.beginPath(); g.arc(a,b,r,0,Math.PI*2); g.fill(); }
+      if (!i) {
+        rectangle(7,7,7.5,18,2); rectangle(17.5,7,7.5,18,2);
+      } else if (i===1) {
+        rectangle(5,8,22,14,4);
+        g.beginPath(); g.moveTo(10,21); g.lineTo(10,27); g.lineTo(16,21); g.fill();
+        for (var k=0;k<3;k++) {
+          g.fillStyle=['#1c9c4d','#f7a834','#52c6ea'][k]; rectangle(8.5+k*5.25,13,4.5,4.5,1.2);
+        }
+      } else {
+        cercle(16,16,9.3); g.fillStyle=couleur;
+        g.beginPath();
+        if (i===2) {
+          g.moveTo(16,16); g.arc(16,16,9.3,-Math.PI/2,Math.PI*5/6); g.fill();
+        } else {
+          g.moveTo(9.8,21.4); g.quadraticCurveTo(16,13.2,22.2,21.4); g.fill();
+          cercle(13.2,10.4,.95); cercle(16,8.6,1.05); cercle(18.9,10.9,.9);
+        }
+      }
+      affiches[i]=t;
+      return t;
+    }
+
+    // Le cadre est dans le plan du mur. On projette de gauche à droite
+    // sur les deux quais pour que les textes restent à l'endroit.
+    function cadre(c,X,s,d,i) {
+      if (d<3 || d>34) return;
+      var gauche = px(X,d+s*1.35), droite = px(X,d-s*1.35);
+      if (droite<0 || gauche>L || droite-gauche<3) return;
+      quadFlanc(c,X,1.24,2.96,d-1.42,d+1.50,'rgba(9,24,38,.44)');
+      quadFlanc(c,X,1.32,2.99,d-1.42,d+1.42,'#263544');
+      var t=affiche(i), n=droite-gauche>48 ? 12 : 4;
+      for (var j=0;j<n;j++) {
+        var a=d+s*2.7*(.5-j/n), b=a-s*2.7/n;
+        var x1=px(X,a), x2=px(X,b);
+        var y1=py(2.93,a), y2=py(2.93,b);
+        c.save();
+        c.translate(x1,y1);
+        c.transform(1,(y2-y1)/(x2-x1),0,1,0,0);
+        c.drawImage(t,j*192/n,0,192/n,262,0,0,x2-x1+.55,1.55*f/((a+b)*.5));
+        c.restore();
+      }
+    }
+
+    function agencer(a, s) {
+      var objets = [];
+      function ajouter(type, z) { objets.push({ type:type, z:a.pos+z }); }
+      var pas = s > 0 ? 26 : 36;
+      for (var z=14.4; z > -80; z-=pas) ajouter('nom',z);
+      for (z=-70; z<0; z+=26) {
+        ajouter('banc',z);
+        ajouter('bac',z+2.35);
+      }
+      ajouter('affiche',s>0 ? -56 : -45);
+      ajouter('affiche',s>0 ? -20 : -12);
+      ajouter('affiche',s>0 ? 8.6 : 9.2);
+      ajouter('sortie',-34);
+      [-76,-50,-25,0,14.7].forEach(function (z) { ajouter('pilier',z); });
+      [-60,-17,20.5].forEach(function (z) { ajouter('afficheur',z); });
+      ajouter('horloge',s>0 ? -31 : 10.1);
+      ajouter('horloge',-64);
+      ajouter('plan',-53); ajouter('tickets',-29);
+      ajouter(s>0 ? 'tickets' : 'plan',4.3);
+      [-66,-39,-9,13.4].forEach(function (z) { ajouter('voyageur',z); });
+      return objets.sort(function (p,q) { return q.z-p.z; });
+    }
+
     function habillerQuai(c, a, s, debut, fin) {
       var Xmur = (s > 0) ? (XD + PQ) : (XG - PQ);
 
       var bord = s > 0 ? XD : XG;
-      var zd = Math.ceil(Math.max(debut, x + PRES) / 1.2) * 1.2;
-      var zf = Math.floor(Math.min(fin, x + portee) / 1.2) * 1.2;
-      for (var z = zf; z >= zd; z -= 1.2) {
-        var d = z - x;
-        if (d < PRES) continue;
-        // Les joints au sol s'estompent dans la distance.
-        if (d < 26 && !Reglages.mouvementReduit()) {
-          c.strokeStyle = 'rgba(27,39,54,' + (0.32 * (1 - d / 26)) + ')';
-          c.lineWidth = Math.max(0.7, f / d * 0.012);
-          c.beginPath();
-          c.moveTo(px(bord + s * 0.58, d), py(HQ, d));
-          c.lineTo(px(Xmur, d), py(HQ, d));
-          c.stroke();
-        }
-        if (d > 40) continue;
-        c.strokeStyle = 'rgba(36,58,77,' + (0.25 * (1 - d / 40)) + ')';
-        c.lineWidth = Math.max(1, (f / d) * 0.012);
+      // Les dalles reflètent les suspensions par une bande diffuse
+      // et des éclats aux joints. Les éléments fins s'effacent en roulant.
+      var detail = !Reglages.mouvementReduit() && v < 12;
+      var contraste = detail ? (1-v/12) : 0;
+      var carreau = 1.04 + .09*a.style.variante;
+      var finDalles = Math.min(fin, x + 36);
+      var dernier = Math.floor((finDalles-debut)/carreau);
+      var yj;
+      if (detail) {
         c.beginPath();
-        c.moveTo(px(Xmur, d), py(HQ, d));
-        c.lineTo(px(Xmur, d), py(3.02, d));
+        for (var k=dernier;k>0;k--) {
+          var d = debut + k*carreau - x;
+          if (d < PRES) break;
+          var xm = px(Xmur,d), y = py(HQ,d);
+          if (d < 26) {
+            c.moveTo(px(bord+s*.58,d),y);
+            c.lineTo(xm,y);
+          }
+          c.moveTo(xm,y);
+          c.lineTo(xm,py(3.02,d));
+        }
+        c.lineWidth = Math.max(.65,H*.00125);
+        c.strokeStyle = 'rgba(24,46,61,' + (.21*contraste) + ')';
         c.stroke();
+        for (yj=1.35;yj<PQ;yj+=1.04) {
+          var Xj = bord+s*yj;
+          stationLongitudinale(c,Xj,HQ,Xj+s*.015,HQ,'rgba(39,53,64,' + (.18*contraste) + ')');
+        }
       }
-
-      // Les joints horizontaux épousent la courbe de la paroi.
-      for (var yj = HQ + 0.57; yj < 3.02; yj += 0.28) {
-        stationLongitudinale(c, Xmur, yj, Xmur, yj + 0.012, 'rgba(47,64,76,.22)');
+      for (yj=HQ+.57;yj<3.02;yj+=.32) {
+        stationLongitudinale(c,Xmur,yj,Xmur,yj+.012,'rgba(47,64,76,.18)');
       }
+      var reflet = bord+s*1.24;
+      stationLongitudinale(c,reflet,HQ,reflet+s*.22,HQ,'rgba(255,244,206,.17)');
+      stationLongitudinale(c,reflet+s*.27,HQ,reflet+s*.32,HQ,'rgba(255,252,238,.18)');
 
-      /* ---- Le mobilier se dessine du plus loin au plus près ----
-
-         Tous objets confondus, et c'est la correction qui compte ici.
-         Les bancs et les noms se dessinaient en deux passes séparées,
-         les noms après : un nom posé quarante mètres DERRIÈRE un banc
-         venait donc se peindre par-dessus lui, et le banc disparaissait.
-         Signalé en jeu, et c'est exactement le même défaut que la
-         station vue à travers les parois — l'algorithme du peintre ne
-         connaît pas les catégories d'objets, il ne connaît que la
-         profondeur.
-
-         Une seule liste, triée, et le problème ne peut plus revenir
-         quand on ajoutera une poubelle ou un distributeur : il suffira
-         de les mettre dans la liste. Cinq noms et trois bancs au plus —
-         le tri ne coûte rien, et il est refait à chaque image parce que
-         l'ordre, lui, change à chaque mètre. */
-      var meubles = [];
-      for (var zb = debut + 14; zb < fin - 6; zb += 26) {
-        meubles.push({ z: zb + 0.95, banc: true, z0: zb });
-      }
       // Les faces de bout prennent plus de lumière que le bois côté voie.
       // Les détails de menuiserie disparaissent avant de devenir trop fins.
       function dessinerBanc(c, db) {
@@ -3013,50 +3377,42 @@
              gris(146, 121, 91, lb));
       }
 
-      /* Le nom de la station, peint sur le mur du fond et répété le
-         long du quai — comme partout, et pour la même raison : on
-         arrive rarement en face d'une seule pancarte. Les positions
-         sont comptées depuis le point d'arrêt, et non depuis le début
-         du quai : la plus avancée doit tomber devant le pare-brise une
-         fois la rame arrêtée.
-
-         Douze mètres après le point d'arrêt pour le plus avancé.
-
-         Le choix n'est pas libre : le repère est posé à dix mètres,
-         plus près de la voie, et un nom placé autour de vingt mètres se
-         projette exactement derrière lui — les deux effets, plus près
-         mais moins loin, se compensent et les deux signes tombent au
-         même endroit de l'écran. À douze mètres, le nom passe
-         franchement à droite du repère. Ce sont les deux choses qu'on
-         regarde en arrivant : elles ne doivent pas se disputer la même
-         place. */
-      /* Les lettres ont rapetissé en passant sur la plaque, et c'est le
-         contraste qui le permet : crème sur bleu se lit de bien plus
-         loin que gris sur carrelage. La plaque occupe donc les deux
-         tiers du mur au lieu de le remplir, et il reste du carrelage à
-         voir autour d'elle — ce qui était tout l'intérêt de le
-         carreler. */
-      var ecart = (s > 0) ? 26 : 36;
-      var haut = (s > 0) ? 0.78 : 0.92;
-      for (var jn = 0; jn < 5; jn++) {
-        var zn = a.pos + 12 - jn * ecart;
-        if (zn > debut + 4 && zn < fin - 2) meubles.push({ z: zn, nom: true });
-      }
-
-      /* La sortie : une seule par quai, bien avant le point d'arrêt,
-         pour qu'on la voie en arrivant et non une fois dépassée. Elle
-         n'est pas décorative — c'est ce qui fait d'un quai une station
-         plutôt qu'un bout de couloir carrelé : une station est un
-         endroit par où l'on SORT. */
-      var zs = a.pos - 34;
-      if (zs > debut + 6 && zs < fin - 6) meubles.push({ z: zs, sortie: true });
-
-      meubles.sort(function (p, q) { return q.z - p.z; });
+      var style = a.style;
+      var meubles = s > 0 ? a.droite : a.gauche;
+      var publicVisible = Reglages.courant().voyageurs;
       for (var im = 0; im < meubles.length; im++) {
-        var mb = meubles[im];
-        if (mb.banc) dessinerBanc(c, mb.z0 - x);
-        else if (mb.sortie) dessinerSortie(c, Xmur, s, mb.z - x);
-        else texteSurMur(c, a.nom, Xmur, s, mb.z, haut);
+        var mb = meubles[im], distance = mb.z - x;
+        if (distance < PRES) break;
+        if (distance > portee) continue;
+        var cote = px(bord,distance);
+        if (s > 0 ? cote > L : cote < 0) continue;
+        if (mb.type === 'nom') {
+          texteSurMur(c, a.nom, Xmur, s, mb.z, s > 0 ? .78 : .92);
+          continue;
+        }
+        if (distance > 60) continue;
+        var zone = bord + s*(s>0 ? 1.55 : 1.95);
+        switch (mb.type) {
+          case 'banc': dessinerBanc(c,distance); break;
+          case 'sortie': dessinerSortie(c,Xmur,s,distance); break;
+          case 'affiche':
+            if (distance<38) {
+              var rang = mb.z-a.pos;
+              var visuel = (a.index + (s>0 ? 0 : 1) + (rang<0 && rang>-40 ? 2 : 0))%4;
+              cadre(c,Xmur,s,distance,visuel);
+            }
+            break;
+          case 'pilier': pilier(c,bord+s*3.35,s,distance,style); break;
+          case 'afficheur': afficheur(c,a,s,zone,distance); break;
+          case 'horloge': if (distance < 34) horloge(c,bord+s*1.2,distance); break;
+          case 'voyageur':
+            if (publicVisible && distance < 37) {
+              voyageur(c,bord+s*(2.45+(im%3)*.18),s,distance,style.variante+im+(s>0?1:0));
+            }
+            break;
+          default:
+            if (distance < 40) mobilier(c,Xmur-s*.95,s,distance,mb.type,style);
+        }
       }
     }
 
@@ -3234,6 +3590,8 @@
       var reduit = Reglages.mouvementReduit();
 
       /* À quai, elle est éclairée par la station et non par nous. */
+      if (!reduit && dN > PRES && dN < 52 &&
+          !horsCouloirLarge(px(axe-.86,dN),px(axe+.86,dN),dN)) refletRails(c,axe,dN,t);
       function eclat(d, z) {
         return Math.max(0.09, lumiere(d, quaiA(z) ? 1 : 0));
       }
@@ -3263,7 +3621,10 @@
            quatre-vingts mètres est derrière la paroi quand son nez est
            encore en vue. */
         var lv = eclat(dm, (z0 + z1) / 2);
-        if (horsCouloirLarge(px(axe - LARG_RAME, dm), px(Xf, dm), dm)) continue;
+        // La paroi cache une voiture progressivement, à partir de son
+        // bord proche. Le masque comprend la voûte, même au-delà des phares.
+        c.save();
+        if (!ouvrirVue(c,d0)) { c.restore(); continue; }
 
         /* La caisse, en DÉGRADÉ et non en aplat. Un flanc de huit mètres
            de long sur trois de haut était la plus grande surface unie de
@@ -3317,7 +3678,15 @@
           quadFlanc(c, Xf, BAS_RAME + 0.30, 2.50, za - 0.05, zb + 0.05,
                     gris(58, 63, 72, lv));
           quadFlanc(c, Xf, BAS_RAME + 0.30, 2.44, za, zb, gris(80, 86, 96, lv));
-          quadFlanc(c, Xf, 1.70, 2.38, za, zb, vitrePorte);
+          if (detail && zb > PRES) {
+            var mc = (za+zb)/2;
+            quadFlanc(c,Xf,1.56,2.4,za+.05,zb-.05,'#162535');
+            quadFlanc(c,Xf,1.63,2.34,za+.10,mc-.08,vitrePorte);
+            quadFlanc(c,Xf,1.63,2.34,mc+.08,zb-.10,vitrePorte);
+            quadFlanc(c,Xf,2.25,2.29,za+.1,zb-.1,'rgba(248,246,225,.42)');
+            quadFlanc(c,Xf,.75,.80,za,zb,gris(222,178,91,lv));
+            quadFlanc(c,Xf,1.53,2.40,mc-.06,mc+.06,gris(130,145,158,lv));
+          } else quadFlanc(c, Xf, 1.70, 2.38, za, zb, vitrePorte);
           /* la feuillure centrale : une porte de métro s'ouvre en deux */
           quadFlanc(c, Xf, BAS_RAME + 0.34, 2.40, (za + zb) / 2 - 0.015,
                     (za + zb) / 2 + 0.015, gris(44, 48, 56, lv));
@@ -3371,26 +3740,18 @@
             }
           }
         }
+        c.restore();
       }
 
-      /* La face avant, et le pare-brise de l'autre conducteur. */
-      if (dN > PRES &&
-          !horsCouloirLarge(px(axe - LARG_RAME, dN), px(axe + LARG_RAME, dN), dN)) {
-        if (!reduit && dN < 52) refletRails(c, axe, dN, t);
-        nezRame(c, axe, dN, eclat(dN, croise.z), liv, t);
+      if (dN <= .6) return;
+      c.save();
+      if (ouvrirVue(c,dN)) {
+        if (dN > PRES) nezRame(c, axe, dN, eclat(dN,croise.z), liv, t);
+        feuxCroisement(c,dN,t,reduit);
       }
-
-      /* Les feux sont ce qu'on voit d'elle à trois cents mètres, donc
-         aussi ce qui se voyait le plus à travers les parois. */
-      if (dN > 0.6 &&
-          !horsCouloirLarge(px(axe - 0.86, dN), px(axe + 0.86, dN), dN)) {
-        feuxCroisement(c, dN, t, reduit);
-      }
+      c.restore();
     }
 
-    /* Un pan du flanc : X constant, donc un quadrilatère étalé en
-       profondeur. Le plan rapproché est écrêté ici une fois pour toutes
-       plutôt qu'à chaque appel. */
     function quadFlanc(c, X, Ybas, Yhaut, d1, d2, couleur) {
       if (d2 < PRES + 0.02) return;
       if (d1 < PRES) d1 = PRES;
@@ -3635,6 +3996,7 @@
       var m = mesurer100(c, texte);
       if (!(m.total > 0)) return;
 
+      hauteur = Math.min(hauteur, 680 / m.total);
       var parMetre = hauteur / 100;
       var totalM = m.total * parMetre;
 
@@ -3748,22 +4110,24 @@
         var l = Math.max(lumiere(d, 0), 0.08);
 
         /* l'encadrement et le vantail, dans le plan du piédroit */
-        plaque(c, XD, 0.06, 2.24, d, 0.62, gris(136, 142, 152, l), l);
-        plaque(c, XD, 0.12, 2.16, d, 0.55, gris(44, 50, 60, l), l);
-        /* la barre anti-panique, en travers */
-        plaque(c, XD, 1.02, 1.12, d, 0.50, gris(158, 164, 174, l), l);
+        var Xp = XD-.14;
+        // Feuillure, dormant, joints et seuil en acier.
+        plaque(c,XD,.02,2.29,d,.74,gris(20,25,32,l),l);
+        plaque(c,Xp,.06,2.24,d,.65,gris(143,157,164,l),l);
+        plaque(c,Xp,.10,2.19,d,.59,gris(22,32,41,l),l);
+        plaque(c,Xp,.14,2.14,d,.54,gris(60,79,85,l),l);
+        if (d<28) {
+          face(c,[[XD,.02,d-.74],[Xp,.06,d-.65],[Xp,2.24,d-.65],[XD,2.29,d-.74]],gris(72,86,99,l));
+          plaque(c,Xp,.16,.41,d,.52,gris(105,119,124,l),l);
+          plaque(c,Xp,1.34,1.96,d,.28,gris(157,171,172,l),l);
+          plaque(c,Xp,1.39,1.91,d,.22,gris(21,40,47,l),l);
+          plaque(c,Xp,1.72,1.9,d,.21,gris(51,99,102,l),l);
+          plaque(c,Xp,.96,1.14,d,.47,gris(26,35,43,l),l);
+          plaque(c,Xp-.05,1.04,1.12,d,.43,gris(237,188,82,l),l);
+          for (var i=0;i<3;i++) plaque(c,Xp-.02,.35+i*.72,.51+i*.72,d-.55,.046,gris(193,204,210,l),l);
+          face(c,[[XD,.05,d-.74],[XD-.41,.05,d-.74],[XD-.41,.05,d+.74],[XD,.05,d+.74]],gris(116,128,140,l));
+        }
 
-        /* Le bloc vert, face à nous, juste au-dessus — avec son halo.
-
-           Le halo n'est pas un effet : c'est ce qui fait qu'on le voit.
-           Sans lui, le bloc est une tache de quelques pixels au fond
-           d'un tunnel noir, et sa couleur se perd dans le gris ambiant
-           bien avant qu'on puisse la nommer. Avec lui, le vert flotte
-           dans le noir et s'annonce de loin — exactement ce que fait un
-           bloc de secours dans un vrai tunnel, et exactement ce qu'on
-           attend de lui. C'est le même traitement que les lampes de
-           service et que les feux des rames croisées : dans le noir, un
-           point ne se voit que s'il déborde. */
         var Xb = XD - 0.22, Yb = 2.44;
         var sxb = px(Xb, d), syb = py(Yb, d);
         var rb = Math.max(2.2, (f / d) * 0.42);
@@ -3818,13 +4182,21 @@
 
            Une console la relie au mur. Sans elle, la plaque flotte, et
            une plaque qui flotte est pire qu'une plaque illisible. */
-        var Xpk = XD - 0.30;
-        face(c, [[XD, 1.80, d], [Xpk, 1.80, d],
-                 [Xpk, 1.90, d], [XD, 1.90, d]], gris(120, 126, 136, l));
-        plaqueFace(c, Xpk, 1.58, 2.12, d, 0.38, gris(214, 219, 226, l), l);
-        plaqueFace(c, Xpk, 1.62, 2.08, d, 0.34, gris(26, 32, 42, l), l);
-        texteFace(c, (z / 1000).toFixed(1).replace('.', ','), Xpk, 1.85, d,
-                  H_PK, gris(234, 240, 248, Math.max(l, 0.55)));
+        var Xpk = XD - .49;
+        var clair = Math.max(.55,l);
+        plaque(c,Xpk,1.68,1.93,d+.14,.14,gris(88,97,105,l),l);
+        plaqueFace(c,Xpk,1.49,2.28,d,.445,gris(68,79,93,clair),1);
+        plaqueFace(c,Xpk,1.53,2.25,d,.415,gris(206,216,222,clair),1);
+        plaqueFace(c,Xpk,1.57,2.02,d,.38,'#101d2c',1);
+        plaqueFace(c,Xpk,2.02,2.22,d,.38,gris(245,198,103,clair),1);
+        texteFace(c,'PK',Xpk,2.12,d,.18,'#152131');
+        texteFace(c,(z/1000).toFixed(1).replace('.',','),Xpk,1.79,d,H_PK,gris(245,249,250,clair));
+        if (d<18) {
+          for (var q=-1;q<=1;q+=2) {
+            plaqueFace(c,Xpk+q*.31,2.087,2.143,d,.028,'#485360',1);
+          }
+        }
+
       }
     }
 
@@ -4404,6 +4776,8 @@
        aussi quand la page passe en arrière-plan ou quand un panneau
        s'ouvre, et le jeu reste utilisable tel quel. */
     function arreter() {
+      Son.finSonnerie();
+      Son.libererSalle();
       if (sons) { sons.arreter(); sons = null; }
       if (bruitCroise) { bruitCroise.arreter(); bruitCroise = null; }
       doigtManip = false;
@@ -4414,6 +4788,7 @@
     }
 
     function reprendre() {
+      if (enSommeil && portes === 'avertissement') Son.sonnerie(PORTES_AVERTISSEMENT-portesT);
       enSommeil = false;
       if (!sons && Son.actif()) sons = Son.conduite();
       if (!bruitCroise && Son.actif()) bruitCroise = Son.croisement();
@@ -4486,7 +4861,7 @@
     nom: 'Métro',
     description: 'Conduire une rame de métro',
     /* Les groupes du panneau de réglages que ce jeu-ci revendique. */
-    reglages: ['rame'],
+    reglages: ['rame','station'],
     vignette: vignette,
     creer: creer
   };
