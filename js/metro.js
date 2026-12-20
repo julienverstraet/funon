@@ -3847,20 +3847,78 @@
        les claires : le noir reste noir, et la matière n'apparaît que là
        où il y a de la lumière pour la révéler. C'est précisément ce que
        fait une paroi. */
+    /* ---- Et le carrelage, lui, ne se marbre pas ----
+
+       Signalé en jeu : en station, les deux murs du fond prennent des
+       teintes de gris plus claires ou plus foncées qui se succèdent à
+       mesure qu'on avance, et cela ne ressemble à rien de naturel. Le
+       coupable est ce mouchetis, et le défaut n'est pas dans son
+       réglage — il est dans son principe même.
+
+       Cette couche s'agrandit depuis le point de fuite. Le procédé
+       imite le défilement d'une surface vue DE FACE : la voûte, les
+       piédroits, tout ce qui entoure le regard et s'en écarte à la
+       même vitesse de tous les côtés. Un mur de quai, vu de la cabine,
+       est au contraire vu presque par la tranche — sa matière devrait
+       filer LE LONG du mur, lentement près du point de fuite et de
+       plus en plus vite à mesure qu'elle gagne le bord de l'image.
+       Le zoom radial, lui, va partout au même pas. La marbrure glisse
+       donc sur le mur au lieu d'y être peinte, et c'est exactement ce
+       qu'on voyait.
+
+       Le fond n'arrange rien. Posée en « overlay », la tuile fait
+       varier un gris de quelques pour cent dans un sens comme dans
+       l'autre — ce qui passe inaperçu sur du béton sombre, courbe et
+       encombré d'anneaux, et saute aux yeux sur une grande surface
+       claire, lisse et plate. L'œil ne voit pas une ondulation, il
+       voit un mur sale.
+
+       Mais surtout, un mur de station est CARRELÉ : il n'a pas de
+       marbrure à montrer, il a des joints — et il les a déjà, les
+       verticaux tous les 1,2 m et les horizontaux toutes les assises.
+       Le mouchetis s'efface donc à mesure qu'on entre en station. Il
+       en reste un sixième, pour la voûte et le radier qui sont
+       toujours du béton : assez pour qu'ils ne redeviennent pas des
+       aplats, trop peu pour qu'on le lise sur du carrelage.
+
+       L'effacement se fait sur trente mètres, et non sur les trois
+       mètres de bouche dont se contente l'éclairage : une matière qui
+       disparaît en un tiers de seconde se remarque autant que la
+       matière elle-même.
+
+       À la sortie, le même calcul par l'autre bout : tant qu'il reste
+       du quai devant le pare-brise, pas de marbrure, et elle revient
+       sur les dix derniers mètres — six d'entre eux étant déjà
+       au-delà du quai. Ce n'est pas un réglage au jugé : c'est très
+       exactement là que la station cesse d'être « en vue » pour
+       arretEnVue, et les deux doivent s'éteindre ensemble, faute de
+       quoi le mouchetis reviendrait d'un coup. */
+    var RESTE_MOUCHETIS = 0.16;
+
+    function partStation() {
+      var a = aVue;
+      if (!a) return 0;
+      var bouche = (a.pos - DEPART_QUAI - 3) - x;   /* l'entrée du quai, devant nous */
+      var reste = (a.pos + MARGE_NEZ) - x;          /* le quai qu'il reste devant nous */
+      return Math.max(0, Math.min(1, 1 - bouche / 30, (reste + 6) / 10));
+    }
+
     function mouchetis(c) {
       if (!grainTuile) grainTuile = fabriquerGrain();
+      var force = FORCE_MOUCHETIS
+                * (1 - (1 - RESTE_MOUCHETIS) * partStation());
       c.globalCompositeOperation = 'overlay';
       if (Reglages.mouvementReduit()) {
         /* En mouvement réduit, la matière est là mais elle ne coule pas :
            une texture qui s'écarte sans fin depuis le centre de l'image
            est exactement le genre de mouvement d'ensemble qu'on a
            demandé à ne plus avoir. Une seule couche, immobile. */
-        poserMouchetis(c, 1.5, FORCE_MOUCHETIS);
+        poserMouchetis(c, 1.5, force);
       } else {
         var p = phaseGrain, q = (p + 0.5) % 1;
         var sp = Math.sin(Math.PI * p), sq = Math.sin(Math.PI * q);
-        poserMouchetis(c, 1 + p, sp * sp * FORCE_MOUCHETIS);
-        poserMouchetis(c, 1 + q, sq * sq * FORCE_MOUCHETIS);
+        poserMouchetis(c, 1 + p, sp * sp * force);
+        poserMouchetis(c, 1 + q, sq * sq * force);
       }
       c.globalCompositeOperation = 'source-over';
     }

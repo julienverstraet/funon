@@ -147,6 +147,30 @@ fond sombre, les taches sombres n'avaient rien à y assombrir, et le bout du
 tunnel se voilait de brouillard. En `overlay`, le noir reste noir et la matière
 n'apparaît que là où il y a de la lumière pour la révéler.
 
+**Et le carrelage ne se marbre pas.** Signalé en jeu : en station, les deux
+murs du fond prenaient des teintes de gris plus claires ou plus foncées qui se
+succédaient à mesure qu'on avançait. Le défaut n'était pas dans le réglage du
+mouchetis, il était dans son principe. Le zoom radial imite le défilement d'une
+surface vue **de face** — la voûte, les piédroits, tout ce qui entoure le
+regard et s'en écarte au même pas de tous les côtés. Un mur de quai est vu
+presque **par la tranche** : sa matière devrait filer *le long* du mur,
+lentement près du point de fuite et de plus en plus vite vers le bord de
+l'image. La marbrure glissait donc sur le mur au lieu d'y être peinte. Le fond
+n'arrangeait rien — une ondulation de quelques pour cent passe inaperçue sur du
+béton sombre, courbe et encombré d'anneaux, et saute aux yeux sur une grande
+surface claire, lisse et plate, où elle ne se lit pas comme de la matière mais
+comme un mur sale.
+
+Mais surtout : un mur de station est **carrelé**. Il n'a pas de marbrure à
+montrer, il a des joints — et il les a déjà. Le mouchetis s'efface donc à
+l'entrée en station, sur trente mètres et non sur les trois de la bouche dont
+se contente l'éclairage, parce qu'une matière qui disparaît en un tiers de
+seconde se remarque autant que la matière elle-même. Il en reste un sixième,
+pour la voûte et le radier qui sont toujours du béton. Et il revient par
+l'autre bout sur les dix derniers mètres de quai — très exactement là où la
+station cesse d'être « en vue » pour le reste du dessin, les deux devant
+s'éteindre ensemble.
+
 **Le faisceau est un cône.** Un phare était jusqu'ici une *distance* : la même
 clarté à droite, à gauche, au plafond et devant. Un seul dégradé radial sombre,
 posé sur l'image, rend trois choses à la fois — la forme du faisceau, l'ombre
