@@ -1,0 +1,92 @@
+/* Repères communs de Com’Pass. Chaque application fonctionne indépendamment. */
+:root {
+  --suite-font:"Segoe UI",sans-serif;
+  --suite-ink:var(--ink,var(--ui-texte,var(--encre)));
+  --suite-panel:var(--paper,var(--panel,var(--plateau)));
+  --suite-line:var(--edge,var(--border,var(--ui-bord,var(--bord))));
+  --suite-accent:var(--suite-ink);
+}
+[data-suite="accueil"]{--suite-accent:var(--timeon)}
+[data-suite="timeon"]{--suite-accent:var(--accent)}
+@supports(color:light-dark(black,white)){
+  [data-suite="pictool"]{--suite-accent:light-dark(#955000,#ffc56b)}
+  [data-suite="comon"]{--suite-accent:light-dark(#116b41,#8fe5b4)}
+  [data-suite="funon"]{--suite-accent:light-dark(#ab3831,#ffb38a)}
+  [data-suite="calmon"]{--suite-accent:light-dark(#355a83,#a8c9ec)}
+}
+html[data-suite] body,html[data-suite] :is(button,input,select,textarea,summary,dialog):not(:where(.sheet *)){font-family:var(--suite-font)}
+.suite-bar{display:flex;align-items:center;gap:8px}
+.suite-bar .suite-name{font:800 23px/1.1 var(--suite-font);letter-spacing:-.04em;color:var(--suite-accent);white-space:nowrap;display:flex;gap:8px;align-items:center;flex:none}
+.suite-bar .suite-name .app-logo{width:36px;height:36px;flex:none;display:block}
+.suite-nav{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
+.suite-nav .lien-compass,.suite-nav .suite-info,.suite-nav #theme,.suite-nav #btn-theme,.suite-close{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;box-sizing:border-box;
+  width:auto;height:44px;min-width:44px;min-height:44px;padding:0 10px;margin:0;
+  background:var(--suite-panel);border:1px solid var(--suite-line);border-radius:13px;
+  color:var(--suite-ink);font:600 15px/1.2 var(--suite-font);letter-spacing:normal;
+  text-decoration:none;white-space:nowrap;cursor:pointer;touch-action:manipulation;
+}
+.suite-nav #theme,.suite-nav #btn-theme,.suite-close{padding:0;width:44px}
+.suite-nav :is(#theme,#btn-theme) svg{width:21px;height:21px}
+.suite-nav svg[hidden]{display:none!important}
+.suite-nav .lien-compass svg,.suite-nav .suite-info svg,.suite-close svg{width:24px;height:24px;flex:none;display:block}
+.suite-nav :is(.lien-compass,.suite-info) span{display:inline}
+.suite-nav .suite-info,.suite-nav #theme,.suite-nav #btn-theme,.suite-dialog a{color:var(--suite-accent)}
+.suite-nav :is(button,a):hover,.suite-close:hover{border-color:var(--suite-accent)}
+.suite-nav :is(button,a):focus-visible,.suite-dialog :focus-visible{outline:3px solid var(--suite-accent);outline-offset:2px}
+.suite-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:22px;width:min(510px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;background:var(--suite-panel);color:var(--suite-ink);border:1px solid var(--suite-line);border-radius:22px;font:400 17px/1.45 var(--suite-font);text-align:left}
+.suite-dialog:not([open]){display:none}
+.suite-dialog[open]{display:block}
+.suite-dialog::backdrop{background:#101a2b99}
+.suite-dialog .suite-heading{display:flex;align-items:center;gap:10px}
+.suite-dialog .suite-heading svg.app-logo{display:block;width:40px;height:40px;flex:none}
+.suite-dialog .suite-heading h2{color:var(--suite-accent);font:800 24px/1.15 var(--suite-font);letter-spacing:-.035em;margin:0;flex:1}
+.suite-dialog p{font:inherit;color:inherit;margin:16px 0 0}
+.suite-dialog p:last-child{padding-top:14px;border-top:1px solid var(--suite-line);font-size:15px}
+.suite-dialog a{text-decoration:underline}
+.reading .suite-nav{display:none}
+[data-suite="timeon"] .header-actions{margin-left:auto}
+[data-suite="timeon"] .suite-bar nav{margin-left:auto}
+[data-suite="timeon"] .suite-bar #tools button{font-size:15px}
+[data-suite="timeon"] .suite-bar{padding-inline:max(12px,(100% - 1150px)/2)}
+[data-suite="pictool"] .topbar{flex-wrap:wrap}
+[data-suite="pictool"] .suite-name{padding:0;background:none;border:0}
+[data-suite="pictool"] .suite-nav{margin-left:auto}
+[data-suite="pictool"] .topbar-actions{margin-left:auto}
+@media(max-width:1090px){
+  .suite-nav .suite-info span{display:none}
+  .suite-nav .suite-info{padding:0}
+  .suite-bar .suite-name{font-size:20px;gap:6px}
+  .suite-bar .suite-name .app-logo{width:32px;height:32px}
+}
+@media(max-width:860px){
+  .suite-bar,.suite-nav{gap:4px}
+  .suite-nav .lien-compass{padding-inline:6px;gap:5px;font-size:14px}
+  [data-suite="timeon"] .suite-bar{flex-wrap:wrap}
+  [data-suite="timeon"] .suite-bar nav{order:3;flex:1 0 100%;margin:0}
+  [data-suite="timeon"] .suite-bar nav button{flex:1}
+}
+@media(max-width:510px){
+  .suite-bar,.suite-nav{gap:4px}
+  .suite-bar .suite-name{font-size:18px}
+  .suite-bar .suite-name .app-logo{width:30px;height:30px}
+  [data-suite="timeon"] .suite-bar{padding-inline:6px}
+  [data-suite="timeon"] body:not(.reading) .header-actions{display:contents}
+  [data-suite="timeon"] body:not(.reading) #tools{order:4}
+  [data-suite="timeon"] .suite-bar nav{flex:1 1 50%;min-width:0}
+  [data-suite="timeon"] .suite-bar nav button,[data-suite="timeon"] .suite-bar #tools button{font-size:14px;gap:4px;padding-inline:4px;white-space:nowrap}
+  [data-suite="timeon"] .suite-bar nav button{flex:auto}
+  [data-suite="timeon"] .suite-bar nav svg{width:19px;height:19px}
+  [data-suite="calmon"] .suite-nav .lien-compass span,[data-suite="funon"] .suite-nav .lien-compass span{display:none}
+  [data-suite="calmon"] .suite-nav .lien-compass,[data-suite="funon"] .suite-nav .lien-compass{padding:0}
+  .suite-dialog{padding:16px}
+}
+@media(max-width:370px){
+  .suite-bar .suite-name{font-size:16px;gap:4px}
+  .suite-bar .suite-name .app-logo{width:26px;height:26px}
+  .suite-bar,.suite-nav{gap:3px}
+  [data-suite="timeon"] .suite-bar nav button,[data-suite="timeon"] .suite-bar #tools button{font-size:13px;padding-inline:2px;gap:2px}
+  [data-suite="calmon"] .suite-bar,[data-suite="funon"] .suite-bar{padding-inline:3px;gap:2px}
+  [data-suite="calmon"] .suite-bar .suite-name,[data-suite="funon"] .suite-bar .suite-name{font-size:14px}
+}
+@media print{.suite-nav,.suite-dialog{display:none!important}}

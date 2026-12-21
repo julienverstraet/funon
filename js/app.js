@@ -197,9 +197,9 @@
 
   function majBoutonTheme() {
     var clair = Reglages.themeActuel() === 'clair';
-    $('icone-soleil').hidden = clair;    /* on montre l'icône du thème
+    $('icone-soleil').toggleAttribute('hidden', clair);    /* on montre l'icône du thème
                                             vers lequel on irait */
-    $('icone-lune').hidden = !clair;
+    $('icone-lune').toggleAttribute('hidden', !clair);
     $('btn-theme').setAttribute('aria-label',
       clair ? 'Passer en thème sombre' : 'Passer en thème clair');
   }
@@ -367,6 +367,8 @@
     /* Les panneaux mettent le jeu en pause tant qu'ils sont ouverts :
        ils ne s'affichent jamais par-dessus une rame en marche, et on ne
        règle pas d'une main pendant qu'on conduit de l'autre. */
+    $('suite-about').addEventListener('suite-open', function () { pause(true); });
+    $('suite-about').addEventListener('close', function () { pause(false); });
     $('btn-reglages').addEventListener('click', function () {
       pause(true);
       Reglages.ouvrir();
