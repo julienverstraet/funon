@@ -2086,24 +2086,24 @@
     function ruban(c, Xa, Ya, Xb, Yb, d1, d2, couleur, n) {
       if (d2 <= d1) return;
       var pas = Math.pow(d2 / d1, 1 / n);
-      var u = d1;
-      c.fillStyle = couleur;
-      for (var i = 0; i < n; i++) {
-        var v = (i === n - 1) ? d2 : u * pas;
-        /* Segment par segment : en courbe, la moitié lointaine d'un rail
-           est derrière la paroi quand sa moitié proche est encore en
-           vue. Tester le ruban entier le ferait disparaître d'un bloc. */
-        var m = (u + v) / 2;
-        if (horsCouloir(px((Xa + Xb) / 2, m), m)) { u = v; continue; }
-        c.beginPath();
-        c.moveTo(px(Xa, u), py(Ya, u));
-        c.lineTo(px(Xb, u), py(Yb, u));
-        c.lineTo(px(Xb, v), py(Yb, v));
-        c.lineTo(px(Xa, v), py(Ya, v));
-        c.closePath();
-        c.fill();
-        u = v;
+      // Un seul remplissage pour les segments visibles d'un même ruban.
+      // Les parties occultées en courbe restent des interruptions du tracé.
+      var u=d1, visible=false;
+      c.beginPath();
+      for (var i=0;i<n;i++) {
+        var v=i===n-1?d2:u*pas, m=(u+v)*.5;
+        if (!horsCouloir(px((Xa+Xb)*.5,m),m)) {
+          var e=f/u, g=f/v, a=cx+devers(u)*e, b=cx+devers(v)*g;
+          c.moveTo(a+Xa*e, cy+(OEIL-Ya)*e);
+          c.lineTo(a+Xb*e, cy+(OEIL-Yb)*e);
+          c.lineTo(b+Xb*g, cy+(OEIL-Yb)*g);
+          c.lineTo(b+Xa*g, cy+(OEIL-Ya)*g);
+          c.closePath();
+          visible=true;
+        }
+        u=v;
       }
+      if (visible) { c.fillStyle=couleur; c.fill(); }
     }
 
     function lumiere(d, quai) {
@@ -2902,14 +2902,7 @@
           embleme(c,style,1.69,-1.43,.17);
         }
       }
-      if (!lateral) {
-        rect('#122f32',-1.12,-2.68,2.24,.52);
-        rect('#086449',-1.07,-2.65,2.14,.42);
-        if (detail) {
-          c.scale(.01,.01); c.fillStyle='#f4fff8'; c.textAlign='center';
-          c.textBaseline='middle'; c.font='bold 30px sans-serif'; c.fillText('↑ SORTIE',0,-244);
-        }
-      }
+      if (!lateral) c.drawImage(enseigneSortie(0),-1.12,-2.68,2.24,.52);
       c.restore();
     }
 
@@ -3872,28 +3865,32 @@
     }
 
     /* Sorties latérales et signalisation des issues. */
-    // Enseigne double face. De loin, garder seulement la flèche.
-    function panneauSortie(c, X, Y, d, sens, largeur) {
-      var u = f*largeur/d;
-      c.save();
-      c.translate(px(X,d),py(Y,d));
-      c.scale(u/100,u/100);
-      var h = largeur>1 ? 17 : 25;
+    // Trois petites enseignes réutilisables. La flèche et le mot gardent
+    // leur place à toute distance, y compris au fond du quai.
+    var enseignes=[];
+    function enseigneSortie(sens) {
+      var i=sens+1;
+      if (enseignes[i]) return enseignes[i];
+      var panneau=document.createElement('canvas');
+      panneau.width=300; panneau.height=sens?102:72;
+      var c=panneau.getContext('2d'), h=panneau.height/6;
+      c.translate(150,h*3); c.scale(3,3);
       c.fillStyle='#102824'; c.fillRect(-50,-h,100,2*h);
-      c.fillStyle='#08704e'; c.fillRect(-47,-h+3,94,2*h-6);
-      c.fillStyle='#b8f4dc'; c.fillRect(-46,-h+3,92,1.3);
-      var texte=u>=33;
-      if (texte) {
-        c.fillStyle='#fff'; c.font='bold 17px sans-serif'; c.textAlign='center';
-        c.textBaseline='middle'; c.fillText('SORTIE',-sens*13,1,62);
-      }
-      c.translate(texte?sens*32:0,0);
-      var k=texte ? .69 : 1;
-      c.scale(sens*k,k);
-      c.fillStyle='#fff'; c.beginPath();
-      c.moveTo(-16,-4); c.lineTo(1,-4); c.lineTo(1,-12); c.lineTo(16,0);
-      c.lineTo(1,12); c.lineTo(1,4); c.lineTo(-16,4); c.fill();
-      c.restore();
+      c.fillStyle='#08704e'; c.fillRect(-48,-h+2,96,2*h-4);
+      c.fillStyle='#b8f4dc'; c.fillRect(-47,-h+2,94,.8);
+      c.fillStyle='#fff'; c.font='bold '+(sens?18:15)+'px sans-serif';
+      c.textAlign='center'; c.textBaseline='middle';
+      c.fillText('SORTIE',-(sens||-1)*11,1,63);
+      c.translate((sens||-1)*34,0);
+      if (!sens) c.rotate(-Math.PI/2);
+      c.scale((sens||1)*.66,.66);
+      c.beginPath(); c.moveTo(-16,-4); c.lineTo(1,-4); c.lineTo(1,-12);
+      c.lineTo(16,0); c.lineTo(1,12); c.lineTo(1,4); c.lineTo(-16,4); c.fill();
+      enseignes[i]=panneau; return panneau;
+    }
+    function panneauSortie(c, X, Y, d, sens, largeur) {
+      var u=f*largeur/d, h=u*.34;
+      c.drawImage(enseigneSortie(sens),px(X,d)-u*.5,py(Y,d)-h*.5,u,h);
     }
 
     function dessinerSortie(c, Xmur, s, d) {
@@ -4683,7 +4680,7 @@
       c.fillStyle = hg;
       c.beginPath(); c.arc(sxb, syb, rb, 0, 6.2832); c.fill();
 
-      panneauSortie(c, Xb, Yb, d, 1, .96);
+      panneauSortie(c, Xb, Yb, d, 1, 1.08);
     }
 
     function dessinerPK(c, z, d) {

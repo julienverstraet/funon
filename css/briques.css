@@ -67,7 +67,15 @@
 .cartes-b .bt {flex-direction:column;padding:8px;min-height:72px}
 .cartes-b canvas {width:100%;height:auto;max-height:120px;object-fit:contain;background:var(--fond);border-radius:7px}
 .cartes-b .bt small{font-weight:500;color:var(--ui-texte-fort)}
-.choix-b .suppression-b {background:transparent}
+.choix-b .creation-b {display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.creation-b .bt:first-child{width:100%;flex:1}
+.choix-b .suppression-b {background:transparent;min-height:44px;padding:5px}
+.choix-b .destinations-b {grid-template-columns:repeat(2,minmax(0,1fr))}
+.destinations-b .bt {min-height:118px;padding:12px 6px}
+.destinations-b .bt .ico {width:30px;height:30px;color:var(--ui-choisi)}
+.destinations-b small {line-height:1.35}
+@media(max-width:355px){.choix-b .cartes-b.destinations-b{grid-template-columns:1fr}}
+
 @media (max-width:760px) and (orientation:portrait), (max-aspect-ratio:9/10) {
  .briques {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:9px;gap:7px}
  .boite-b {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
@@ -138,6 +146,21 @@
  .briques{grid-template-columns:minmax(0,1fr) 182px}
  .barre-b{flex-wrap:wrap}
  .boite-b .bt span{display:none}
+}
+/* Garder la commande de taille à portée de main sur les écrans étroits. */
+.barre-b {container-type:inline-size;min-width:0}
+@container (max-width:745px){
+  .barre-b [data-action=galerie] span{display:none}
+}
+@container (max-width:585px){
+  .barre-b [data-action=exporter] span,.barre-b [data-action=nouveau] span{display:none}
+}
+@container (max-width:408px){
+  .barre-b [data-action=taille] span{display:none}
+}
+@container (max-width:346px){
+  .barre-b .bt{min-width:0;flex:1;padding:3px}
+  .barre-b .espace-b{display:none}
 }
 /* Trois niveaux et dix dessins par niveau, sans niveau verrouillé. */
 .niveaux-b { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px }

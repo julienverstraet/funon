@@ -99,6 +99,7 @@
     return n===2?fin:n===1&&fin===2?1:0;
   }
   const formes={
+    taille:'M3 9V3h6M3 3l7 7M21 15v6h-6M21 21l-7-7M15 3h6v6M3 15v6h6',
     ajouter:'M12 5v14M5 12h14', galerie:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     avant:'M9 5 3 11l6 6 M3 11h11a6 6 0 0 1 6 6v2', apres:'M15 5l6 6-6 6 M21 11H10a6 6 0 0 0-6 6v2',
     retirer:'M3 14 14 3l7 7-10 10H9z M8 9l7 7 M10 20h11',
@@ -176,6 +177,24 @@
     }
     return {f,nom,cases,modele:0};
   }
+  // Conserver les couleurs et tous les écarts entre briques. On ne décale
+  // la construction que du strict nécessaire si un bord dépasse.
+  function redimensionner(d,f){
+    const [,w,h]=formats[d.f],[,W,H]=formats[f];
+    let gauche=w,droite=-1,haut=h,bas=-1;
+    d.cases.forEach((v,i)=>{
+      if(!v)return;
+      const x=i%w,y=Math.floor(i/w);
+      gauche=Math.min(gauche,x);droite=Math.max(droite,x);
+      haut=Math.min(haut,y);bas=Math.max(bas,y);
+    });
+    if(droite-gauche>=W||bas-haut>=H)return null;
+    const dx=Math.max(-gauche,Math.min((W-w)/2,W-1-droite));
+    const dy=Math.max(-haut,Math.min(d.modele?Math.floor((H-h)/2):H-h,H-1-bas));
+    const cases=Array(W*H).fill(0);
+    d.cases.forEach((v,i)=>{if(v)cases[(Math.floor(i/w)+dy)*W+i%w+dx]=v;});
+    return cases;
+  }
   function valide(d){
     if(!d||!Number.isInteger(d.f)||!formats[d.f]||typeof d.nom!=='string'||!Number.isInteger(d.modele)||!modeles[d.modele])return false;
     const [,w,h]=formats[d.f];
@@ -240,19 +259,32 @@
     }
     return {ox,oy,t,w,h};
   }
+  // Le terrain de travail reste en mémoire pendant les changements de jeu.
+  // Seul le bouton « Dans Briques » copie ses cases dans la collection.
+  let session=null;
   function creer(hote){
     const sauve=Memoire.lireObjet('briques-v1');
-    const donnees=sauve&&Array.isArray(sauve.terrains)&&sauve.terrains.length<=12&&sauve.terrains.every(valide)&&Number.isInteger(sauve.actif)&&sauve.terrains[sauve.actif]?
-      sauve:{terrains:[nouveau(1,'Le jardin',true)],actif:0,grille:true};
-    if(typeof donnees.uni!=='boolean')donnees.uni=true;
+    const donnees=sauve&&Array.isArray(sauve.terrains)&&sauve.terrains.length<=12&&sauve.terrains.every(valide)?
+      sauve:{terrains:[],grille:true};
     const liste=donnees.terrains;
-    let d=liste[donnees.actif],couleur=1,outil='poser',source=-1,curseur=-1,repere,doigt=null;
-    const historiques=new Map();
-    let adapterModeles=null;
-    function historique(){
-      if(!historiques.has(d))historiques.set(d,{avant:[],apres:[]});
-      return historiques.get(d);
+    const prefs=Memoire.lireObjet('briques-options')||donnees;
+    donnees.uni=prefs.uni!==false;donnees.grille=prefs.grille!==false;
+    let indice=Number.isInteger(donnees.actif)&&liste[donnees.actif]?donnees.actif:liste.length-1;
+    let d=indice>=0?{...liste[indice]}:nouveau(1,'Le jardin',true);
+    let initial={...d},hist={avant:[],apres:[]};
+    if(session){
+      ({d,initial,hist,indice}=session);
+      if(indice>=0&&JSON.stringify(liste[indice])!==JSON.stringify(initial))indice=-1;
+      session=null;
     }
+    let couleur=1,outil='poser',source=-1,curseur=-1,repere,doigt=null;
+    let adapterModeles=null;
+    function historique(){return hist;}
+    function modifie(){
+      return d.f!==initial.f||d.modele!==initial.modele||!!d.enrichi!==!!initial.enrichi||
+        d.cases.some((v,i)=>initial.cases[i]!==v);
+    }
+
     formes.bouger='M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3';
     hote.innerHTML=`
       <div class="briques">
@@ -260,10 +292,11 @@
           <div class="barre-b">
             ${bouton('galerie','Mes constructions','galerie')}
             ${bouton('nouveau','Nouveau','ajouter')}
+            ${bouton('taille','Taille','taille')}
             <span class="espace-b"></span>
             ${bouton('annuler','Annuler','avant',false)}
             ${bouton('refaire','Rétablir','apres',false)}
-            ${bouton('exporter','Image','telecharger')}
+            ${bouton('exporter','Enregistrer','telecharger')}
             ${bouton('aide','Aide','aide',false)}
           </div>
           <div class="paysage">
@@ -291,7 +324,7 @@
     const $=q=>hote.querySelector(q),btn=id=>$('[data-action="'+id+'"]');
     const zone=$('.briques'),toile=$('canvas'),dialogue=$('dialog'),corps=$('.panneau-corps');
     const message=$('#instruction-b'),couleurs=$('.couleurs-b');
-    btn('exporter').title='Enregistrer une image ou imprimer';
+    btn('exporter').title='Enregistrer ou imprimer';
     btn('exporter').setAttribute('aria-label',btn('exporter').title);
     let clicApresGlisse=null;
     function choisirCouleur(valeur){
@@ -313,10 +346,32 @@
       lierGeste(b,k+1);
       couleurs.append(b);
     });
-    function sauver(){Memoire.ecrireObjet('briques-v1',donnees);}
+    function options(){
+      Memoire.ecrireObjet('briques-options',{uni:donnees.uni,grille:donnees.grille});
+    }
+    function ecrire(terrains,actif,compteur=donnees.compteur){
+      // Ne pas écraser une collection modifiée dans un autre onglet.
+      const actuel=Memoire.lireObjet('briques-v1');
+      if(JSON.stringify(actuel?.terrains||[])!==JSON.stringify(liste))
+        return 'Ta collection a changé. Enregistre une image avant de recharger la page.';
+      if(!Memoire.ecrireObjet('briques-v1',{...donnees,terrains,actif,compteur}))
+        return 'Enregistrement impossible dans ce navigateur. Tu peux toujours enregistrer une image.';
+      liste.splice(0,liste.length,...terrains);
+      donnees.actif=actif;donnees.compteur=compteur;
+      return '';
+    }
+    function enregistrer(){
+      if(indice<0&&liste.length>=12)return 'Les 12 places sont prises. Libère une place dans Mes constructions ou choisis une image.';
+      const i=indice<0?liste.length:indice;
+      const terrains=liste.slice();
+      terrains[i]={...d};
+      const erreur=ecrire(terrains,i,(donnees.compteur||1)+(indice<0?1:0));
+      if(!erreur){indice=i;initial=terrains[i];maj('Enregistré dans Mes constructions.');}
+      return erreur;
+    }
     const paysage=document.getElementById('avec-paysage');
     paysage.checked=!donnees.uni;
-    paysage.onchange=()=>{donnees.uni=!paysage.checked;sauver();dessiner();};
+    paysage.onchange=()=>{donnees.uni=!paysage.checked;options();dessiner();};
     function dessiner(){
       const glisse=doigt&&doigt.glisse;
       repere=peinture(toile,d,{grille:donnees.grille,uni:donnees.uni,sombre:Reglages.themeActuel()!=='clair',
@@ -333,10 +388,13 @@
     theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
     const observation=global.ResizeObserver&&new ResizeObserver(mesurer);
     if(observation)observation.observe(toile);
+    function prevenirFermeture(e){e.preventDefault();e.returnValue=true;}
     function maj(texte){
+      if(modifie()&&(indice>=0||d.cases.some(Boolean)))global.addEventListener('beforeunload',prevenirFermeture);
+      else global.removeEventListener('beforeunload',prevenirFermeture);
       const hist=historique(),[,w,h]=formats[d.f];
       btn('annuler').disabled=!hist.avant.length;btn('refaire').disabled=!hist.apres.length;
-      btn('exporter').disabled=!d.cases.some(Boolean);
+      btn('exporter').disabled=!d.cases.some(Boolean)&&!d.modele&&!modifie();
       btn('grille').setAttribute('aria-pressed',String(!!donnees.grille));
       btn('modele').setAttribute('aria-pressed',String(!!d.modele));
       for(const id of ['deplacer','retirer'])btn(id).setAttribute('aria-pressed',String(outil===id));
@@ -354,15 +412,17 @@
       toile.setAttribute('aria-label',(d.modele?modeles[d.modele][0]:d.nom)+', '+w+' colonnes et '+h+' lignes. Flèches pour naviguer, espace pour construire.');
       dessiner();
     }
-    function modifier(cases){
-      if(cases.every((v,i)=>v===d.cases[i]))return;
+    function modifier(cases,f=d.f){
+      if(f===d.f&&cases.every((v,i)=>v===d.cases[i]))return;
       const hist=historique();
-      hist.avant.push(d.cases);if(hist.avant.length>100)hist.avant.shift();hist.apres=[];
-      d.cases=cases;source=-1;sauver();Son.brique();maj();
+      hist.avant.push({f:d.f,cases:d.cases});if(hist.avant.length>100)hist.avant.shift();hist.apres=[];
+      const change=f!==d.f;
+      d.f=f;d.cases=cases;source=-1;if(!change)Son.brique();maj();
     }
     function historiqueVers(de,vers){
       const hist=historique();if(!hist[de].length)return;
-      hist[vers].push(d.cases);d.cases=hist[de].pop();source=-1;sauver();maj();
+      hist[vers].push({f:d.f,cases:d.cases});Object.assign(d,hist[de].pop());
+      source=curseur=-1;maj();
     }
     function jouer(i){
       if(i<0||i>=d.cases.length)return;
@@ -508,9 +568,11 @@
       message.textContent='Colonne '+(curseur%w+1)+', ligne '+(1+Math.floor(curseur/w))+' · '+(v?palette[v-1][0]:'libre');
     };
     toile.onblur=()=>{if(doigt&&!doigt.teinte)terminerGeste(false);curseur=-1;dessiner();};
-    dialogue.onclose=()=>{adapterModeles=null;oublierImage();};
+    // Un ancien événement close peut arriver après la réouverture.
+    dialogue.onclose=()=>{if(!dialogue.open){adapterModeles=null;oublierImage();}};
     function ouvrir(titre,aide){
       adapterModeles=null;
+      if(urlImage||corps.querySelector('.export-b'))oublierImage();
       const ancien=dialogue.querySelector('.sans-modele-b');
       if(ancien)ancien.remove();
       corps.textContent='';
@@ -531,38 +593,78 @@
       const titre=document.createElement('span');titre.textContent=nom;b.append(titre);
       b.onclick=action;parent.append(b);return b;
     }
-    function selection(i){
-      donnees.actif=i;d=liste[i];source=curseur=-1;outil='poser';sauver();maj();dialogue.close();
-    }
-    function creerTerrain(){
-      const grille=ouvrir('Nouvelle construction','Choisis une taille pour toutes les briques. Ta construction actuelle reste dans « Mes constructions ».');
-      if(liste.length>=12){
-        grille.previousSibling.textContent='Tes 12 terrains sont occupés. Tu peux reprendre une construction ou libérer une place.';
-        carte(grille,'Mes constructions',galerie,null,false,'galerie');return;
+    function selection(terrain,i=-1){
+      function continuer(){
+        if(i>=0)terrain=liste[i];
+        else if(!terrain.nom)terrain.nom='Terrain '+(donnees.compteur||1);
+        indice=i;d={...terrain};initial=terrain;hist={avant:[],apres:[]};
+        source=curseur=-1;outil='poser';maj();dialogue.close();
       }
+      if(!modifie()||(!d.cases.some(Boolean)&&indice<0)){continuer();return;}
+      const choix=ouvrir('Changer de construction ?','Veux-tu garder tes changements dans Briques ?');
+      choix.classList.add('destinations-b');
+      const info=choix.previousSibling;
+      info.setAttribute('role','status');
+      carte(choix,'Enregistrer dans Briques',()=>{
+        const erreur=enregistrer();
+        if(erreur)info.textContent=erreur;else continuer();
+      },null,false,'galerie');
+      carte(choix,'Continuer sans enregistrer',continuer,null,false,'avant');
+      choix.firstElementChild.focus();
+    }
+    function changerTaille(f,libre=false){
+      const cases=redimensionner(d,f);
+      if(!cases){
+        const choix=ouvrir('Construction trop grande','Toutes les briques ne tiennent pas sur ce terrain. Ta construction est conservée.');
+        carte(choix,'Autre taille',tailles,null,false,'taille');
+        carte(choix,'Nouveau',creerTerrain,null,false,'ajouter');
+        choix.firstElementChild.focus();return;
+      }
+      if(libre){d.modele=0;d.enrichi=false;}
+      source=curseur=-1;outil='poser';
+      if(d.f!==f)modifier(cases,f);
+      else maj();
+      dialogue.close();
+    }
+    function choixTaille(titre,aide,existant){
+      const grille=ouvrir(titre,aide);
       formats.forEach(([nom,w,h],f)=>{
         const test=nouveau(f,nom);test.cases.fill(7);
         const b=carte(grille,nom,()=>{
-          const t=nouveau(f,'Terrain '+(donnees.compteur||1));
-          donnees.compteur=(donnees.compteur||1)+1;liste.push(t);selection(liste.length-1);
-        },test);
+          if(existant)changerTaille(f);
+          else selection(nouveau(f,''));
+        },test,existant&&d.f===f);
         const leg=document.createElement('small');leg.textContent=w+' × '+h+' cases';b.append(leg);
       });
     }
+    function tailles(){
+      choixTaille('Taille des briques','Choisis une taille pour toute la construction. Tu peux annuler ce changement.',true);
+    }
+    function creerTerrain(){
+      choixTaille('Nouvelle construction','Choisis une taille pour toutes les briques.',false);
+    }
     function galerie(){
-      const choix=ouvrir('Mes constructions','Tes constructions restent dans ce navigateur sur cet appareil.');
-      liste.forEach((terrain,i)=>carte(choix,terrain.nom,()=>selection(i),terrain,d===terrain));
-      if(liste.length<12)carte(choix,'Nouveau',creerTerrain,null,false,'ajouter');
-      const sup=carte(corps,'Supprimer « '+d.nom+' »',()=>{
-        const confirmation=ouvrir('Supprimer « '+d.nom+' » ?','Cette construction sera effacée de cet appareil.');
-        carte(confirmation,'Conserver',galerie,null,false,'conserver');
-        carte(confirmation,'Supprimer',()=>{
-          historiques.delete(d);liste.splice(donnees.actif,1);
-          if(!liste.length)liste.push(nouveau(0,'Terrain libre'));
-          selection(0);
-        },null,false,'effacer');
-      },null,false,'effacer');
-      sup.classList.add('suppression-b');
+      const choix=ouvrir('Mes constructions',liste.length?'Tes constructions sont enregistrées dans ce navigateur sur cet appareil.':'Pour garder ta création ici, choisis Enregistrer puis Dans Briques.');
+      liste.forEach((terrain,i)=>{
+        const item=document.createElement('div');item.className='creation-b';choix.append(item);
+        carte(item,terrain.nom,()=>{if(i===indice&&!modifie())dialogue.close();else selection(terrain,i);},terrain,i===indice);
+        const sup=document.createElement('button');sup.type='button';sup.className='bt suppression-b';
+        sup.innerHTML=icone('effacer');sup.setAttribute('aria-label','Supprimer « '+terrain.nom+' »');
+        sup.onclick=()=>{
+          const confirmation=ouvrir('Supprimer « '+terrain.nom+' » ?','Cette construction sera retirée de Mes constructions.');
+          carte(confirmation,'Conserver',galerie,null,false,'conserver');
+          carte(confirmation,'Supprimer',()=>{
+            const actifs=liste.filter((_,k)=>k!==i);
+            const suivant=i===indice?-1:indice>i?indice-1:indice;
+            const erreur=ecrire(actifs,suivant<0?actifs.length-1:suivant);
+            if(erreur){confirmation.previousSibling.textContent=erreur;return;}
+            indice=suivant;maj();galerie();
+          },null,false,'effacer');
+          confirmation.firstElementChild.focus();
+        };
+        item.append(sup);
+      });
+      carte(choix,'Nouveau',creerTerrain,null,false,'ajouter');
     }
     let niveau=0;
     function modelesFond(){
@@ -582,8 +684,6 @@
       ligne.append('Briques',taille);
       const hist=historique();
       const occupe=d.cases.some(Boolean)||hist.avant.length||hist.apres.length;
-      const complet=occupe&&liste.length>=12;
-      taille.disabled=!!complet;
       let manuel=null;
       taille.onchange=()=>{manuel=Number(taille.value);afficher(niveau);};
       function guide(f,i){
@@ -605,14 +705,14 @@
             }
             if(!occupe&&d.nom===modeles[d.modele][0])d.nom=nom;
             d.enrichi=!!details[i];
-            d.modele=i;source=-1;outil='poser';sauver();maj();dialogue.close();
+            d.modele=i;source=-1;outil='poser';maj();dialogue.close();
           }
-          if(!occupe||complet||actif){appliquer();return;}
+          if(!occupe||actif){appliquer();return;}
           const ou=ouvrir(nom,'Où placer le modèle ?');
           const vide=carte(ou,'Terrain vide',()=>{
             const nouveauTerrain=nouveau(f,nom);
             nouveauTerrain.modele=i;nouveauTerrain.enrichi=t.enrichi;
-            liste.push(nouveauTerrain);selection(liste.length-1);
+            selection(nouveauTerrain);
           },t,false,'ajouter');
           const ici=carte(ou,'Ici',appliquer,d,false,'ici');
           for(const [bouton,format] of [[vide,f],[ici,d.f]]){
@@ -629,13 +729,12 @@
       const libre=document.createElement('button');
       libre.type='button';libre.className='btn sans-modele-b';
       libre.innerHTML=icone('libre')+'Sans modèle';libre.setAttribute('aria-pressed',String(!d.modele));
-      libre.onclick=()=>{
-        d.modele=0;d.enrichi=false;source=-1;outil='poser';sauver();maj();dialogue.close();
-      };
+      // Une recommandation de niveau ne doit pas modifier le terrain à elle seule.
+      libre.onclick=()=>changerTaille(manuel??d.f,true);
       $('.panneau-pied').prepend(libre);
       function formatPropose(n){
         const r=toile.getBoundingClientRect();
-        return complet?d.f:manuel??formatConseille(n,r.width,r.height);
+        return manuel??formatConseille(n,r.width,r.height);
       }
       adapterModeles=()=>{
         if(Number(taille.value)!==formatPropose(niveau))afficher(niveau);
@@ -663,6 +762,23 @@
       document.body.classList.remove('impression-b');
       if(urlImage)URL.revokeObjectURL(urlImage);
       urlImage='';
+    }
+    function destination(){
+      const choix=ouvrir('Enregistrer ou imprimer','Choisis une destination. Seul « Dans Briques » garde une version modifiable.');
+      choix.classList.add('destinations-b');
+      const info=choix.previousSibling;info.setAttribute('role','status');
+      const ici=carte(choix,'Dans Briques',()=>{
+        const erreur=enregistrer();
+        if(erreur)info.textContent=erreur;
+        else {info.textContent='Enregistré dans Mes constructions.';ici.disabled=true;}
+      },null,false,'galerie');
+      const fichier=carte(choix,'Sur l’appareil',()=>{
+        exporter();corps.querySelector('input').focus();
+      },null,false,'telecharger');
+      fichier.disabled=!d.cases.some(Boolean);
+      for(const [b,texte] of [[ici,indice<0?'Ajouter à Mes constructions':'Mettre à jour ma construction'],[fichier,fichier.disabled?'Pose une brique pour créer une image':'Image PNG ou impression']]){
+        const leg=document.createElement('small');leg.textContent=texte;b.append(leg);
+      }
     }
     function exporter(){
       const nom=d.modele?modeles[d.modele][0]:d.nom;
@@ -716,12 +832,12 @@
       actualiser();
     }
     const actions={
-      nouveau:creerTerrain,galerie,modele:modelesFond,exporter,fermer:()=>dialogue.close(),
-      grille:()=>{donnees.grille=!donnees.grille;sauver();maj();},
+      nouveau:creerTerrain,taille:tailles,galerie,modele:modelesFond,exporter:destination,fermer:()=>dialogue.close(),
+      grille:()=>{donnees.grille=!donnees.grille;options();maj();},
       annuler:()=>historiqueVers('avant','apres'),refaire:()=>historiqueVers('apres','avant'),
       aide:()=>{
         ouvrir('Jouer à Briques','Tu peux construire ce que tu veux, sans limite de temps.');
-        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Dans Modèles, la taille proposée dépend du niveau et de l’écran. Tu peux la changer avant de choisir un dessin.','Tes constructions restent dans Mes constructions sur ce navigateur. Avec le bouton Image, enregistre un fichier PNG ou imprime ton dessin.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
+        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Avec Taille, change la taille de toutes les briques, même sans modèle. Dans Modèles, la taille proposée dépend du niveau et de l’écran. Tu peux la changer avant de choisir un dessin.','Avec Enregistrer, choisis Dans Briques pour continuer plus tard sur ce navigateur, ou Sur l’appareil pour obtenir une image ou imprimer. Pense à enregistrer avant de fermer la page.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
           const p=document.createElement('p');p.textContent=ligne;corps.append(p);
         }
       }
@@ -732,10 +848,10 @@
       const id=b.dataset.action;
       if(id==='deplacer'||id==='retirer'){outil=outil===id?'poser':id;source=-1;maj();return;}
       actions[id]();
-      if(['nouveau','galerie','modele','aide','exporter'].includes(id))dialogue.showModal();
+      if(['nouveau','taille','galerie','modele','aide','exporter'].includes(id))dialogue.showModal();
     };
     maj();
-    return {statique:true,mesurer,arreter:terminerGeste,detruire(){terminerGeste(false);oublierImage();theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
+    return {statique:true,mesurer,arreter:terminerGeste,detruire(){session={d,initial,hist,indice};global.removeEventListener('beforeunload',prevenirFermeture);terminerGeste(false);oublierImage();theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
   }
   global.Jeux.briques={nom:'Briques',reglages:['briques'],description:'Construire avec des briques colorées',vignette,creer};
 })(window);
