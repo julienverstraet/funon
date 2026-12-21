@@ -28,25 +28,94 @@
     ['Couronne',['J..JJ..J','JJ.JJ.JJ','JJJJJJJJ']],
     ['Château',['B.B....B.B','BBB....BBB','BAB.BB.BAB','BBBBBBBBBB','TBTBBBBTBT','TTTTNNTTTT','TTTNNNNTTT']],
     ['Robot',['....JJ....','..BBBBBB..','..BAAAAB..','..BNBBNB..','TTTTTTTTTT','T.BBJJBB.T','..NN..NN..']],
-    ['Hibou',['M......M','MMOOOOMM','MAAMMAAM','MANMMNAM','MMMJJMMM','.MOOOOM.','.JJ..JJ.']]
+    ['Hibou',['M......M','MMOOOOMM','MAAMMAAM','MANMMNAM','MMMJJMMM','.MOOOOM.','.JJ..JJ.']],
+    ['Pyramide',['...JJ...','..JJJJ..','.JJJJJJ.','JJJJJJJJ']],
+    ['Flèche',['...BB...','..BBBB..','.BBBBBB.','BBBBBBBB','...BB...','...BB...','...BB...']],
+    ['Nœud',['P......P','PP....PP','PPPLLPPP','PP....PP','P......P']],
+    ['Sablier',['TTTTTT','.TTTT.','..TT..','.TTTT.','TTTTTT']],
+    ['Coupe',['OOOOOOOO','O.OOOO.O','.OOOOOO.','...OO...','..OOOO..']],
+    ['Tulipe',['.P.PP.P.','.PPPPPP.','.PRRRRP.','..RRRR..','...GG...','GG.GG.GG','.GGGGGG.']],
+    ['Chat',['O....O','OO..OO','OOOOOO','ONOONO','AAOOAA','AANNAA','.AAAA.']],
+    ['Étoile',['....JJ....','...JJJJ...','JJJJJJJJJJ','.JJJJJJJJ.','..JJJJJJ..','..JJ..JJ..','.JJ....JJ.']],
+    ['Bougie',['...JJ...','..JOOJ..','...NN...','.AAAAAA.','.PPAAPP.','.PPPPPP.','MMMMMMMM']],
+    ['Parapluie',['....NN....','..RRRRRR..','.RRAAAARR.','RRAARRAARR','R.A.RR.A.R','....MM....','...MMMM...']],
+    ['Panda',['NN......NN','NAAAAAAAAN','AANNAANNAA','AANAAAANAA','AAAANNAAAA','.AAAAAAAA.','..NNNNNN..']],
+    ['Phare',['...RRRR...','..RRRRRR..','..NJJJJN..','NNNNNNNNNN','..AAAAAA..','.RRRRRRRR.','BBBBBBBBBB']],
+    ['Crabe',['R.R....R.R','RRR.NN.RRR','.RRARRARR.','..RRRRRR..','RRRROORRRR','.RRRRRRRR.','RR.R..R.RR']],
+    ['Montgolfière',['.PPRRRRPP.','PPJRRRRJPP','PPJRRRRJPP','.PJRRRRJP.','..PPRRPP..','..M.MM.M..','..MMMMMM..']],
+    ['Appareil photo',['...NNNN...','NNNNNNNNNN','NAANBBNAAN','NNNBTTBNNN','NNNBTTBNNN','NNNNBBNNNN','NNNNNNNNNN']]
   ];
   const niveaux = [
-    ['Simple',[8,9,10,12,11]],
-    ['Moyen',[4,3,7,1,2]],
-    ['Détaillé',[14,5,15,6,13]]
+    ['Simple',[8,9,10,12,11,16,17,18,19,20]],
+    ['Moyen',[4,3,7,1,2,21,22,23,24,25]],
+    ['Détaillé',[14,5,15,6,13,26,27,28,29,30]]
   ];
+  // Les grands dessins sont réservés aux nouvelles parties guidées.
+  // Une sauvegarde antérieure garde le dessin sur lequel elle a été commencée.
+  // Variante compacte du dernier niveau quand le terrain doit garder
+  // de grandes cases. Les détails viennent surtout des motifs et couleurs.
+  const compacts = {
+    14:['....JJ....','.BBBBBBBB.','.BANAANAB.','.BBBTTBBB.','TTTTTTTTTT','N.BBJJBB.N','.NNN..NNN.'],
+    5:['PLP.NN.PLP','PLJPNNPJLP','PPLLNNLLPP','.PPTNNTPP.','.TBBNNBBT.','.TJT..TJT.','..TT..TT..'],
+    15:['MM......MM','MMMOOOOMMM','MAAAMMAAAM','MANAMMANAM','MAAAJJAAAM','MMOOJJOOMM','.MJJ..JJM.'],
+    6:['..RRRRRR..','.RAARRAAR.','.RBBRRBBR.','.RRRRRRRR.','.RJJNNJJR.','.RRRRRRRR.','.NN....NN.'],
+    13:['B.B....B.B','BBB.BB.BBB','BAB.BB.BAB','BBBTBBTBBB','TBTBNNBTBT','TTTNNNNTTT','TTTMMMMTTT']
+  };
+  const details = {
+    26:['.NNNN....NNNN.','NNNNNAAAANNNNN','NNAAAAAAAAAANN','.AANNAAAANNAA.','AAANNAAAANNAAA','AAANAAAAAANAAA','AAAAAANNAAAAAA','.AAAAANNAAAAA.','..AAAAAAAAAA..','...NNNNNNNN...'], // Panda
+    27:['.....RR.....','....RRRR....','...RRRRRR...','...NJJJJN...','.NNNNNNNNNN.','...AAAAAA...','..ARRRRRRA..','..AAAAAAAA..','.RRRRRRRRRR.','BBBBBBBBBBBB'], // Phare
+    28:['RR.R......R.RR','RRRR......RRRR','.RRR.AAAA.RRR.','..R.ANAANA.R..','..RRRRRRRRRR..','...RRROORRR...','RRRRROOOORRRRR','..RRRRRRRRRR..','.RR..RRRR..RR.','RR..RR..RR..RR'], // Crabe
+    29:['..PPPRRRRPPP..','.PPJPRRRRPJPP.','PPJJPRRRRPJJPP','PPJJPRRRRPJJPP','.PPJPRRRRPJPP.','..PPPRRRRPPP..','...PPPRRPPP...','....M....M....','....MMMMMM....','....MMMMMM....'], // Montgolfière
+    30:['....NNNNNN....','...NNNNNNNN...','NNNNNNNNNNNNNN','NAAANBBBBNAAAN','NNNBBTTTTBBNNN','NNNBTAAAATBNNN','NNNBTABBATBNNN','NNNBBTTTTBBNNN','NNNNNBBBBNNNNN','NNNNNNNNNNNNNN'], // Appareil photo
+    14:[ // Robot
+      '.....JJ.....','.....NN.....','..BBBBBBBB..','..BAAAAAAB..','..BANAANAB..','..BBBTTBBB..',
+      'TTTTTTTTTTTT','T.TBJJJJBT.T','N.BBBBBBBB.N','..NNN..NNN..'
+    ],
+    5:[ // Papillon
+      'PP..N..N..PP','PLP..NN..PLP','PLLP.NN.PLLP','PLJLPNNPLJLP','PPLLPNNPLLPP',
+      '.PPPPNNPPPP.','..TTTNNTTT..','.TBBTNNTBBT.','.TBJT..TJBT.','..TT....TT..'
+    ],
+    15:[ // Hibou
+      '.MM......MM.','.MMM....MMM.','.MMMMOOMMMM.','.MAAAMMAAAM.','.MANAMMANAM.',
+      '.MAAAJJAAAM.','MMOOJJJJOOMM','MMOOAOOAOOMM','.MMOOOOOOMM.','...JJ..JJ...'
+    ],
+    6:[ // Petit train, vu de face
+      '....NNNN....','..RRRRRRRR..','.RRRJJJJRRR.','.RAAARRAAAR.','.RBBBRRBBBR.',
+      '.RRRRRRRRRR.','.RJJNNNNJJR.','.RRRRRRRRRR.','..NN....NN..','.NN......NN.'
+    ],
+    13:[ // Château
+      'B..B......B..B','BBBB..BB..BBBB','BAAB.BBBB.BAAB','BBBB.BAAB.BBBB','BTBTBBBBBBTBTB',
+      'BBBBBBBBBBBBBB','BTTTBBNNBBTTTB','TBBTTNNNNTTBBT','TTTTTNNNNTTTTT','TTTTTMMMMTTTTT'
+    ]
+  };
+  function coteCase(f,largeur,hauteur){
+    const [,w,h]=formats[f];
+    return Math.min(largeur/(w+.65),hauteur/(h+1.05));
+  }
+  function formatConseille(n,largeur,hauteur){
+    // Garder au moins 24 pixels CSS quand on propose une grille plus fine.
+    // Sur téléphone, réserver la plus petite taille confortable au dernier niveau.
+    const fin=coteCase(2,largeur,hauteur)>=24?2:coteCase(1,largeur,hauteur)>=24?1:0;
+    return n===2?fin:n===1&&fin===2?1:0;
+  }
   const formes={
     ajouter:'M12 5v14M5 12h14', galerie:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     avant:'M9 5 3 11l6 6 M3 11h11a6 6 0 0 1 6 6v2', apres:'M15 5l6 6-6 6 M21 11H10a6 6 0 0 0-6 6v2',
     retirer:'M3 14 14 3l7 7-10 10H9z M8 9l7 7 M10 20h11',
     grille:'M4 4h16v16H4z M4 12h16 M12 4v16', image:'M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M16 8h.1',
-    fleche:'M6 9l6 6 6-6', fermer:'M6 6l12 12M6 18 18 6',
+    simple:'M8 16h8v5H8z',
+    moyen:'M4 13h6v8H4z M14 8h6v13h-6z',
+    detaille:'M2 15h4v6H2z M10 10h4v11h-4z M18 4h4v17h-4z',
+    conserver:'M4 12l5 5L20 6',
+    libre:'M3 3l18 18 M3 8v12h12 M9 4h12v12 M3 17l5-5 3 3 M16 8h.1',
+    ici:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    fermer:'M6 6l12 12M6 18 18 6',
     telecharger:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
     aide:'M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 2.2M12 18v.1 M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0',
     effacer:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'
   };
   function icone(nom){
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+formes[nom]+'"/></svg>';
+    return '<svg class="ico" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+formes[nom]+'"/></svg>';
   }
   function bouton(id,nom,picto,texte=true){
     return '<button type="button" class="bt" data-action="'+id+'" aria-label="'+nom+'" title="'+nom+'">'+icone(picto)+(texte?'<span>'+nom+'</span>':'')+'</button>';
@@ -83,9 +152,10 @@
     const t=w*.36;
     brique(c,w*.14,h*.5,t,'#f8c440'); brique(c,w*.5,h*.5,t,'#3fbca7');brique(c,w*.32,h*.14,t,'#ec504b');
   }
-  function dessin(modele,w,h){
+  function dessin(modele,w,h,enrichi=false){
     let grille=Array(w*h).fill(0);
-    const motif=modeles[modele][1].slice();
+    const variantes=w>=14?details:compacts;
+    const motif=(enrichi&&variantes[modele]||modeles[modele][1]).slice();
     if(motif.length && (h-motif.length)%2){
       const milieu=Math.floor(motif.length/2);
       motif.splice(milieu,0,motif[milieu]);
@@ -139,8 +209,8 @@
   }
   function peinture(canvas,d,options={}){
     const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
-    const [,w,h]=formats[d.f], t=Math.min(W/(w+.65),H/(h+1.05)), ox=(W-w*t)/2,oy=(H-h*t)/2+t*.05;
-    const sol=oy+h*t, fond=d.modele?dessin(d.modele,w,h):null;
+    const [,w,h]=formats[d.f], t=coteCase(d.f,W,H), ox=(W-w*t)/2,oy=(H-h*t)/2+t*.05;
+    const sol=oy+h*t, fond=d.modele?dessin(d.modele,w,h,d.enrichi):null;
     c.clearRect(0,0,W,H);
     if(!options.mini){
       if(options.uni)rect(c,0,0,W,H,0,options.sombre?'#35485d':'#d9e7ed');
@@ -176,6 +246,7 @@
     const liste=donnees.terrains;
     let d=liste[donnees.actif],couleur=1,outil='poser',source=-1,curseur=-1,repere,doigt=null;
     const historiques=new Map();
+    let adapterModeles=null;
     function historique(){
       if(!historiques.has(d))historiques.set(d,{avant:[],apres:[]});
       return historiques.get(d);
@@ -212,7 +283,7 @@
         </aside>
         <div class="prise-b" aria-hidden="true" hidden><div></div><canvas></canvas></div>
         <dialog class="panneau choix-b" aria-labelledby="titre-b"><div class="panneau-corps"></div>
-          <div class="panneau-pied"><button type="button" class="btn pousse" data-action="fermer">Fermer</button></div>
+          <div class="panneau-pied"><button type="button" class="btn pousse" data-action="fermer">${icone('fermer')}Fermer</button></div>
         </dialog>
       </div>`;
     const $=q=>hote.querySelector(q),btn=id=>$('[data-action="'+id+'"]');
@@ -252,6 +323,7 @@
       const r=toile.getBoundingClientRect();
       if(r.width<1||r.height<1)return;
       toile.width=Math.round(r.width*App.ratio());toile.height=Math.round(r.height*App.ratio());dessiner();
+      if(dialogue.open&&adapterModeles)adapterModeles();
     }
     const theme=new MutationObserver(dessiner);
     theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
@@ -269,13 +341,13 @@
       $('.info-b strong').textContent=d.modele?modeles[d.modele][0]:d.nom;
       let info='Glisse une brique ou touche une couleur puis une case.';
       if(d.modele){
-        const fond=dessin(d.modele,w,h),reste=fond.filter((v,i)=>v&&!d.cases[i]).length;
+        const fond=dessin(d.modele,w,h,d.enrichi),reste=fond.filter((v,i)=>v&&!d.cases[i]).length;
         info=reste?'Suis le modèle avec les couleurs de ton choix.':'Modèle complété ! Tu peux continuer.';
       }
       if(outil==='retirer')info='Touche une brique à retirer.';
       if(outil==='deplacer')info=source<0?'Touche la brique à déplacer.':'Touche une case libre.';
       message.textContent=texte||info;
-      toile.setAttribute('aria-label',d.nom+', '+w+' colonnes et '+h+' lignes. Flèches pour naviguer, espace pour construire.');
+      toile.setAttribute('aria-label',(d.modele?modeles[d.modele][0]:d.nom)+', '+w+' colonnes et '+h+' lignes. Flèches pour naviguer, espace pour construire.');
       dessiner();
     }
     function modifier(cases){
@@ -432,19 +504,25 @@
       message.textContent='Colonne '+(curseur%w+1)+', ligne '+(1+Math.floor(curseur/w))+' · '+(v?palette[v-1][0]:'libre');
     };
     toile.onblur=()=>{if(doigt&&!doigt.teinte)terminerGeste(false);curseur=-1;dessiner();};
+    dialogue.onclose=()=>{adapterModeles=null;};
     function ouvrir(titre,aide){
+      adapterModeles=null;
+      const ancien=dialogue.querySelector('.sans-modele-b');
+      if(ancien)ancien.remove();
       corps.textContent='';
       const h=document.createElement('h2');h.id='titre-b';h.textContent=titre;corps.append(h);
       const p=document.createElement('p');p.className='aide';p.textContent=aide;corps.append(p);
       const choix=document.createElement('div');choix.className='cartes-b';corps.append(choix);
       corps.scrollTop=0;return choix;
     }
-    function carte(parent,nom,action,terrain,actif=false){
+    function carte(parent,nom,action,terrain,actif=false,picto){
       const b=document.createElement('button');b.type='button';b.className='bt';
-      if(terrain){
+      if(terrain&&(terrain.modele||terrain.cases.some(Boolean))){
         const mini=document.createElement('canvas');mini.width=240;mini.height=176;
         mini.setAttribute('aria-hidden','true');peinture(mini,terrain,{mini:true});b.append(mini);
       }
+      else if(terrain&&!picto)picto='grille';
+      if(picto)b.insertAdjacentHTML('beforeend',icone(picto));
       if(actif)b.setAttribute('aria-pressed','true');
       const titre=document.createElement('span');titre.textContent=nom;b.append(titre);
       b.onclick=action;parent.append(b);return b;
@@ -456,7 +534,7 @@
       const grille=ouvrir('Nouvelle construction','Choisis une taille pour toutes les briques. Ta construction actuelle reste dans « Mes constructions ».');
       if(liste.length>=12){
         grille.previousSibling.textContent='Tes 12 terrains sont occupés. Tu peux reprendre une construction ou libérer une place.';
-        carte(grille,'Mes constructions',galerie);return;
+        carte(grille,'Mes constructions',galerie,null,false,'galerie');return;
       }
       formats.forEach(([nom,w,h],f)=>{
         const test=nouveau(f,nom);test.cases.fill(7);
@@ -470,63 +548,104 @@
     function galerie(){
       const choix=ouvrir('Mes constructions','Tes constructions restent dans ce navigateur sur cet appareil.');
       liste.forEach((terrain,i)=>carte(choix,terrain.nom,()=>selection(i),terrain,d===terrain));
-      if(liste.length<12)carte(choix,'+ Nouveau',creerTerrain);
+      if(liste.length<12)carte(choix,'Nouveau',creerTerrain,null,false,'ajouter');
       const sup=carte(corps,'Supprimer « '+d.nom+' »',()=>{
         const confirmation=ouvrir('Supprimer « '+d.nom+' » ?','Cette construction sera effacée de cet appareil.');
-        carte(confirmation,'Conserver',galerie);
+        carte(confirmation,'Conserver',galerie,null,false,'conserver');
         carte(confirmation,'Supprimer',()=>{
           historiques.delete(d);liste.splice(donnees.actif,1);
           if(!liste.length)liste.push(nouveau(0,'Terrain libre'));
           selection(0);
-        });
-      });
+        },null,false,'effacer');
+      },null,false,'effacer');
       sup.classList.add('suppression-b');
     }
     let niveau=0;
     function modelesFond(){
-      const choix=ouvrir('Modèles','Choisis un dessin. Tu peux utiliser les couleurs que tu veux.');
-      const [,w,h]=formats[d.f];
+      const choix=ouvrir('Modèles','');
+      const ligne=choix.previousSibling;
       const onglets=document.createElement('div');
       onglets.className='niveaux-b';
       onglets.setAttribute('role','group');
       onglets.setAttribute('aria-label','Difficulté du modèle');
-      corps.insertBefore(onglets,choix);
+      corps.insertBefore(onglets,ligne);
       choix.classList.add('modeles-b');
+
+      const taille=document.createElement('select');
+      taille.setAttribute('aria-label','Taille des briques');
+      formats.forEach(([nom],f)=>taille.add(new Option(nom,f)));
+      ligne.classList.add('taille-b');
+      ligne.append('Briques',taille);
+      const hist=historique();
+      const occupe=d.cases.some(Boolean)||hist.avant.length||hist.apres.length;
+      const complet=occupe&&liste.length>=12;
+      taille.disabled=!!complet;
+      let manuel=null;
+      taille.onchange=()=>{manuel=Number(taille.value);afficher(niveau);};
+      function guide(f,i){
+        const t=nouveau(f,modeles[i][0]);
+        t.modele=i;t.enrichi=!!details[i];
+        const [,w,h]=formats[f];
+        t.cases=dessin(i,w,h,t.enrichi);
+        return t;
+      }
       function proposer(i){
-        const nom=modeles[i][0];
-        const t=nouveau(d.f,nom);t.cases=dessin(i,w,h);
+        const f=Number(taille.value);
+        const t=guide(f,i),nom=t.nom;
+        const actif=d.modele===i&&d.f===f&&!!d.enrichi===t.enrichi;
         const b=carte(choix,nom,()=>{
           function appliquer(){
+            // Une construction, même entièrement annulée, conserve son format.
+            if(!occupe&&d.f!==f){
+              d.f=f;d.cases=Array(t.cases.length).fill(0);curseur=-1;
+            }
+            if(!occupe&&d.nom===modeles[d.modele][0])d.nom=nom;
+            d.enrichi=!!details[i];
             d.modele=i;source=-1;outil='poser';sauver();maj();dialogue.close();
           }
-          if(!i||i===d.modele||!d.cases.some(Boolean)||liste.length>=12){appliquer();return;}
+          if(!occupe||complet||actif){appliquer();return;}
           const ou=ouvrir(nom,'Où placer le modèle ?');
-          carte(ou,'Terrain vide',()=>{
-            const vide=nouveau(d.f,nom);
-            vide.modele=i;liste.push(vide);selection(liste.length-1);
-          },t);
-          carte(ou,'Ici',appliquer,d);
+          const vide=carte(ou,'Terrain vide',()=>{
+            const nouveauTerrain=nouveau(f,nom);
+            nouveauTerrain.modele=i;nouveauTerrain.enrichi=t.enrichi;
+            liste.push(nouveauTerrain);selection(liste.length-1);
+          },t,false,'ajouter');
+          const ici=carte(ou,'Ici',appliquer,d,false,'ici');
+          for(const [bouton,format] of [[vide,f],[ici,d.f]]){
+            const leg=document.createElement('small');
+            leg.textContent=formats[format][0]+' briques';
+            bouton.append(leg);
+          }
           ou.firstElementChild.focus();
-        },i?t:null,d.modele===i);
-        if(i){
-          const taille=document.createElement('small');
-          taille.textContent=t.cases.filter(Boolean).length+' briques';
-          b.append(taille);
-        }else{
-          b.classList.add('sans-modele-b');
-          b.insertAdjacentHTML('afterbegin',icone('grille'));
-        }
+        },t,actif);
+        const nombre=document.createElement('small');
+        nombre.textContent=t.cases.filter(Boolean).length+' briques';
+        b.append(nombre);
       }
+      const libre=document.createElement('button');
+      libre.type='button';libre.className='btn sans-modele-b';
+      libre.innerHTML=icone('libre')+'Sans modèle';libre.setAttribute('aria-pressed',String(!d.modele));
+      libre.onclick=()=>{
+        d.modele=0;d.enrichi=false;source=-1;outil='poser';sauver();maj();dialogue.close();
+      };
+      $('.panneau-pied').prepend(libre);
+      function formatPropose(n){
+        const r=toile.getBoundingClientRect();
+        return complet?d.f:manuel??formatConseille(n,r.width,r.height);
+      }
+      adapterModeles=()=>{
+        if(Number(taille.value)!==formatPropose(niveau))afficher(niveau);
+      };
       function afficher(n){
         niveau=n;
+        taille.value=String(formatPropose(n));
         [...onglets.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===n)));
         choix.textContent='';
         niveaux[n][1].forEach(proposer);
-        proposer(0);
       }
       niveaux.forEach(([libelle,ids],n)=>{
         if(ids.includes(d.modele))niveau=n;
-        const b=carte(onglets,libelle,()=>afficher(n));
+        const b=carte(onglets,libelle,()=>afficher(n),null,false,['simple','moyen','detaille'][n]);
         b.setAttribute('aria-label',libelle);
       });
       afficher(niveau);
@@ -542,7 +661,7 @@
       annuler:()=>historiqueVers('avant','apres'),refaire:()=>historiqueVers('apres','avant'),
       aide:()=>{
         ouvrir('Jouer à Briques','Tu peux construire ce que tu veux, sans limite de temps.');
-        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Modèles ajoute un dessin en fond.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
+        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Dans Modèles, la taille proposée dépend du niveau et de l’écran. Tu peux la changer avant de choisir un dessin.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
           const p=document.createElement('p');p.textContent=ligne;corps.append(p);
         }
       }

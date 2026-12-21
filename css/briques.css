@@ -139,13 +139,35 @@
  .barre-b{flex-wrap:wrap}
  .boite-b .bt span{display:none}
 }
-/* Trois choix stables et cinq dessins à la fois, sans niveau verrouillé. */
+/* Trois niveaux et dix dessins par niveau, sans niveau verrouillé. */
 .niveaux-b { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px }
-.briques .niveaux-b .bt { padding:5px 2px; min-width:0 }
-.choix-b .modeles-b { margin-bottom:4px }
+.briques .niveaux-b .bt {padding:5px 2px;min-width:0;gap:5px}
+.briques .niveaux-b .ico {fill:currentColor;stroke-width:1;width:18px;height:18px}
+.choix-b [data-action=fermer] .ico{stroke-width:2.4}
+.choix-b .cartes-b .bt:has(canvas) .ico{margin-bottom:-4px}
+@media(max-width:400px){
+  .briques .niveaux-b .bt{font-size:13px;gap:3px}
+  .choix-b .panneau-pied .btn{font-size:13px;padding:6px;gap:4px}
+}
+@media(max-width:350px){
+  .briques .niveaux-b .bt{flex-direction:column;gap:2px}
+  .choix-b .panneau-pied{gap:4px}
+}
+.choix-b .taille-b {display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0 0}
+.choix-b .taille-b select {font:inherit;font-weight:650;color:var(--ui-texte);background:var(--ui-bouton);border:1px solid var(--ui-bouton-bord);border-radius:10px;padding:4px 10px;min-height:44px}
+.choix-b .modeles-b { margin:10px 0 4px }
 .briques .modeles-b .bt {gap:4px; padding:7px; overflow-wrap:anywhere; min-width:0 }
-.briques .modeles-b .sans-modele-b { background:var(--fond) }
-.briques .sans-modele-b svg {width:32px;height:32px}
+.choix-b .sans-modele-b {font-size:14px;padding:6px 10px}
+@media(min-width:401px) and (min-height:640px) {
+  .choix-b .modeles-b canvas {max-height:88px}
+}
+@media(min-width:366px) {
+  .choix-b .modeles-b .bt:last-child {grid-column:2}
+}
+@media(max-height:500px) and (min-width:540px) {
+  .choix-b .niveaux-b {margin-top:5px}
+  .choix-b .taille-b {margin-top:4px}
+}
 @media (max-width:400px) {
   .choix-b .panneau-corps {padding:12px}
   .choix-b .modeles-b {gap:9px}
