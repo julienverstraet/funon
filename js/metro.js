@@ -2751,51 +2751,71 @@
       c.restore();
     }
 
-    // Derrière l'encadrement, les marches se resserrent et les rampes
-    // convergent. Toute la perspective est bornée par le mur du fond.
-    function acces(c, centre, bas, style, escalier, detail, lateral) {
+    // Un couloir en perspective dans l'ouverture. Le point de fuite glisse
+    // vers la voie avec l'approche, sans déborder sur le carrelage.
+    function acces(c, centre, bas, style, escalier, detail, fuite, lateral) {
       c.save();
-      c.translate(centre, bas);
-      c.fillStyle = style.teinte;
-      c.fillRect(-1.91,-2.69,3.82,2.69);
-      c.fillStyle = '#24323f';
-      c.fillRect(-1.35,-2.24,2.7,2.24);
-      c.fillStyle = '#445667';
-      c.fillRect(-1.19,-2.12,2.38,2.12);
-      if (detail) {
-        c.fillStyle = '#253447';
-        c.fillRect(-.46,-1.47,.92,.89);
-        for (var s=-1;s<=1;s+=2) {
-          c.beginPath();
-          c.moveTo(s*1.19,-2.12); c.lineTo(s*.46,-1.47);
-          c.lineTo(s*.46,-.58); c.lineTo(s*1.19,0);
-          c.fillStyle = s>0 ? '#748391' : '#93a4ae'; c.fill();
-        }
-        c.fillStyle = '#fff0bd';
-        c.fillRect(-.71,-2.06,1.42,.09); c.fillRect(-.44,-1.77,.88,.06);
-        c.fillRect(-.25,-1.57,.5,.04);
-        var n = escalier ? 8 : 4;
-        for (var j=0;j<n;j++) {
-          var p = 1-Math.pow(1-j/n,1.6), w=1.19-p*.73;
-          var y = -(escalier ? 1.18 : .58)*p;
-          c.fillStyle = escalier ? '#26384a' : '#566979';
-          c.fillRect(-w,y-.06,w*2,.06);
-          c.fillStyle = escalier ? '#ced4d2' : '#99a8af';
-          c.fillRect(-w,y-.078,w*2,.026);
-        }
-        c.strokeStyle = '#e9c281'; c.lineWidth = .043;
-        for (var q=-1;q<=1;q+=2) {
-          c.beginPath(); c.moveTo(q*1.09,-.08); c.lineTo(q*1.09,-.84);
-          c.lineTo(q*.47,escalier ? -1.42 : -.96); c.stroke();
-        }
-        embleme(c,style,-1.63,-1.43,.22);
-        embleme(c,style,1.63,-1.43,.22);
+      c.translate(centre,bas);
+      function rect(couleur,x,y,w,h) {
+        c.fillStyle=couleur; c.fillRect(x,y,w,h);
       }
-      if (lateral) { c.restore(); return; }
-      c.fillStyle = '#105949'; c.fillRect(-1,-2.67,2,.42);
+      function pan(couleur,x,y,u,v,a,b,h,k) {
+        c.fillStyle=couleur; c.beginPath(); c.moveTo(x,y); c.lineTo(u,v);
+        c.lineTo(a,b); c.lineTo(h,k); c.closePath(); c.fill();
+      }
+      rect(style.teinte,-1.91,-2.69,3.82,2.69);
+      rect('#d5dad9',-1.49,-2.24,2.98,2.24);
+      rect('#182330',-1.43,-2.19,2.86,2.19);
+      rect('#35475a',-1.30,-2.08,2.60,2.08);
       if (detail) {
-        c.scale(.01,.01); c.fillStyle = '#f4fff8'; c.textAlign = 'center';
-        c.textBaseline = 'middle'; c.font = 'bold 29px sans-serif'; c.fillText('↑ SORTIE',0,-245);
+        c.save();
+        c.beginPath(); c.rect(-1.3,-2.08,2.6,2.08); c.clip();
+        var dx=fuite*.65, y=escalier?-1.31:-.65;
+        // Sol, plafond et baie vitrée sur le palier.
+        pan('#87959c',-1.3,0,1.3,0,dx+.46,y,dx-.46,y);
+        rect('#182631',dx-.47,-1.56,.94,1.56+y);
+        if (!escalier) {
+          rect('#7299aa',dx-.39,-1.48,.36,.78);
+          rect('#608497',dx+.03,-1.48,.36,.78);
+          rect('#ffdda3',dx-.39,-1.06,.78,.04);
+        } else rect('#ffe5b1',dx-.31,-1.50,.62,.09);
+        for (var j=0;j<3;j++) {
+          var p=j*.24+.08,w=.78*(1-p);
+          rect('#fff0c1',p*fuite-w,-2.08+.91*p,w*2,.085*(1-p));
+        }
+        // Les contremarches se rejoignent et se resserrent au fond.
+        var n=escalier?9:5;
+        for (j=0;j<n;j++) {
+          p=1-Math.pow(1-j/n,1.5);
+          var q=1-Math.pow(1-(j+1)/n,1.5);
+          w=1.30-.84*p;
+          if (escalier) rect(j%2?'#344559':'#29394c',dx*p-w,y*q,w*2,y*(p-q)+.01);
+          rect(escalier?'#deded0':'#586873',dx*p-w,y*q,w*2,(escalier?.06:.025)*(1-.55*p));
+        }
+        for (var s=-1;s<=1;s+=2) {
+          var x=s*1.30, fin=dx+s*.46;
+          pan(s>0?'#687a89':'#9aabb3',x,0,x,-2.08,fin,-1.56,fin,y);
+          pan('rgba(17,34,52,.38)',x,0,x,-.18,fin,y-.06,fin,y);
+          pan('#435667',x,-.66,x,-.77,fin,y-.26,fin,y-.21);
+          pan('#f5cc84',x,-.75,x,-.82,fin,y-.29,fin,y-.26);
+          rect('#253748',x-s*.11,-2.08,s*.11,2.08);
+        }
+        // Ombre du linteau et lumière sur le nez de la première marche.
+        rect('rgba(10,20,31,.38)',-1.30,-2.08,2.6,.12);
+        rect('#f3d9a8',-1.23,-.055,2.46,.055);
+        c.restore();
+        if (!lateral) {
+          embleme(c,style,-1.69,-1.43,.17);
+          embleme(c,style,1.69,-1.43,.17);
+        }
+      }
+      if (!lateral) {
+        rect('#122f32',-1.12,-2.68,2.24,.52);
+        rect('#086449',-1.07,-2.65,2.14,.42);
+        if (detail) {
+          c.scale(.01,.01); c.fillStyle='#f4fff8'; c.textAlign='center';
+          c.textBaseline='middle'; c.font='bold 30px sans-serif'; c.fillText('↑ SORTIE',0,-244);
+        }
       }
       c.restore();
     }
@@ -2905,7 +2925,8 @@
         c.fillRect(bord, bas - 0.32, s * (PQ - 0.21), 0.32);
         c.fillStyle = ligne.couleur;
         c.fillRect(bord, OEIL - 3.19, s * (PQ - 0.21), 0.17);
-        acces(c,centre,bas,aVue.style,s>0,e>6);
+        var fuite = -s*Math.min(.94, (RX+PQ/2)*2.1/d);
+        acces(c,centre,bas,aVue.style,s>0,e>6,fuite,false);
       }
       // Le cartouche frontal reste lisible sur une vitre étroite.
       if (e > 4) {
@@ -3150,8 +3171,9 @@
       var retour = l.stations[iDepart < iDestination ? 0 : l.stations.length-1];
       var but = s > 0 ? arrets[arrets.length-1].nom : retour;
       surQuai(c,X,d);
+      c.translate(0,-11);
       c.fillStyle = '#283643';
-      c.fillRect(-97,-272,5,39); c.fillRect(92,-272,5,39);
+      c.fillRect(-97,-261,5,28); c.fillRect(92,-261,5,28);
       c.fillRect(-146,-244,294,82);
       c.fillStyle = '#839297'; c.fillRect(-145,-247,290,79);
       c.fillStyle = '#101f2c'; c.fillRect(-142,-244,284,73);
@@ -3263,31 +3285,91 @@
       c.restore();
     }
 
-    // Silhouettes fixes, derrière la bande de sécurité, sans animation
-    // supplémentaire. Le nombre ne dépend ni de la vitesse ni du temps.
-    function voyageur(c, X, s, d, n) {
-      var forme = n%3;
-      ombreAuSol(c,X-s*.24,X+s*.24,d,d+.18,s);
-      surQuai(c,X,d);
-      c.scale(s*(forme===1 ? -1 : 1),.94+forme*.055);
-      c.fillStyle='#1f2c3b';
-      c.fillRect(-16,-82,12,80); c.fillRect(5,-82,12,80);
-      c.fillRect(-21,-6,17,6); c.fillRect(2,-6,17,6);
-      c.fillStyle=['#a75845','#415d79','#88603e','#387060','#745275'][n%5];
-      c.beginPath(); c.moveTo(-23,-72); c.lineTo(-20,-131);
-      c.quadraticCurveTo(-20,-150,0,-149); c.quadraticCurveTo(22,-149,22,-130);
-      c.lineTo(26,-72); c.closePath(); c.fill();
-      c.fillStyle=['#bd8260','#885840','#d5a176'][forme];
-      c.beginPath(); c.arc(0,-158,13,0,Math.PI*2); c.fill();
-      c.fillStyle='#2d2930';
-      c.beginPath(); c.arc(1,-161,14,Math.PI*.05,Math.PI*1.12,true); c.fill();
-      c.fillRect(4,-164,10,16);
-      c.fillStyle='rgba(12,21,32,.32)'; c.fillRect(8,-132,8,50);
-      if (forme !== 2) {
-        c.fillStyle=forme ? '#b79861' : '#273748';
-        c.fillRect(15,-118,17,41); c.fillRect(10,-127,5,21);
+    // Cinq poses de profil, chacune en trois tenues. Un seul dessin à
+    // la première apparition, aucune texture si les voyageurs sont masqués.
+    var portraits = [];
+    function portrait(pose, tenue) {
+      var i = pose*3+tenue;
+      if (portraits[i]) return portraits[i];
+      var t = document.createElement('canvas');
+      t.width=96; t.height=184;
+      var g=t.getContext('2d'), assis=pose===0, parle=pose===1, lit=pose===4;
+      var peau=['#d99b74','#985f46','#efbe93'][tenue];
+      var cheveux=['#422f2b','#241f29','#855138'][tenue];
+      var veste=['#ad5140','#33776e','#c38a36','#44668c','#815471'][i%5];
+      var clair=['#eb8b68','#63aea5','#f1bc64','#799bc0','#bd8cab'][i%5];
+      var sac='#283748', ombre='rgba(12,21,35,.30)';
+      function forme(couleur, chemin) {
+        g.fillStyle=couleur; g.fill(new Path2D(chemin));
       }
+      function trait(couleur, ep, chemin) {
+        g.strokeStyle=couleur; g.lineWidth=ep; g.stroke(new Path2D(chemin));
+      }
+      g.translate(36,183);
+      g.lineJoin=g.lineCap='round';
+      // Chaussures et pantalon, jambe éloignée plus sombre.
+      trait('#1b2635',15,assis?'M-3 -50 L27 -49 22 -7':'M-7 -84 L-10 -52 -13 -7');
+      trait('#151f2c',8,assis?'M19 -5 L32 -4':'M-17 -5 L-3 -4');
+      trait('#334358',17,assis?'M-6 -54 L35 -49 42 -8':'M6 -84 L10 -49 12 -8');
+      trait('#47596d',4,assis?'M2 -59 L39 -53 46 -11':'M12 -74 L16 -47 18 -13');
+      g.translate(assis?42:12,0);
+      forme('#18212f','M-9 -12 L5 -12 Q9 -7 16 -7 Q21 -6 19 -1 H-9Z');
+      trait('#9ba8b5',2,'M-8 -2 H18');
+      g.translate(assis?-42:-12,assis?32:0);
+      if (assis) { g.translate(0,-85); g.rotate(.16); g.translate(0,85); }
+      // Le bras opposé, la veste et son revers.
+      if (parle || assis) {
+        trait(veste,12,'M7 -127 L18 -103 36 -106');
+        trait(peau,8,'M35 -106 L40 -108');
+      }
+      forme(veste,'M-21 -81 Q-16 -96 -19 -122 Q-22 -144 -4 -145 Q17 -147 16 -123 L19 -82 Q-1 -77 -21 -81Z');
+      forme(ombre,'M-21 -81 L-17 -130 Q-6 -124 -3 -101 L14 -81Z');
+      trait(clair,2,'M8 -140 Q18 -115 15 -85');
+      trait(peau,12,'M0 -139 L1 -151');
+      // Inclinaison du regard vers le téléphone, le panneau ou l’interlocuteur.
+      g.save(); g.translate(1,-158); g.rotate(assis?.39:lit?-.4:pose===2?-.08:.04);
+      forme(peau,'M-10 3 Q-15 -15 1 -15 Q12 -15 12 -5 L16 2 L12 3 Q12 14 6 13 L-2 10Z');
+      forme(cheveux,'M-7 11 Q-19 0 -12 -13 Q-5 -23 12 -16 L15 -10 Q10 -6 3 -8 L0 2 L-5 1Z');
+      if (tenue===1) forme(cheveux,'M-9 -8 C-27 -9 -21 -30 -8 -23 Q2 -19 -6 -10Z');
+      if (tenue===2) forme(cheveux,'M-13 -6 Q-15 13 -20 22 Q-12 26 0 20 L-4 -5Z');
+      trait(peau,5,'M-3 1 V3');
+      trait('#291f25',2,'M9 -2 h1');
+      if (lit || pose===2) trait(sac,1.6,'M-1 -3 H13 L12 1 H7 V-2');
+      g.restore();
+      trait(clair,7,'M-12 -144 Q0 -139 11 -142');
+      if (lit || pose===3) {
+        forme(sac,'M-18 -132 Q-34 -133 -33 -109 L-32 -88 Q-25 -85 -14 -89 L-12 -123Z');
+        trait('#56697d',3,'M-29 -107 H-19 M-16 -132 Q5 -148 3 -110');
+        trait('#d7a563',3,'M-30 -103 H-28');
+      }
+      var bras=assis?'M-6 -130 L3 -102 28 -112':parle?'M-6 -130 L4 -103 30 -118':
+        pose===2?'M-6 -130 L-11 -105 14 -100':'M-6 -130 L-9 -109 7 -90';
+      if (assis) {
+        forme('#172431','M30 -106 L37 -130 L48 -129 L40 -105Z');
+        forme('#add9df','M33 -111 L38 -128 L45 -127 L39 -110Z');
+      }
+      trait(peau,8,assis?'M27 -112 L34 -114':parle?'M29 -118 L39 -120':pose===2?'M12 -100 L20 -101':'M7 -90 L12 -87');
+      if (parle) trait(peau,4,'M33 -119 L35 -125');
+      trait(ombre,16,bras);
+      trait(veste,13,bras);
+      trait(clair,3,'M-10 -131 L-11 -119');
+      portraits[i]=t;
+      return t;
+    }
+
+    function voyageur(c,X,s,d,pose,tenue,retourne) {
+      var e=f/d, u=px(X,d);
+      if (u+e*.65<0 || u-e*.65>L) return;
+      var sens=pose===1 || retourne ? s : -s;
+      if (d>33) { c.save(); c.globalAlpha*=(37-d)/4; }
+      // Ombre de contact intégrée au sol, les pieds restent derrière la bande.
+      var pied=X+(pose===0?sens*.32:0);
+      ombreAuSol(c,pied-s*.17,pied+s*.17,d,d+.08,s);
+      surQuai(c,X,d);
+      c.scale(sens,pose===0?1:1+(tenue-1)*.045);
+      c.drawImage(portrait(pose,tenue),-36,-183);
       c.restore();
+      if (d>33) c.restore();
     }
 
     // Tri une fois par arrêt et par quai. La dernière travée dégage
@@ -3370,7 +3452,7 @@
       var pas = s > 0 ? 26 : 36;
       for (var z=14.4; z > -80; z-=pas) ajouter('nom',z);
       for (z=-70; z<0; z+=26) {
-        ajouter('banc',z);
+        ajouter((z===-44 ? s<0 : s>0) ? 'bancOccupe' : 'banc',z);
         ajouter('bac',z+2.35);
       }
       ajouter('affiche',s>0 ? -56 : -45);
@@ -3378,12 +3460,27 @@
       ajouter('affiche',s>0 ? 8.6 : 9.2);
       ajouter('sortie',-31.7);
       [-76,-50,-25,0,12.4].forEach(function (z) { ajouter('pilier',z); });
-      [-60,-17,20.5].forEach(function (z) { ajouter('afficheur',z); });
-      ajouter('horloge',s>0 ? -27 : 10.1);
-      ajouter('horloge',-64);
+      [-60,-17,s>0?9.2:12.3].forEach(function (z) { ajouter('afficheur',z); });
+      ajouter('horloge',s>0 ? -27 : -5.6);
+      ajouter('horloge',-56);
       ajouter('plan',-53); ajouter('tickets',-29);
       ajouter(s>0 ? 'tickets' : 'plan',4.3);
-      [-66,-39,-9,13.4].forEach(function (z) { ajouter('voyageur',z); });
+      // Les scènes sont fixées à la station, dans le même tri que le mobilier.
+      // Le dernier banc reste visible au départ, à l'écart du repère d'arrêt.
+      if (s>0) ajouter('bancOccupe',10.4);
+      var variante = a.style.variante+a.index+(s>0?0:1);
+      if (s>0) {
+        ajouter('duo',-39);
+        ajouter('attente',-65);
+        ajouter('panneau',-21);
+        ajouter('panneauProche',13.1);
+      } else {
+        ajouter('duo',-72);
+        ajouter('panneau',-63);
+        ajouter('attente',-37);
+        ajouter('duo',15.8);
+      }
+      ajouter('attente',-8-variante%3);
       // La plaque peut dépasser le centre du pilier en profondeur.
       // Peindre toute la paroi avant les objets qui se trouvent devant.
       function mural(o) {
@@ -3491,9 +3588,16 @@
           continue;
         }
         if (distance > 60) continue;
-        var zone = bord + s*(s>0 ? 1.55 : 1.95);
+        var zone = bord + s*(s<0 ? 1.95 : mb.z>a.pos ? 2.55 : 1.55);
+        var tenue=(style.variante+a.index+im+(s>0?0:1))%3;
         switch (mb.type) {
-          case 'banc': dessinerBanc(c,distance); break;
+          case 'bancOccupe':
+          case 'banc':
+            dessinerBanc(c,distance);
+            if (publicVisible && mb.type==='bancOccupe' && distance+1 < 37) {
+              voyageur(c,Xmur-s*.77,s,distance+1,0,tenue);
+            }
+            break;
           case 'sortie': dessinerSortie(c,Xmur,s,distance); break;
           case 'affiche':
             if (distance<38) {
@@ -3505,9 +3609,17 @@
           case 'pilier': pilier(c,bord+s*3.35,s,distance,style); break;
           case 'afficheur': afficheur(c,a,s,zone,distance); break;
           case 'horloge': if (distance < 34) horloge(c,bord+s*1.2,distance); break;
-          case 'voyageur':
-            if (publicVisible && distance < 37) {
-              voyageur(c,bord+s*(2.45+(im%3)*.18),s,distance,style.variante+im+(s>0?1:0));
+          case 'duo':
+          case 'attente':
+          case 'panneauProche':
+          case 'panneau':
+            if (!publicVisible || distance>=37) break;
+            if (mb.type==='duo') {
+              voyageur(c,bord+s*1.39,s,distance,1,tenue);
+              voyageur(c,bord+s*2.52,s,distance,2,(tenue+1)%3);
+            } else {
+              var lit=mb.type!=='attente', proche=mb.type==='panneauProche';
+              voyageur(c,bord+s*(proche?1.06:lit?2.45:1.13),s,distance,lit?4:3,tenue,proche);
             }
             break;
           default:
@@ -3546,17 +3658,29 @@
       var pres=d-1.42, loin=d+1.42;
       var a=px(Xmur,pres), b=px(Xmur,loin);
       if (s>0 ? b>L && a>L : b<0 && a<0) return;
-      // Réutiliser la perspective des couloirs du fond sur le mur latéral.
-      var e=f/d;
-      if (Math.abs(b-a)>1) {
+      // Le renfoncement est découpé par les quatre coins de la baie.
+      // L'épaisseur réelle de la corniche et des jambages donne la parallaxe.
+      var largeur=Math.abs(b-a), e=f/d;
+      var avant=Xmur-s*.17, haut=HQT-.08;
+      if (largeur>1) {
         c.save();
-        c.transform((b-a)/3.82,(py(HQ,loin)-py(HQ,pres))/3.82,0,e,
-          (a+b)/2,(py(HQ,pres)+py(HQ,loin))/2);
-        acces(c,0,0,aVue.style,s>0,Math.abs(b-a)>13,true);
+        face(c,[[Xmur,HQ,pres],[Xmur,haut,pres],[Xmur,haut,loin],[Xmur,HQ,loin]],'#253443');
+        c.clip();
+        c.translate((a+b)/2,cy);
+        c.scale((b-a)/3.82,e);
+        acces(c,0,1,aVue.style,s>0,largeur>9,-Math.min(1.7,d*.12),true);
         c.restore();
       }
-      face(c,[[Xmur,HQ,pres],[Xmur-s*.65,HQ,pres+.08],
-        [Xmur-s*.65,HQ,loin-.08],[Xmur,HQ,loin]],'rgba(32,50,66,.23)');
+      face(c,[[Xmur,HQ,pres],[Xmur-s*.85,HQ,pres+.08],
+        [Xmur-s*.85,HQ,loin-.08],[Xmur,HQ,loin]],'rgba(32,50,66,.23)');
+      if (largeur>6) {
+        face(c,[[avant,HQ,loin],[Xmur,HQ,loin],[Xmur,haut,loin],[avant,haut,loin]],'#192937');
+        face(c,[[avant,haut-.28,pres],[Xmur,haut-.28,pres],
+          [Xmur,haut-.28,loin],[avant,haut-.28,loin]],'#243546');
+        quadFlanc(c,avant,haut-.28,haut,pres,loin,'#728490');
+        quadFlanc(c,avant,haut-.28,haut-.21,pres,loin,'#ffe9b3');
+        face(c,[[avant,HQ,pres],[Xmur,HQ,pres],[Xmur,haut,pres],[avant,haut,pres]],'#9eafb8');
+      }
       panneauSortie(c,Xmur-s*.92,HQT-.32,d-1.32,s,1.8);
     }
 

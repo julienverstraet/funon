@@ -553,7 +553,14 @@
     setTimeout(avertisseur, 4600);
   }
 
+  function brique() {
+    if (!actif() || !reveiller()) return;
+    placeLibre();
+    note('sine', 540, 255, .075, .095);
+  }
+
   global.Son = {
+    brique: brique,
     reveiller: reveiller,
     suspendre: suspendre,
     regler: regler,

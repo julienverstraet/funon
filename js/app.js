@@ -27,7 +27,7 @@
    partageaient un seul canevas piloté par app.js : ici, c'est le JEU
    qui construit ce dont il a besoin dans l'élément qu'on lui donne.
    Le métro a un pare-brise, un plan et un tableau de bord fait de vrais
-   boutons ; le jeu de briques n'aura ni l'un ni l'autre. Imposer une
+   boutons ; le jeu de briques a sa grille et sa palette. Imposer une
    forme unique coûterait plus cher que de donner une boîte vide.
 
    ---- Et ce qui ne change pas ----
@@ -41,8 +41,8 @@
   function $(id) { return document.getElementById(id); }
 
   /* L'ordre du sélecteur, et il ne change jamais : même geste à chaque
-     fois. Le jeu de briques viendra après le métro, pas avant. */
-  var ORDRE = ['metro'];
+     fois. Chaque jeu garde sa place. */
+  var ORDRE = ['metro', 'briques'];
 
   var scene;
   var instance = null, cleCourante = '';
@@ -93,7 +93,7 @@
   }
 
   function lancerBoucle() {
-    if (animation || enPause) return;
+    if (animation || enPause || (instance && instance.statique)) return;
     dernierTemps = performance.now();
     animation = requestAnimationFrame(image);
   }
@@ -137,7 +137,10 @@
       instance.arreter();
       if (instance.detruire) instance.detruire();
     }
+    arreterBoucle();
     cleCourante = cle;
+    document.body.dataset.jeu = cle;
+    document.querySelectorAll('[data-conduite]').forEach(function (e) { e.hidden = cle !== 'metro'; });
     instance = Jeux[cle].creer(scene);
 
     /* Les réglages propres à ce jeu-là, et eux seuls. Un jeu déclare ce
@@ -153,6 +156,7 @@
     }
 
     Memoire.ecrire('dernier', cle);
+    lancerBoucle();
     ajuster();
   }
 
@@ -242,8 +246,8 @@
     var bandeau = $('bandeau-memoire');
     if (etat === 'ok') { bandeau.hidden = true; return; }
     $('bandeau-texte').textContent = (etat === 'pleine')
-      ? 'La mémoire de cet appareil est pleine : votre réseau n’a pas pu être enregistré. Le jeu continue, mais il oubliera en fermant.'
-      : 'Cet appareil n’autorise pas l’enregistrement : le jeu marche, mais il oubliera votre réseau en fermant.';
+      ? 'La mémoire de cet appareil est pleine : la dernière modification n’a pas pu être enregistrée. Le jeu continue, mais il oubliera en fermant.'
+      : 'Cet appareil n’autorise pas l’enregistrement : le jeu marche, mais les changements seront perdus en fermant.';
     bandeau.hidden = false;
     ajuster();
   }
@@ -268,8 +272,9 @@
 
     construireSelecteur();
 
-    /* À la toute première visite, on arrive dans le métro. */
-    choisir(Memoire.lire('dernier', ORDRE[0]), true);
+    /* Un lien direct peut ouvrir un jeu. Sinon, retrouver le dernier utilisé. */
+    const demandeJeu = new URLSearchParams(global.location.search).get('jeu');
+    choisir(ORDRE.includes(demandeJeu) ? demandeJeu : Memoire.lire('dernier', ORDRE[0]), true);
 
     /* ResizeObserver plutôt que l'événement resize : il voit aussi le
        passage en plein écran, la rotation et l'apparition des barres
@@ -342,7 +347,7 @@
          au premier contact, les voix du système ne sont pas toujours
          arrivées, et attendre qu'elles le soient ferait manquer le seul
          geste qu'iOS accepte. */
-      if (Reglages.courant().annonces === 'voix') Voix.amorcer();
+      if (cleCourante === 'metro' && Reglages.courant().annonces === 'voix') Voix.amorcer();
     }, { once: false, passive: true });
 
     $('bandeau-fermer').addEventListener('click', masquerBandeau);

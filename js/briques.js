@@ -1,0 +1,455 @@
+/* Briques — une taille par terrain. Le canevas ne se redessine qu'à la demande. */
+(function (global) {
+  'use strict';
+  const formats = [['Grandes',10,7],['Moyennes',14,10],['Petites',18,13]];
+  const palette = [
+    ['Rouge','#ec504b'],['Orange','#fa923a'],['Jaune','#ffd44a'],['Vert clair','#a2d949'],
+    ['Vert','#30af6c'],['Turquoise','#32cabb'],['Bleu','#368aeb'],['Violet','#9869df'],
+    ['Rose','#f47fa5'],['Marron','#a56a45'],['Blanc','#fffaf0'],['Anthracite','#465164']
+  ];
+  // Les lettres indiquent la couleur suggérée, le point une case libre.
+  const teintes='ROJVGTBLPMAN';
+  // Largeurs paires pour une marge identique à gauche et à droite.
+  // Les sauvegardes référencent l'indice du modèle. Ajouter les nouveaux
+  // dessins à la fin, indépendamment de leur ordre dans la galerie.
+  const modeles = [
+    ['Sans modèle',[]],
+    ['Cœur',['.RR..RR.','RRRRRRRR','RRRRRRRR','RRRRRRRR','.RRRRRR.','..RRRR..','...RR...']],
+    ['Voilier',['....RR....','...AMMJ...','..AAMMJJ..','.AAAMMJJJ.','....MM....','BBBBBBBBBB','.TTTTTTTT.']],
+    ['Fusée',['...RR...','..RAAR..','..ABBA..','..AAAA..','RRAAAARR','RRNNNNRR','..OJJO..']],
+    ['Sapin',['...JJ...','..VVVV..','.VVVVVV.','..GGGG..','.GGGGGG.','GGGGGGGG','...MM...']],
+    ['Papillon',['PP....PP','PLP..PLP','PLLNNLLP','PLLNNLLP','.TTNNTT.','BBBNNBBB','BB....BB']],
+    ['Petit train',['......RRRR','.NN...RAAR','.OOJJJRRRR','ROOJJJRRRR','NNNNNNNNNN','.NN....NN.','.NN....NN.']],
+    ['Maison',['...RR...','..RRRR..','.RRRRRR.','RRRRRRRR','.BJJJJB.','.JJMMJJ.','.JJMMJJ.']],
+    ['Mur',['BBBB','BBBB','BBBB']],
+    ['Croix',['..TT..','..TT..','TTTTTT','..TT..','..TT..']],
+    ['Losange',['..LL..','.LLLL.','LLLLLL','.LLLL.','..LL..']],
+    ['Pont',['.OOOOOO.','OOOOOOOO','OO....OO','OO....OO','OO....OO']],
+    ['Couronne',['J..JJ..J','JJ.JJ.JJ','JJJJJJJJ']],
+    ['Château',['B.B....B.B','BBB....BBB','BAB.BB.BAB','BBBBBBBBBB','TBTBBBBTBT','TTTTNNTTTT','TTTNNNNTTT']],
+    ['Robot',['....JJ....','..BBBBBB..','..BAAAAB..','..BNBBNB..','TTTTTTTTTT','T.BBJJBB.T','..NN..NN..']],
+    ['Hibou',['M......M','MMOOOOMM','MAAMMAAM','MANMMNAM','MMMJJMMM','.MOOOOM.','.JJ..JJ.']]
+  ];
+  const niveaux = [
+    ['Simple',[8,9,10,12,11]],
+    ['Moyen',[4,3,7,1,2]],
+    ['Détaillé',[14,5,15,6,13]]
+  ];
+  const formes={
+    ajouter:'M12 5v14M5 12h14', galerie:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    avant:'M9 5 3 11l6 6 M3 11h11a6 6 0 0 1 6 6v2', apres:'M15 5l6 6-6 6 M21 11H10a6 6 0 0 0-6 6v2',
+    retirer:'M3 14 14 3l7 7-10 10H9z M8 9l7 7 M10 20h11',
+    grille:'M4 4h16v16H4z M4 12h16 M12 4v16', image:'M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M16 8h.1',
+    fleche:'M6 9l6 6 6-6', fermer:'M6 6l12 12M6 18 18 6',
+    telecharger:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
+    aide:'M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 2.2M12 18v.1 M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0',
+    effacer:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'
+  };
+  function icone(nom){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+formes[nom]+'"/></svg>';
+  }
+  function bouton(id,nom,picto,texte=true){
+    return '<button type="button" class="bt" data-action="'+id+'" aria-label="'+nom+'" title="'+nom+'">'+icone(picto)+(texte?'<span>'+nom+'</span>':'')+'</button>';
+  }
+  function rect(c,x,y,w,h,r,couleur){
+    c.fillStyle=couleur; c.beginPath();
+    if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);
+    c.fill();
+  }
+  function rond(c,x,y,rx,ry,couleur){
+    c.fillStyle=couleur;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();
+  }
+  function brique(c,x,y,t,couleur){
+    c.save();c.translate(x,y);c.scale(t/100,t/100);
+    rect(c,2,7,98,96,7,'#10294135');
+    rect(c,1,1,98,99,6,couleur);
+    rect(c,1,1,98,99,6,'#08183345');
+    rect(c,1,0,98,92,6,couleur);
+    rect(c,1,-2,98,22,6,'#ffffff51');
+    rect(c,2,16,96,77,5,couleur);
+    rect(c,4,16,92,3,1.5,'#ffffff73');
+    rect(c,3,20,3,69,1.5,'#ffffff38');
+    rect(c,94,20,3,68,1.5,'#16223b19');
+    rect(c,6,89,87,3,1.5,'#16223b15');
+    for(let i of [25,75]){
+      rond(c,i,6,15,6,'#23334237');
+      rect(c,i-14,-6,28,12,3,couleur);
+      rect(c,i-14,-6,28,12,3,'#03255026');
+      rond(c,i,-6,14,5.5,couleur);rond(c,i,-6,14,5.5,'#ffffff66');
+    }
+    c.restore();
+  }
+  function vignette(c,w,h){
+    const t=w*.36;
+    brique(c,w*.14,h*.5,t,'#f8c440'); brique(c,w*.5,h*.5,t,'#3fbca7');brique(c,w*.32,h*.14,t,'#ec504b');
+  }
+  function dessin(modele,w,h){
+    let grille=Array(w*h).fill(0);
+    const motif=modeles[modele][1].slice();
+    if(motif.length && (h-motif.length)%2){
+      const milieu=Math.floor(motif.length/2);
+      motif.splice(milieu,0,motif[milieu]);
+    }
+    motif.forEach((ligne,y)=>[...ligne].forEach((lettre,x)=>{
+      const x0=Math.floor((w-ligne.length)/2),y0=Math.floor((h-motif.length)/2);
+      grille[(y+y0)*w+x+x0]=teintes.indexOf(lettre)+1;
+    }));
+    return grille;
+  }
+  function nouveau(f,nom,exemple=false){
+    const [,w,h]=formats[f], cases=Array(w*h).fill(0);
+    if(exemple){
+      const jardin=['..............','.....R........','....RRR.N.....','...RRRRRR.....','..RRRRRRRR.VV.',
+        '...AAAAAA.VGGV','...JBJJBJ.GGGG','...AAMMAA..GG.','.P.JJMMJJ.P.M.','VGVJJMMJJVGVM.'];
+      jardin.forEach((l,y)=>[...l].forEach((a,x)=>cases[y*w+x]=teintes.indexOf(a)+1));
+    }
+    return {f,nom,cases,modele:0};
+  }
+  function valide(d){
+    if(!d||!Number.isInteger(d.f)||!formats[d.f]||typeof d.nom!=='string'||!Number.isInteger(d.modele)||!modeles[d.modele])return false;
+    const [,w,h]=formats[d.f];
+    return Array.isArray(d.cases)&&d.cases.length===w*h&&d.cases.every(v=>Number.isInteger(v)&&v>=0&&v<=palette.length);
+  }
+  function decor(c,W,H,sol,t){
+    const ciel=c.createLinearGradient(0,0,0,sol);
+    ciel.addColorStop(0,'#a4d6f1');ciel.addColorStop(.83,'#e1f4ef');ciel.addColorStop(1,'#ffefd2');
+    rect(c,0,0,W,H,0,ciel);
+    const a=Math.min(W/17,H/11);
+    rond(c,W*.84,H*.15,a*.94,a*.94,'#fff6ca55');
+    rond(c,W*.84,H*.15,a*.72,a*.72,'#ffecaa');
+    function nuage(x,y,k){
+      c.save();c.translate(x,y);c.scale(k,k);
+      rect(c,-1.55,-.37,3.1,.61,.3,'#f5fcfc');
+      rond(c,-.45,-.4,.61,.6,'#f5fcfc');rond(c,.38,-.27,.45,.45,'#f5fcfc');c.restore();
+    }
+    nuage(W*.135,H*.21,a*.81);nuage(W*.69,H*.31,a*.53);nuage(W*.95,H*.26,a*.44);
+    // Plans fixes, sans défilement ni animation.
+    function coteau(x,y,w,h,color){rond(c,x*W,sol+y*a,w*W,h*a,color);}
+    coteau(.14,1.4,.42,4.2,'#a1d2c7');coteau(.89,1.1,.43,3.5,'#acd8cd');
+    coteau(.45,1.6,.6,3.3,'#a6d9ac');
+    for (const [x,v] of [[.02,1.7],[.08,1.2],[.93,1.4],[.978,2]]){
+      const y=sol-a*.42;
+      rect(c,W*x-a*.06,y-v*a,a*.12,v*a,1,'#659b85');
+      rond(c,W*x,y-v*a,a*v*.24,a*v*.51,'#76b79c');
+    }
+    coteau(.03,1.25,.48,2.4,'#86c798');coteau(.93,1.4,.51,2.32,'#92cea0');
+    rect(c,0,sol,W,H-sol,0,'#478a70');
+    rect(c,0,sol,W,Math.max(3,t*.13),0,'#b3da73');
+    rect(c,0,sol+t*.13,W,Math.max(2,t*.06),0,'#73b166');
+  }
+  function peinture(canvas,d,options={}){
+    const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+    const [,w,h]=formats[d.f], t=Math.min(W/(w+.65),H/(h+1.05)), ox=(W-w*t)/2,oy=(H-h*t)/2+t*.05;
+    const sol=oy+h*t, fond=d.modele?dessin(d.modele,w,h):null;
+    c.clearRect(0,0,W,H);
+    if(!options.mini){
+      if(options.uni)rect(c,0,0,W,H,0,options.sombre?'#35485d':'#d9e7ed');
+      else decor(c,W,H,sol,t);
+    }
+    if(options.grille){
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        rond(c,ox+(x+.5)*t,oy+(y+.5)*t,t*.044,t*.044,options.uni&&options.sombre?'#bfdaec70':'#2349585c');
+      }
+    }
+    for(let i=0;i<d.cases.length;i++){
+      const x=ox+(i%w)*t,y=oy+Math.floor(i/w)*t;
+      if(d.cases[i])brique(c,x,y,t,palette[d.cases[i]-1][1]);
+      else if(fond&&fond[i]&&!options.propre){
+        rect(c,x+t*.04,y+t*.04,t*.92,t*.92,t*.05,'#ffffff6b');
+        rect(c,x+t*.04,y+t*.04,t*.92,t*.92,t*.05,palette[fond[i]-1][1]+'55');
+        c.strokeStyle=options.uni&&options.sombre?'#d8eefaaf':'#25536596';c.lineWidth=t*.035;c.setLineDash([t*.11,t*.085]);
+        c.strokeRect(x+t*.04,y+t*.04,t*.92,t*.92);c.setLineDash([]);
+      }
+    }
+    if(options.index>=0){
+      const i=options.index,x=ox+(i%w)*t,y=oy+Math.floor(i/w)*t;
+      c.strokeStyle='white';c.lineWidth=t*.12;c.strokeRect(x+t*.05,y+t*.05,t*.9,t*.9);
+      c.strokeStyle='#122f45';c.lineWidth=t*.055;c.strokeRect(x+t*.05,y+t*.05,t*.9,t*.9);
+    }
+    return {ox,oy,t,w,h};
+  }
+  function creer(hote){
+    const sauve=Memoire.lireObjet('briques-v1');
+    const donnees=sauve&&Array.isArray(sauve.terrains)&&sauve.terrains.length<=12&&sauve.terrains.every(valide)&&Number.isInteger(sauve.actif)&&sauve.terrains[sauve.actif]?
+      sauve:{terrains:[nouveau(1,'Le jardin',true)],actif:0,grille:true};
+    if(typeof donnees.uni!=='boolean')donnees.uni=true;
+    const liste=donnees.terrains;
+    let d=liste[donnees.actif],couleur=1,outil='poser',source=-1,curseur=-1,repere,doigt=null;
+    const historiques=new Map();
+    function historique(){
+      if(!historiques.has(d))historiques.set(d,{avant:[],apres:[]});
+      return historiques.get(d);
+    }
+    formes.bouger='M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3';
+    hote.innerHTML=`
+      <div class="briques">
+        <div class="atelier">
+          <div class="barre-b">
+            ${bouton('galerie','Mes constructions','galerie')}
+            ${bouton('nouveau','Nouveau','ajouter')}
+            <span class="espace-b"></span>
+            ${bouton('annuler','Annuler','avant',false)}
+            ${bouton('refaire','Rétablir','apres',false)}
+            ${bouton('exporter','Enregistrer une image','telecharger',false)}
+            ${bouton('aide','Aide','aide',false)}
+          </div>
+          <div class="paysage">
+            <canvas tabindex="0" role="application" aria-label="Construction" aria-describedby="instruction-b"></canvas>
+          </div>
+          <div class="info-b"><strong></strong><span role="status" id="instruction-b"></span></div>
+        </div>
+        <aside class="boite-b" aria-label="Outils de construction">
+          <div class="titre-b"><strong>Couleur</strong><span></span></div>
+          <div class="couleurs-b" role="group" aria-label="Couleur"></div>
+          <div class="outils-b">
+            ${bouton('deplacer','Déplacer','bouger')}
+            ${bouton('retirer','Retirer','retirer')}
+          </div>
+          <div class="guides-b">
+            ${bouton('modele','Modèles','image')}
+            ${bouton('grille','Repères','grille')}
+          </div>
+        </aside>
+        <dialog class="panneau choix-b" aria-labelledby="titre-b"><div class="panneau-corps"></div>
+          <div class="panneau-pied"><button type="button" class="btn pousse" data-action="fermer">Fermer</button></div>
+        </dialog>
+      </div>`;
+    const $=q=>hote.querySelector(q),btn=id=>$('[data-action="'+id+'"]');
+    const zone=$('.briques'),toile=$('canvas'),dialogue=$('dialog'),corps=$('.panneau-corps');
+    const message=$('#instruction-b'),couleurs=$('.couleurs-b');
+    palette.forEach(([nom,hex],k)=>{
+      const b=document.createElement('button');
+      b.type='button'; b.title=nom;b.setAttribute('aria-label',nom);
+      b.style.setProperty('--teinte',hex);
+      b.style.setProperty('--coche',[2,3,5,8,10].includes(k)?'#142438':'white');
+      b.onclick=()=>{couleur=k+1;outil='poser';source=-1;maj();};
+      couleurs.append(b);
+    });
+    function sauver(){Memoire.ecrireObjet('briques-v1',donnees);}
+    const paysage=document.getElementById('avec-paysage');
+    paysage.checked=!donnees.uni;
+    paysage.onchange=()=>{donnees.uni=!paysage.checked;sauver();dessiner();};
+    function dessiner(){
+      repere=peinture(toile,d,{grille:donnees.grille,uni:donnees.uni,sombre:Reglages.themeActuel()!=='clair',index:source>=0?source:curseur});
+    }
+    function mesurer(){
+      const r=toile.getBoundingClientRect();
+      if(r.width<1||r.height<1)return;
+      toile.width=Math.round(r.width*App.ratio());toile.height=Math.round(r.height*App.ratio());dessiner();
+    }
+    const theme=new MutationObserver(dessiner);
+    theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+    const observation=global.ResizeObserver&&new ResizeObserver(mesurer);
+    if(observation)observation.observe(toile);
+    function maj(texte){
+      const hist=historique(),[,w,h]=formats[d.f];
+      btn('annuler').disabled=!hist.avant.length;btn('refaire').disabled=!hist.apres.length;
+      btn('exporter').disabled=!d.cases.some(Boolean);
+      btn('grille').setAttribute('aria-pressed',String(!!donnees.grille));
+      btn('modele').setAttribute('aria-pressed',String(!!d.modele));
+      for(const id of ['deplacer','retirer'])btn(id).setAttribute('aria-pressed',String(outil===id));
+      [...couleurs.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(outil==='poser'&&couleur===k+1)));
+      $('.titre-b span').textContent=outil==='poser'?palette[couleur-1][0]:outil==='deplacer'?'Déplacer':'Retirer';
+      $('.info-b strong').textContent=d.modele?modeles[d.modele][0]:d.nom;
+      let info='Choisis une couleur et touche une case.';
+      if(d.modele){
+        const fond=dessin(d.modele,w,h),reste=fond.filter((v,i)=>v&&!d.cases[i]).length;
+        info=reste?'Suis le modèle avec les couleurs de ton choix.':'Modèle complété ! Tu peux continuer.';
+      }
+      if(outil==='retirer')info='Touche une brique à retirer.';
+      if(outil==='deplacer')info=source<0?'Choisis une brique à déplacer.':'Touche une case libre.';
+      message.textContent=texte||info;
+      toile.setAttribute('aria-label',d.nom+', '+w+' colonnes et '+h+' lignes. Flèches pour naviguer, espace pour construire.');
+      dessiner();
+    }
+    function modifier(cases){
+      if(cases.every((v,i)=>v===d.cases[i]))return;
+      const hist=historique();
+      hist.avant.push(d.cases);if(hist.avant.length>100)hist.avant.shift();hist.apres=[];
+      d.cases=cases;source=-1;sauver();Son.brique();maj();
+    }
+    function historiqueVers(de,vers){
+      const hist=historique();if(!hist[de].length)return;
+      hist[vers].push(d.cases);d.cases=hist[de].pop();source=-1;sauver();maj();
+    }
+    function jouer(i){
+      if(i<0||i>=d.cases.length)return;
+      const a=d.cases.slice();
+      if(outil==='deplacer'){
+        if(i===source){source=-1;maj();return;}
+        if(a[i]){source=i;maj();return;}
+        if(source<0)return;
+        a[i]=a[source];a[source]=0;
+      }else a[i]=outil==='retirer'?0:couleur;
+      modifier(a);
+    }
+    function caseAuPoint(e){
+      if(!repere)return -1;
+      const r=toile.getBoundingClientRect(),{ox,oy,t,w,h}=repere;
+      const x=Math.floor(((e.clientX-r.left)*toile.width/r.width-ox)/t);
+      const y=Math.floor(((e.clientY-r.top)*toile.height/r.height-oy)/t);
+      return x<0||y<0||x>=w||y>=h?-1:y*w+x;
+    }
+    toile.onpointerdown=e=>{
+      if(!e.isPrimary){doigt=null;return;}
+      if(e.button!==0)return;
+      curseur=-1;
+      doigt={id:e.pointerId,i:caseAuPoint(e)};
+      toile.setPointerCapture(e.pointerId);
+    };
+    toile.onpointercancel=()=>{doigt=null;};
+    toile.onpointerup=e=>{
+      if(!doigt||doigt.id!==e.pointerId)return;
+      const i=caseAuPoint(e),debut=doigt.i;doigt=null;
+      if(i<0||debut<0){if(donnees.grille)message.textContent='Touche un point ou une brique.';return;}
+      if(debut!==i&&outil!=='retirer'&&d.cases[debut]){
+        if(!d.cases[i]){
+          const a=d.cases.slice();a[i]=a[debut];a[debut]=0;modifier(a);
+        }
+      } else if(debut===i)jouer(i);
+    };
+    toile.onkeydown=e=>{
+      const [,w,h]=formats[d.f];
+      if(curseur<0)curseur=0;
+      switch(e.key){
+        case 'ArrowLeft':if(curseur%w)curseur--;break;
+        case 'ArrowRight':if(curseur%w<w-1)curseur++;break;
+        case 'ArrowUp':if(curseur>=w)curseur-=w;break;
+        case 'ArrowDown':if(curseur<w*(h-1))curseur+=w;break;
+        case ' ':case 'Enter':jouer(curseur);break;
+        case 'Delete':case 'Backspace':{const a=d.cases.slice();a[curseur]=0;modifier(a);break;}
+        case 'Escape':source=-1;maj();break;
+        default:return;
+      }
+      e.preventDefault();dessiner();
+      const v=d.cases[curseur];
+      message.textContent='Colonne '+(curseur%w+1)+', ligne '+(1+Math.floor(curseur/w))+' · '+(v?palette[v-1][0]:'libre');
+    };
+    toile.onblur=()=>{curseur=-1;dessiner();};
+    function ouvrir(titre,aide){
+      corps.textContent='';
+      const h=document.createElement('h2');h.id='titre-b';h.textContent=titre;corps.append(h);
+      const p=document.createElement('p');p.className='aide';p.textContent=aide;corps.append(p);
+      const choix=document.createElement('div');choix.className='cartes-b';corps.append(choix);
+      corps.scrollTop=0;return choix;
+    }
+    function carte(parent,nom,action,terrain,actif=false){
+      const b=document.createElement('button');b.type='button';b.className='bt';
+      if(terrain){
+        const mini=document.createElement('canvas');mini.width=240;mini.height=176;
+        mini.setAttribute('aria-hidden','true');peinture(mini,terrain,{mini:true});b.append(mini);
+      }
+      if(actif)b.setAttribute('aria-pressed','true');
+      const titre=document.createElement('span');titre.textContent=nom;b.append(titre);
+      b.onclick=action;parent.append(b);return b;
+    }
+    function selection(i){
+      donnees.actif=i;d=liste[i];source=curseur=-1;outil='poser';sauver();maj();dialogue.close();
+    }
+    function creerTerrain(){
+      const grille=ouvrir('Nouvelle construction','Choisis une taille pour toutes les briques. Ta construction actuelle reste dans « Mes constructions ».');
+      if(liste.length>=12){
+        grille.previousSibling.textContent='Tes 12 terrains sont occupés. Tu peux reprendre une construction ou libérer une place.';
+        carte(grille,'Mes constructions',galerie);return;
+      }
+      formats.forEach(([nom,w,h],f)=>{
+        const test=nouveau(f,nom);test.cases.fill(7);
+        const b=carte(grille,nom,()=>{
+          const t=nouveau(f,'Terrain '+(donnees.compteur||1));
+          donnees.compteur=(donnees.compteur||1)+1;liste.push(t);selection(liste.length-1);
+        },test);
+        const leg=document.createElement('small');leg.textContent=w+' × '+h+' cases';b.append(leg);
+      });
+    }
+    function galerie(){
+      const choix=ouvrir('Mes constructions','Tes constructions restent dans ce navigateur sur cet appareil.');
+      liste.forEach((terrain,i)=>carte(choix,terrain.nom,()=>selection(i),terrain,d===terrain));
+      if(liste.length<12)carte(choix,'+ Nouveau',creerTerrain);
+      const sup=carte(corps,'Supprimer « '+d.nom+' »',()=>{
+        const confirmation=ouvrir('Supprimer « '+d.nom+' » ?','Cette construction sera effacée de cet appareil.');
+        carte(confirmation,'Conserver',galerie);
+        carte(confirmation,'Supprimer',()=>{
+          historiques.delete(d);liste.splice(donnees.actif,1);
+          if(!liste.length)liste.push(nouveau(0,'Terrain libre'));
+          selection(0);
+        });
+      });
+      sup.classList.add('suppression-b');
+    }
+    let niveau=0;
+    function modelesFond(){
+      const choix=ouvrir('Modèles','Choisis un dessin. Tu peux utiliser les couleurs que tu veux.');
+      const [,w,h]=formats[d.f];
+      const onglets=document.createElement('div');
+      onglets.className='niveaux-b';
+      onglets.setAttribute('role','group');
+      onglets.setAttribute('aria-label','Difficulté du modèle');
+      corps.insertBefore(onglets,choix);
+      choix.classList.add('modeles-b');
+      function proposer(i){
+        const nom=modeles[i][0];
+        const t=nouveau(d.f,nom);t.cases=dessin(i,w,h);
+        const b=carte(choix,nom,()=>{
+          function appliquer(){
+            d.modele=i;source=-1;outil='poser';sauver();maj();dialogue.close();
+          }
+          if(!i||i===d.modele||!d.cases.some(Boolean)||liste.length>=12){appliquer();return;}
+          const ou=ouvrir(nom,'Où placer le modèle ?');
+          carte(ou,'Terrain vide',()=>{
+            const vide=nouveau(d.f,nom);
+            vide.modele=i;liste.push(vide);selection(liste.length-1);
+          },t);
+          carte(ou,'Ici',appliquer,d);
+          ou.firstElementChild.focus();
+        },i?t:null,d.modele===i);
+        if(i){
+          const taille=document.createElement('small');
+          taille.textContent=t.cases.filter(Boolean).length+' briques';
+          b.append(taille);
+        }else{
+          b.classList.add('sans-modele-b');
+          b.insertAdjacentHTML('afterbegin',icone('grille'));
+        }
+      }
+      function afficher(n){
+        niveau=n;
+        [...onglets.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===n)));
+        choix.textContent='';
+        niveaux[n][1].forEach(proposer);
+        proposer(0);
+      }
+      niveaux.forEach(([libelle,ids],n)=>{
+        if(ids.includes(d.modele))niveau=n;
+        const b=carte(onglets,libelle,()=>afficher(n));
+        b.setAttribute('aria-label',libelle);
+      });
+      afficher(niveau);
+    }
+    function exporter(){
+      const image=document.createElement('canvas');image.width=1440;image.height=1040;
+      peinture(image,d,{propre:true,uni:donnees.uni,sombre:Reglages.themeActuel()!=='clair'});
+      const a=document.createElement('a');a.download=d.nom+'.png';a.href=image.toDataURL();a.click();
+    }
+    const actions={
+      nouveau:creerTerrain,galerie,modele:modelesFond,exporter,fermer:()=>dialogue.close(),
+      grille:()=>{donnees.grille=!donnees.grille;sauver();maj();},
+      annuler:()=>historiqueVers('avant','apres'),refaire:()=>historiqueVers('apres','avant'),
+      aide:()=>{
+        ouvrir('Jouer à Briques','Tu peux construire ce que tu veux, sans limite de temps.');
+        for(const ligne of ['Choisis une couleur, puis touche une case pour poser ou recolorer une brique.','Pour déplacer une brique, fais-la glisser ou choisis Déplacer et touche deux cases.','Avec Retirer, touche une brique pour l’enlever. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Modèles ajoute un dessin en fond.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
+          const p=document.createElement('p');p.textContent=ligne;corps.append(p);
+        }
+      }
+    };
+    zone.onclick=e=>{
+      const b=e.target.closest('[data-action]');if(!b)return;
+      const id=b.dataset.action;
+      if(id==='deplacer'||id==='retirer'){outil=outil===id?'poser':id;source=-1;maj();return;}
+      actions[id]();
+      if(['nouveau','galerie','modele','aide'].includes(id))dialogue.showModal();
+    };
+    maj();
+    return {statique:true,mesurer,arreter(){doigt=null;},detruire(){theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
+  }
+  global.Jeux.briques={nom:'Briques',reglages:['briques'],description:'Construire avec des briques colorées',vignette,creer};
+})(window);

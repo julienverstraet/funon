@@ -265,7 +265,7 @@
 
   /* Les groupes propres à un jeu. La liste est tenue ici et non dans le
      jeu : c'est le panneau qui sait ce qu'il contient. */
-  var GROUPES_JEU = { station: 'groupe-station', rame: 'groupe-rame' };
+  var GROUPES_JEU = { briques: 'groupe-briques', station: 'groupe-station', rame: 'groupe-rame' };
 
   function groupesDuJeu(cles) {
     for (var k in GROUPES_JEU) {
@@ -290,7 +290,8 @@
       /* Si le son est éteint, l'essai ne doit pas le rallumer en
          douce : on n'a alors rien à faire entendre. */
       Son.reveiller();
-      Son.essai();
+      if (document.body.dataset.jeu === 'briques') Son.brique();
+      else Son.essai();
     });
 
     Voix.auChangement(function () { if (panneau.open) remplirVoix(); });

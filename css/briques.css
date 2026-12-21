@@ -1,0 +1,145 @@
+/* Le sélecteur partage l’en-tête quand il y a assez de largeur. */
+.jeux { padding:3px; gap:5px }
+.jeux .jeu {min-height:44px;padding:3px 14px 3px 6px}
+@media(min-width:740px){
+  .jeux {position:absolute;left:45%;transform:translateX(-50%);top:calc(var(--safe-haut) + 4px);border:0;padding:0;z-index:2;background:none}
+  .entete {min-height:calc(var(--safe-haut) + 54px)}
+}
+.briques, .briques * {box-sizing:border-box}
+.briques {
+  flex:1;min-width:0;min-height:0;
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(235px,22vw,318px);
+  gap:14px;padding:14px;color:var(--ui-texte);background:var(--fond);
+  font-size:15px;line-height:1.3;
+}
+.briques .bt,.couleurs-b button {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;min-width:44px;border:1px solid var(--ui-bouton-bord);
+  color:var(--ui-texte);background:var(--ui-bouton);font-size:14px;font-weight:650;
+  padding:6px 11px;border-radius:12px;cursor:pointer;line-height:1.22;
+  touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.briques .bt svg {flex:none;width:21px;height:21px}
+.briques .bt[aria-pressed=true],.briques .couleurs-b [aria-pressed=true] {
+  outline:2px solid var(--ui-choisi);outline-offset:1px;
+}
+.briques button:focus-visible,.briques canvas:focus-visible{outline:3px solid var(--ui-focus)!important;outline-offset:1px}
+.briques button:disabled{opacity:.42;cursor:default}
+@media (hover:hover) {
+  .briques button:enabled:hover {border-color:var(--ui-texte)}
+}
+.briques .bt[data-action=nouveau] {color:var(--ui-choisi);border-color:var(--ui-choisi);background:var(--plateau)}
+.atelier{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;gap:10px}
+.barre-b,.info-b,.titre-b,.outils-b,.guides-b {display:flex;align-items:center;gap:8px}
+.espace-b {flex:1}
+.barre-b .bt:not(:has(span)){padding:5px}
+.paysage{position:relative;min-width:0;min-height:0;border-radius:18px;overflow:hidden;background:#add7ed;box-shadow:0 2px 6px #0001}
+.paysage canvas {display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;outline-offset:-4px!important;touch-action:pinch-zoom}
+.briques .paysage canvas:focus-visible {outline-offset:-4px}
+.info-b {padding:0 5px;min-height:28px;gap:12px}
+.info-b strong {color:var(--ui-choisi);flex:none}
+.info-b span {font-size:14px;color:var(--ui-texte-fort)}
+.boite-b {background:var(--plateau);border:1px solid var(--ui-bord);border-radius:18px;display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,3vh,28px);padding:clamp(12px,1.3vw,20px);overflow:auto}
+.titre-b {justify-content:space-between;font-size:17px}
+.titre-b span{font-size:14px;color:var(--ui-texte-fort)}
+.couleurs-b {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.briques .couleurs-b button {min-width:0;height:clamp(46px,8vh,78px);border:1px solid #1623392b;background:var(--teinte);box-shadow:inset 0 3px #ffffff38,inset 0 -5px #0f24412b,0 2px 2px #101f3117}
+.couleurs-b [aria-pressed=true]::after{content:'';width:16px;height:8px;transform:translateY(-3px) rotate(-45deg);border-left:3px solid var(--coche);border-bottom:3px solid var(--coche)}
+.outils-b,.guides-b{gap:10px}
+.boite-b .bt {flex:1;font-size:14px;min-height:62px;padding:7px 4px;flex-direction:column}
+.guides-b {padding-top:16px;border-top:1px solid var(--ui-bord)}
+.choix-b .panneau-pied {margin:0;padding:8px 14px}
+.choix-b .cartes-b {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.cartes-b .bt {flex-direction:column;padding:8px;min-height:72px}
+.cartes-b canvas {width:100%;height:auto;max-height:120px;object-fit:contain;background:var(--fond);border-radius:7px}
+.cartes-b .bt small{font-weight:500;color:var(--ui-texte-fort)}
+.choix-b .suppression-b {background:transparent}
+@media (max-width:760px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+ .briques {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:9px;gap:7px}
+ .boite-b {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
+ .titre-b {display:none}
+ .couleurs-b {grid-column:1/-1;grid-template-columns:repeat(6,1fr);gap:8px}
+ .briques .couleurs-b button{height:clamp(44px,6.6vh,66px)}
+ .boite-b .bt {min-height:48px;font-size:12px;gap:3px}
+ .guides-b {border:none;padding:0}
+ .atelier{gap:6px}
+ .barre-b {gap:5px}
+ .barre-b .bt{padding:5px;font-size:13px}
+ .barre-b [data-action=galerie] span{display:none}
+ .info-b {min-height:32px;gap:7px;font-size:13px;padding:0 2px}
+ .info-b span{font-size:12px}
+}
+@media (max-width:900px){
+ .barre-b [data-action=galerie] span{display:none}
+}
+@media(max-width:365px){
+ .barre-b [data-action=nouveau] span{display:none}
+ .barre-b .bt{min-width:42px}
+ .briques .couleurs-b button {min-width:0}
+ .briques .boite-b .bt {font-size:11px}
+ .choix-b .cartes-b {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-height:620px) and (orientation:landscape) {
+ .briques{grid-template-columns:minmax(0,1fr) 264px;gap:7px;padding:6px}
+ .atelier{gap:5px}
+ .info-b,.titre-b,.barre-b .bt span{display:none}
+ .boite-b{gap:8px;padding:8px;justify-content:safe center}
+ .guides-b,.outils-b {padding:0;border:0;gap:7px}
+ .boite-b .bt {flex-direction:row;min-height:44px;font-size:13px}
+ .couleurs-b{grid-template-columns:repeat(4,1fr);gap:7px}
+ .briques .couleurs-b button{height:44px}
+ .barre-b{gap:5px}
+ .barre-b .bt{padding:4px}
+}
+@media (max-height:360px) and (orientation:landscape){
+ .briques {grid-template-columns:minmax(0,1fr) 232px}
+ .boite-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+ .couleurs-b{grid-column:1/-1}
+ .boite-b .bt span{display:none}
+ .barre-b .bt{min-width:39px}
+}
+@media(max-height:500px) and (min-width:565px) and (max-width:739px){
+ .jeux {position:absolute;left:39%;transform:translateX(-50%);top:calc(var(--safe-haut) + 4px);border:0;padding:0;z-index:2;background:none}
+ .jeux .jeu {font-size:12px;min-height:44px;padding:2px 5px;gap:3px}
+}
+
+@media (min-width:565px) and (max-width:799px) {
+  [data-suite="funon"] .suite-nav .lien-compass span {display:none}
+  [data-suite="funon"] .suite-nav .lien-compass {padding:0}
+}
+@media (min-width:565px) and (max-width:739px) and (max-height:500px){
+  .jeux {left:42%}
+}
+@media (min-width:740px) and (max-width:930px){
+ .jeux {left:41%}
+}
+@media(max-height:500px) and (orientation:landscape) {
+ .boite-b .bt{flex-shrink:0}
+ .info-b {display:flex;position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media(min-height:480px) and (max-height:620px) and (orientation:landscape){
+ .info-b {display:flex;position:static;width:auto;height:auto;clip-path:none}
+}
+@media(max-width:565px) and (orientation:landscape) {
+ .briques{grid-template-columns:minmax(0,1fr) 182px}
+ .barre-b{flex-wrap:wrap}
+ .boite-b .bt span{display:none}
+}
+/* Trois choix stables et cinq dessins à la fois, sans niveau verrouillé. */
+.niveaux-b { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px }
+.briques .niveaux-b .bt { padding:5px 2px; min-width:0 }
+.choix-b .modeles-b { margin-bottom:4px }
+.briques .modeles-b .bt {gap:4px; padding:7px; overflow-wrap:anywhere; min-width:0 }
+.briques .modeles-b .sans-modele-b { background:var(--fond) }
+.briques .sans-modele-b svg {width:32px;height:32px}
+@media (max-width:400px) {
+  .choix-b .panneau-corps {padding:12px}
+  .choix-b .modeles-b {gap:9px}
+  .briques .modeles-b .bt {padding:5px 3px; font-size:13px}
+}
+@media (max-height:500px) and (min-width:540px) {
+  .choix-b .modeles-b canvas {max-height:62px}
+  .choix-b .modeles-b {gap:8px}
+  .choix-b .modeles-b .bt {flex-direction:row;flex-wrap:wrap;font-size:13px;gap:3px}
+  .choix-b .modeles-b .bt small {display:none}
+}
