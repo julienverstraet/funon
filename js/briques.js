@@ -308,6 +308,12 @@
     // Le même aperçu suit la main depuis le terrain ou la palette.
     // Les cases et l'historique ne changent qu'au dépôt.
     const apercu=$('.prise-b'),mobile=apercu.querySelector('canvas'),cible=apercu.querySelector('div');
+    const retirer=btn('retirer');
+    // La capture garde les événements sur le terrain. Chercher le bouton
+    // réellement sous le doigt, y compris son icône ou son texte.
+    function surRetirer(x,y){
+      return retirer.contains(document.elementFromPoint(x,y));
+    }
     function soulever(){
       const {ox,oy,t,w}=repere,{i,r}=doigt;
       const taille=t*r.width/toile.width;
@@ -325,11 +331,14 @@
     function suivre(){
       const {i,r,dx,dy,x,y,taille,tactile,destination}=doigt;
       doigt.image=0;
+      const retrait=!doigt.teinte&&destination<0&&surRetirer(doigt.x0+dx,doigt.y0+dy);
+      zone.classList.toggle('depot-retrait',retrait);
       const gauche=x+dx-taille*.25;
       const haut=y+dy-taille*(tactile ? .54 : .25);
       mobile.style.transform='translate('+gauche+'px,'+haut+'px)';
       apercu.hidden=false;
-      cible.hidden=destination<0||destination===i||(!doigt.teinte&&!!d.cases[destination]);
+      cible.hidden=destination<0||destination===i||
+        (!doigt.teinte&&(outil==='retirer'||!!d.cases[destination]));
       if(!cible.hidden){
         const {ox,oy,t,w}=repere;
         const a=r.left+(ox+destination%w*t)*r.width/toile.width;
@@ -341,7 +350,11 @@
       if(!doigt)return;
       const fin=doigt;doigt=null;
       if(fin.image)cancelAnimationFrame(fin.image);
-      if(fin.glisse){apercu.hidden=true;if(redessiner)dessiner();}
+      if(fin.glisse){
+        zone.classList.remove('depot-retrait');
+        apercu.hidden=true;
+        if(redessiner)dessiner();
+      }
       if(fin.teinte&&fin.glisse)clicApresGlisse=fin.element;
       if(fin.element.hasPointerCapture(fin.id))fin.element.releasePointerCapture(fin.id);
     }
@@ -358,7 +371,7 @@
       };
       element.onpointermove=e=>{
         if(!doigt||doigt.id!==e.pointerId)return;
-        if(!teinte&&(outil==='retirer'||!d.cases[doigt.i]))return;
+        if(!teinte&&!d.cases[doigt.i])return;
         doigt.dx=e.clientX-doigt.x0;doigt.dy=e.clientY-doigt.y0;
         if(!doigt.glisse){
           if(Math.hypot(doigt.dx,doigt.dy)<(doigt.tactile?5:3))return;
@@ -381,6 +394,13 @@
             if(d.cases[i]===teinte)maj();
             else jouer(i);
           }
+          return;
+        }
+        // Vérifier le point de relâchement même si la dernière image
+        // n'a pas encore été dessinée. Un simple passage ne retire rien.
+        if(glisse&&i<0&&surRetirer(e.clientX,e.clientY)){
+          terminerGeste(false);
+          const a=d.cases.slice();a[debut]=0;modifier(a);
           return;
         }
         const depot=i>=0&&debut!==i&&outil!=='retirer'&&d.cases[debut]&&!d.cases[i];
@@ -522,7 +542,7 @@
       annuler:()=>historiqueVers('avant','apres'),refaire:()=>historiqueVers('apres','avant'),
       aide:()=>{
         ouvrir('Jouer à Briques','Tu peux construire ce que tu veux, sans limite de temps.');
-        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Avec Retirer, touche une brique pour l’enlever. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Modèles ajoute un dessin en fond.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
+        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Modèles ajoute un dessin en fond.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
           const p=document.createElement('p');p.textContent=ligne;corps.append(p);
         }
       }

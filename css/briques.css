@@ -37,6 +37,11 @@
 .paysage canvas {display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;outline-offset:-4px!important;touch-action:pinch-zoom}
 .prise-b{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
 .prise-b canvas{position:absolute;top:0;left:0;filter:drop-shadow(0 3px 3px #10294166)}
+.briques.depot-retrait .bt[data-action=retirer]{
+  background:var(--ui-choisi);color:var(--fond);border-color:var(--fond);
+  outline:2px solid var(--ui-choisi);outline-offset:1px
+}
+.depot-retrait .prise-b canvas{opacity:.55}
 .prise-b div{position:absolute;top:0;left:0;border-radius:12%;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #122f45;background:#ffffff45}
 .briques:has(.prise-b:not([hidden])) :is(.paysage canvas,.couleurs-b button){cursor:grabbing}
 .briques .paysage canvas:focus-visible {outline-offset:-4px}
