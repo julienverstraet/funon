@@ -179,3 +179,30 @@
   .choix-b .modeles-b .bt {flex-direction:row;flex-wrap:wrap;font-size:13px;gap:3px}
   .choix-b .modeles-b .bt small {display:none}
 }
+
+/* L'image d'impression est indépendante du jeu et de ses commandes. */
+.export-b {display:grid;gap:12px;justify-items:center;margin-top:8px}
+.export-b img {display:block;max-width:100%;width:auto;max-height:40vh;border-radius:9px;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default}
+.export-b label,.sorties-b {display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.export-b label {min-height:44px;cursor:pointer}
+.export-b input {height:21px;width:21px;accent-color:var(--ui-choisi)}
+.export-b .aide {margin:0;text-align:center}
+.sorties-b .btn {text-decoration:none;font-size:14px;padding:8px}
+.feuille-b {display:none}
+@media(min-width:950px){
+  .barre-b [data-action=exporter] span{display:inline}
+}
+@media(max-width:949px){
+  .barre-b [data-action=exporter] span{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .export-b {grid-template-columns:1fr 1fr;gap:4px 10px}
+  .export-b img {grid-row:1/3;max-height:36vh}
+  .export-b .aide {grid-column:1/-1}
+}
+@media print {
+  @page {size:landscape;margin:10mm}
+  html:has(body.impression-b),body.impression-b {display:block!important;overflow:visible!important;height:auto!important;width:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:white!important}
+  body.impression-b > :not(.feuille-b),body.impression-b dialog,body.impression-b dialog::backdrop {display:none!important}
+  body.impression-b > .feuille-b {display:block!important;width:100%;max-height:97vh;object-fit:contain;break-inside:avoid}
+}

@@ -271,11 +271,12 @@
     var roule = nappe('lowpass', 300, 0.8, 0.30);
     var moteur = bourdon(0.17);
     var crisse = nappe('bandpass', 2300, 7, 0.085);
+    var freinArme=false, echappement=-1;
     var vivant = true;
 
     return {
       /* v : vitesse en m/s. frein : 0 à 1. */
-      viser: function (v, frein, station, traction, position, fond) {
+      viser: function (v, frein, station, traction, position, fond, courbure) {
         if (!vivant) return;
         var r = Math.min(1, v / 16);
         var ouverture = station || 0;
@@ -286,16 +287,30 @@
         var z = (position || 0) % 18;
         var joint = Math.max(0, 1 - Math.min(Math.abs(z-3), Math.abs(z-5.3)) / .98);
         var roulement = r*r*.73 + (v > .2 ? .08 : 0) + joint*r*.17;
-        roule.viser(roulement * (1 - .55 * ouverture) * mix);
-        roule.couper(180 + r*820 + 450*ouverture + 145*joint*r);
+        // À l'arrêt, le bruit filtré de roulement sert de purge de frein.
+        // Un vrai trajet réarme la purge, pas une manœuvre de quelques cm.
+        if (v>2.5) freinArme=true;
+        if (v<.12 && freinArme) {
+          if (ctx && actif() && frein>.05) echappement=ctx.currentTime;
+          freinArme=false;
+        }
+        var t=ctx?ctx.currentTime-echappement:1;
+        var souffle=t>=0 && t<.55 && v<.4 ? (1-t/.55) : 0;
+        roule.viser((roulement*(1-.55*ouverture)+.22*souffle)*mix);
+        roule.couper(180+r*820+450*ouverture+145*joint*r+1400*souffle);
         // En roue libre le roulement domine. Le moteur s'éclaircit
         // avec l'effort, sans changer de hauteur d'un cran à l'autre.
         var charge = .46 + .54*effort;
         moteur.viser(v > .2 ? (.25+r*.75)*charge*(1-.46*ouverture)*mix : 0,
                      34 + v*4.4, effort);
         var lent = Math.max(0, 1-v/7) * Math.min(1, v/1.5);
-        crisse.couper(920 + 135 * Math.min(v,7) + 145*frein);
-        crisse.viser(frein > .15 && v > .4 ? frein*lent*(1-.24*ouverture)*mix : 0);
+        // Le même filtre prend un grain plus grave en courbe serrée,
+        // uniquement en roulant et hors des annonces.
+        var virage=Math.max(0,((courbure||0)-.7)/.3)*Math.max(0,Math.min(1,(v-7)/7));
+        var frottement=virage*(.13+.055*Math.sin((position||0)*.057))*(1-ouverture);
+        crisse.couper(920+135*Math.min(v,7)+145*frein-virage*930);
+        crisse.viser(((frein>.15 && v>.4 ? frein*lent*(1-.24*ouverture) : 0)
+          + (mix===1?frottement:0))*mix);
       },
       arreter: function () {
         if (!vivant) return;

@@ -110,6 +110,7 @@
     libre:'M3 3l18 18 M3 8v12h12 M9 4h12v12 M3 17l5-5 3 3 M16 8h.1',
     ici:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0 M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
     fermer:'M6 6l12 12M6 18 18 6',
+    imprimer:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
     telecharger:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
     aide:'M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 2.2M12 18v.1 M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0',
     effacer:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'
@@ -213,7 +214,8 @@
     const sol=oy+h*t, fond=d.modele?dessin(d.modele,w,h,d.enrichi):null;
     c.clearRect(0,0,W,H);
     if(!options.mini){
-      if(options.uni)rect(c,0,0,W,H,0,options.sombre?'#35485d':'#d9e7ed');
+      if(options.blanc)rect(c,0,0,W,H,0,'#ffffff');
+      else if(options.uni)rect(c,0,0,W,H,0,options.sombre?'#35485d':'#d9e7ed');
       else decor(c,W,H,sol,t);
     }
     if(options.grille){
@@ -261,7 +263,7 @@
             <span class="espace-b"></span>
             ${bouton('annuler','Annuler','avant',false)}
             ${bouton('refaire','Rétablir','apres',false)}
-            ${bouton('exporter','Enregistrer une image','telecharger',false)}
+            ${bouton('exporter','Image','telecharger')}
             ${bouton('aide','Aide','aide',false)}
           </div>
           <div class="paysage">
@@ -289,6 +291,8 @@
     const $=q=>hote.querySelector(q),btn=id=>$('[data-action="'+id+'"]');
     const zone=$('.briques'),toile=$('canvas'),dialogue=$('dialog'),corps=$('.panneau-corps');
     const message=$('#instruction-b'),couleurs=$('.couleurs-b');
+    btn('exporter').title='Enregistrer une image ou imprimer';
+    btn('exporter').setAttribute('aria-label',btn('exporter').title);
     let clicApresGlisse=null;
     function choisirCouleur(valeur){
       couleur=valeur;outil='poser';source=curseur=-1;
@@ -504,7 +508,7 @@
       message.textContent='Colonne '+(curseur%w+1)+', ligne '+(1+Math.floor(curseur/w))+' · '+(v?palette[v-1][0]:'libre');
     };
     toile.onblur=()=>{if(doigt&&!doigt.teinte)terminerGeste(false);curseur=-1;dessiner();};
-    dialogue.onclose=()=>{adapterModeles=null;};
+    dialogue.onclose=()=>{adapterModeles=null;oublierImage();};
     function ouvrir(titre,aide){
       adapterModeles=null;
       const ancien=dialogue.querySelector('.sans-modele-b');
@@ -650,10 +654,66 @@
       });
       afficher(niveau);
     }
+    // Un PNG local, partagé par l'aperçu, le téléchargement et la feuille.
+    let urlImage='', feuille=null, revisionImage=0;
+    function oublierImage(){
+      revisionImage++;
+      if(feuille)feuille.remove();
+      feuille=null;
+      document.body.classList.remove('impression-b');
+      if(urlImage)URL.revokeObjectURL(urlImage);
+      urlImage='';
+    }
     function exporter(){
-      const image=document.createElement('canvas');image.width=1440;image.height=1040;
-      peinture(image,d,{propre:true,uni:donnees.uni,sombre:Reglages.themeActuel()!=='clair'});
-      const a=document.createElement('a');a.download=d.nom+'.png';a.href=image.toDataURL();a.click();
+      const nom=d.modele?modeles[d.modele][0]:d.nom;
+      const zoneImage=ouvrir('Image et impression','Seules les briques posées apparaissent sur l’image.');
+      zoneImage.className='export-b';
+      zoneImage.innerHTML='<img alt="Aperçu de la construction">'+
+        '<label><input type="checkbox" checked> Fond blanc</label>'+
+        '<div class="sorties-b"><a class="btn" hidden>'+icone('telecharger')+' Enregistrer l’image</a>'+
+        '<button type="button" class="btn" disabled>'+icone('imprimer')+' Imprimer</button></div>'+
+        '<p class="aide" role="status"></p>';
+      const image=zoneImage.querySelector('img'),blanc=zoneImage.querySelector('input');
+      const lien=zoneImage.querySelector('a'),imprimer=zoneImage.querySelector('button');
+      const etat=zoneImage.querySelector('p');
+      lien.download=nom+'.png';
+      imprimer.onclick=()=>global.print();
+      function actualiser(){
+        oublierImage();
+        const numero=revisionImage;
+        imprimer.disabled=true;lien.hidden=true;lien.removeAttribute('href');
+        image.removeAttribute('src');etat.textContent='Préparation de l’image…';
+        const dessin=document.createElement('canvas');
+        dessin.width=2400;dessin.height=1680;
+        function erreur(){
+          if(numero===revisionImage)etat.textContent='Impossible de préparer l’image. Ferme cette fenêtre et réessaie.';
+        }
+        try{
+          peinture(dessin,d,{propre:true,blanc:blanc.checked,uni:donnees.uni,sombre:Reglages.themeActuel()!=='clair'});
+          dessin.toBlob(blob=>{
+            dessin.width=dessin.height=0;
+            if(numero!==revisionImage)return;
+            if(!blob){erreur();return;}
+            urlImage=URL.createObjectURL(blob);
+            image.onerror=erreur;
+            image.onload=()=>{
+              if(numero!==revisionImage)return;
+              lien.href=urlImage;lien.hidden=false;
+              feuille=image.cloneNode();
+              feuille.className='feuille-b';feuille.alt=nom;
+              feuille.setAttribute('aria-hidden','true');
+              document.body.append(feuille);
+              document.body.classList.add('impression-b');
+              feuille.onload=()=>{if(numero===revisionImage)imprimer.disabled=false;};
+              if(feuille.complete&&feuille.naturalWidth)imprimer.disabled=false;
+              etat.textContent='PNG · 2 400 × 1 680 pixels. Sur tablette, tu peux aussi maintenir le doigt sur l’image pour l’enregistrer.';
+            };
+            image.src=urlImage;
+          },'image/png');
+        }catch(e){erreur();}
+      }
+      blanc.onchange=actualiser;
+      actualiser();
     }
     const actions={
       nouveau:creerTerrain,galerie,modele:modelesFond,exporter,fermer:()=>dialogue.close(),
@@ -661,7 +721,7 @@
       annuler:()=>historiqueVers('avant','apres'),refaire:()=>historiqueVers('apres','avant'),
       aide:()=>{
         ouvrir('Jouer à Briques','Tu peux construire ce que tu veux, sans limite de temps.');
-        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Dans Modèles, la taille proposée dépend du niveau et de l’écran. Tu peux la changer avant de choisir un dessin.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
+        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Dans Modèles, la taille proposée dépend du niveau et de l’écran. Tu peux la changer avant de choisir un dessin.','Tes constructions restent dans Mes constructions sur ce navigateur. Avec le bouton Image, enregistre un fichier PNG ou imprime ton dessin.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
           const p=document.createElement('p');p.textContent=ligne;corps.append(p);
         }
       }
@@ -672,10 +732,10 @@
       const id=b.dataset.action;
       if(id==='deplacer'||id==='retirer'){outil=outil===id?'poser':id;source=-1;maj();return;}
       actions[id]();
-      if(['nouveau','galerie','modele','aide'].includes(id))dialogue.showModal();
+      if(['nouveau','galerie','modele','aide','exporter'].includes(id))dialogue.showModal();
     };
     maj();
-    return {statique:true,mesurer,arreter:terminerGeste,detruire(){terminerGeste(false);theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
+    return {statique:true,mesurer,arreter:terminerGeste,detruire(){terminerGeste(false);oublierImage();theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
   }
   global.Jeux.briques={nom:'Briques',reglages:['briques'],description:'Construire avec des briques colorées',vignette,creer};
 })(window);
