@@ -1,5 +1,37 @@
-# Fichiers de travail local, inutiles au site publié
-tools/
+# Système, éditeurs et fichiers temporaires
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+*.bak
+*.log
+*~
+
+# Configuration et notes de travail locales
 .claude/
+.codex/
 CLAUDE.md
-funon-cahier-des-charges.md
+AGENTS.md
+AGENTS.override.md
+.env
+.env.*
+!.env.example
+*.local.*
+*-cahier-des-charges.md
+audit-*.md
+
+# Photos et exports de la suite, y compris les copies numérotées
+photos/
+*.pdf
+*.pictool.json
+*.pictool (*).json
+*.pictool-*.json
+TimeOn.json
+TimeOn (*).json
+TimeOn-*.json
+
+# Outils de développement locaux
+tools/
