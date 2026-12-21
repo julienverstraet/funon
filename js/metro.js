@@ -3292,7 +3292,9 @@
       var i = pose*3+tenue;
       if (portraits[i]) return portraits[i];
       var t = document.createElement('canvas');
-      t.width=96; t.height=184;
+      // Les 184 premières lignes contiennent la partie fixe. Garder la tête
+      // ou l'avant-bras juste en dessous, sur la même petite image.
+      t.width=96; t.height=244;
       var g=t.getContext('2d'), assis=pose===0, parle=pose===1, lit=pose===4;
       var peau=['#d99b74','#985f46','#efbe93'][tenue];
       var cheveux=['#422f2b','#241f29','#855138'][tenue];
@@ -3304,6 +3306,11 @@
       }
       function trait(couleur, ep, chemin) {
         g.strokeStyle=couleur; g.lineWidth=ep; g.stroke(new Path2D(chemin));
+      }
+      var pivotX=assis?3:parle?4:1, pivotY=assis?-102:parle?-103:-146;
+      function partieMobile() {
+        g.save();
+        g.setTransform(1,0,0,1,32-pivotX,225-pivotY);
       }
       g.translate(36,183);
       g.lineJoin=g.lineCap='round';
@@ -3319,14 +3326,15 @@
       if (assis) { g.translate(0,-85); g.rotate(.16); g.translate(0,85); }
       // Le bras opposé, la veste et son revers.
       if (parle || assis) {
-        trait(veste,12,'M7 -127 L18 -103 36 -106');
-        trait(peau,8,'M35 -106 L40 -108');
+        trait(veste,12,assis?'M7 -127 L17 -104 26 -90':'M7 -127 L18 -103 36 -106');
+        trait(peau,8,assis?'M26 -90 L31 -89':'M35 -106 L40 -108');
       }
       forme(veste,'M-21 -81 Q-16 -96 -19 -122 Q-22 -144 -4 -145 Q17 -147 16 -123 L19 -82 Q-1 -77 -21 -81Z');
       forme(ombre,'M-21 -81 L-17 -130 Q-6 -124 -3 -101 L14 -81Z');
       trait(clair,2,'M8 -140 Q18 -115 15 -85');
       trait(peau,12,'M0 -139 L1 -151');
       // Inclinaison du regard vers le téléphone, le panneau ou l’interlocuteur.
+      if (!assis && !parle) partieMobile();
       g.save(); g.translate(1,-158); g.rotate(assis?.39:lit?-.4:pose===2?-.08:.04);
       forme(peau,'M-10 3 Q-15 -15 1 -15 Q12 -15 12 -5 L16 2 L12 3 Q12 14 6 13 L-2 10Z');
       forme(cheveux,'M-7 11 Q-19 0 -12 -13 Q-5 -23 12 -16 L15 -10 Q10 -6 3 -8 L0 2 L-5 1Z');
@@ -3336,13 +3344,21 @@
       trait('#291f25',2,'M9 -2 h1');
       if (lit || pose===2) trait(sac,1.6,'M-1 -3 H13 L12 1 H7 V-2');
       g.restore();
+      if (!assis && !parle) g.restore();
       trait(clair,7,'M-12 -144 Q0 -139 11 -142');
       if (lit || pose===3) {
         forme(sac,'M-18 -132 Q-34 -133 -33 -109 L-32 -88 Q-25 -85 -14 -89 L-12 -123Z');
         trait('#56697d',3,'M-29 -107 H-19 M-16 -132 Q5 -148 3 -110');
         trait('#d7a563',3,'M-30 -103 H-28');
       }
-      var bras=assis?'M-6 -130 L3 -102 28 -112':parle?'M-6 -130 L4 -103 30 -118':
+      if (assis || parle) {
+        var manche=assis?'M-6 -130 L3 -102':'M-6 -130 L4 -103';
+        trait(ombre,16,manche);
+        trait(veste,13,manche);
+        trait(clair,3,'M-10 -131 L-11 -119');
+        partieMobile();
+      }
+      var bras=assis?'M3 -102 L28 -112':parle?'M4 -103 L30 -118':
         pose===2?'M-6 -130 L-11 -105 14 -100':'M-6 -130 L-9 -109 7 -90';
       if (assis) {
         forme('#172431','M30 -106 L37 -130 L48 -129 L40 -105Z');
@@ -3352,9 +3368,38 @@
       if (parle) trait(peau,4,'M33 -119 L35 -125');
       trait(ombre,16,bras);
       trait(veste,13,bras);
-      trait(clair,3,'M-10 -131 L-11 -119');
-      portraits[i]=t;
-      return t;
+      if (assis || parle) g.restore();
+      else trait(clair,3,'M-10 -131 L-11 -119');
+      // Placer le coude sur la veste inclinée de la personne assise.
+      var inclinaison=assis?.16:0;
+      if (assis) {
+        pivotX=3*Math.cos(inclinaison)+17*Math.sin(inclinaison);
+        pivotY=-53+3*Math.sin(inclinaison)-17*Math.cos(inclinaison);
+      }
+      portraits[i]={ image:t, x:pivotX, y:pivotY, inclinaison:inclinaison };
+      return portraits[i];
+    }
+
+    // Même horloge que le jeu : une pause fige aussi les gestes.
+    // Les interlocuteurs partagent le même cycle. Le signe de tête
+    // suit le geste de la main. Ailleurs, les cadences sont décalées.
+    var gestes = [
+      { cycle:7.8, debut:1.5, duree:2.6, angle:-.18 }, // téléphone
+      { cycle:6.7, debut:0,   duree:1.8, angle:.36 },  // main
+      { cycle:6.7, debut:1.6, duree:1.4, angle:.24 },  // acquiescement
+      { cycle:9.1, debut:3.2, duree:2.8, angle:-.20 }, // regard vers la voie
+      { cycle:8.6, debut:4.3, duree:3.1, angle:.38 }   // quitter le panneau des yeux
+    ];
+
+    function angleVoyageur(pose,s,d) {
+      if (d>=27 || v>=9 || Reglages.mouvementReduit()) return 0;
+      var geste=gestes[pose];
+      var depart=aVue.index*1.73+(s<0?1.05:0);
+      var t=((horlogeImage+depart+geste.cycle-geste.debut)%geste.cycle)/geste.duree;
+      if (t>=1) return 0;
+      // Départ et retour en douceur, avec un court temps de maintien.
+      var p=Math.min(1,Math.min(t,1-t)*2.5);
+      return geste.angle*p*p*(3-2*p)*Math.min(1,(27-d)/9,(9-v)/5);
     }
 
     function voyageur(c,X,s,d,pose,tenue,retourne) {
@@ -3367,7 +3412,12 @@
       ombreAuSol(c,pied-s*.17,pied+s*.17,d,d+.08,s);
       surQuai(c,X,d);
       c.scale(sens,pose===0?1:1+(tenue-1)*.045);
-      c.drawImage(portrait(pose,tenue),-36,-183);
+      var p=portrait(pose,tenue);
+      c.drawImage(p.image,0,0,96,184,-36,-183,96,184);
+      c.translate(p.x,p.y);
+      var angle=p.inclinaison+angleVoyageur(pose,s,d);
+      if (angle) c.rotate(angle);
+      c.drawImage(p.image,0,184,96,60,-32,-41,96,60);
       c.restore();
       if (d>33) c.restore();
     }
