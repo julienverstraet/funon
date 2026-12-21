@@ -68,6 +68,7 @@
        pour le jour où elle se posera. */
     voyageurs: false,
     resonance: false,
+    retroviseur: false,
     rame: 'bleu',
     theme: 'appareil'
   };
@@ -105,6 +106,7 @@
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
     reglages.voyageurs = garde.voyageurs === true;
     reglages.resonance = garde.resonance === true;
+    reglages.retroviseur = garde.retroviseur === true;
     reglages.rame      = valide(garde.rame, COULEURS_RAME, 'bleu');
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 
@@ -125,6 +127,7 @@
       mouvement: reglages.mouvement,
       voyageurs: reglages.voyageurs,
       resonance: reglages.resonance,
+      retroviseur: reglages.retroviseur,
       rame: reglages.rame,
       theme: reglages.theme
     });
@@ -186,6 +189,7 @@
     cocher('mouvement', reglages.mouvement);
     $('voyageurs').checked = reglages.voyageurs;
     $('resonance').checked = reglages.resonance;
+    $('retroviseur').checked = reglages.retroviseur;
     cocher('rame', reglages.rame);
     cocher('theme', reglages.theme);
 
@@ -222,7 +226,7 @@
       enregistrer();
       return;
     }
-    if (cible === $('voyageurs') || cible === $('resonance')) {
+    if (cible === $('voyageurs') || cible === $('resonance') || cible === $('retroviseur')) {
       reglages[cible.id] = cible.checked;
       enregistrer();
       return;

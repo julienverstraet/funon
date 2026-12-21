@@ -126,8 +126,8 @@
     }
   }
 
-  function note(type, f0, f1, duree, volume, sortieVers) {
-    var t = ctx.currentTime;
+  function note(type, f0, f1, duree, volume, sortieVers, retard) {
+    var t = ctx.currentTime+(retard||0);
     var osc = ctx.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(f0, t);
@@ -271,12 +271,12 @@
     var roule = nappe('lowpass', 300, 0.8, 0.30);
     var moteur = bourdon(0.17);
     var crisse = nappe('bandpass', 2300, 7, 0.085);
-    var freinArme=false, echappement=-1;
+    var freinArme=false, echappement=-1, precedent=null;
     var vivant = true;
 
     return {
       /* v : vitesse en m/s. frein : 0 à 1. */
-      viser: function (v, frein, station, traction, position, fond, courbure) {
+      viser: function (v, frein, station, traction, position, fond, courbure, portes, entree, aiguille) {
         if (!vivant) return;
         var r = Math.min(1, v / 16);
         var ouverture = station || 0;
@@ -296,8 +296,19 @@
         }
         var t=ctx?ctx.currentTime-echappement:1;
         var souffle=t>=0 && t<.55 && v<.4 ? (1-t/.55) : 0;
-        roule.viser((roulement*(1-.55*ouverture)+.22*souffle)*mix);
-        roule.couper(180+r*820+450*ouverture+145*joint*r+1400*souffle);
+        // Ventilation, appel d'air et fond de quai partagent le bruit du roulement.
+        var air=(entree||0)*r,quai=(portes||0)*ouverture;
+        var vent=.057*Math.max(0,1-v/2);
+        var fluctuation=ctx ? .85+.15*Math.sin(ctx.currentTime*1.6) : 1;
+        roule.viser((roulement*(1-.55*ouverture)+.22*souffle+vent+.13*air+.082*quai*fluctuation)*mix);
+        roule.couper(180+r*820+450*ouverture+145*joint*r+1400*souffle+310*air+410*quai);
+        if(aiguille!=null && precedent!=null && v>1 && position-precedent<3 && ctx && actif()){
+          var seuil=aiguille+16;
+          if((precedent<seuil && position>=seuil)||(precedent<seuil+2.35 && position>=seuil+2.35)){
+            placeLibre();note('triangle',181,61,.104,.062*r*mix);
+          }
+        }
+        precedent=position;
         // En roue libre le roulement domine. Le moteur s'éclaircit
         // avec l'effort, sans changer de hauteur d'un cran à l'autre.
         var charge = .46 + .54*effort;
@@ -519,6 +530,7 @@
     placeLibre();
     if (fermee) {
       note('sine', 348, 182, .075, .044);
+      placeLibre();note('triangle', 293, 119, .066, .04, null, .105);
       placeLibre();
     }
     note('triangle', fermee ? 164 : 122, 64, .16, fermee ? .084 : .048);
