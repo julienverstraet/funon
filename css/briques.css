@@ -35,6 +35,10 @@
 .barre-b .bt:not(:has(span)){padding:5px}
 .paysage{position:relative;min-width:0;min-height:0;border-radius:18px;overflow:hidden;background:#add7ed;box-shadow:0 2px 6px #0001}
 .paysage canvas {display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;outline-offset:-4px!important;touch-action:pinch-zoom}
+.prise-b{position:absolute;inset:0;pointer-events:none}
+.prise-b canvas{filter:drop-shadow(0 3px 3px #10294166)}
+.prise-b div{position:absolute;top:0;left:0;border-radius:12%;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #122f45;background:#ffffff45}
+.paysage:has(.prise-b:not([hidden])) canvas{cursor:grabbing}
 .briques .paysage canvas:focus-visible {outline-offset:-4px}
 .info-b {padding:0 5px;min-height:28px;gap:12px}
 .info-b strong {color:var(--ui-choisi);flex:none}
