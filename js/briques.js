@@ -195,7 +195,6 @@
           </div>
           <div class="paysage">
             <canvas tabindex="0" role="application" aria-label="Construction" aria-describedby="instruction-b"></canvas>
-            <div class="prise-b" aria-hidden="true" hidden><div></div><canvas></canvas></div>
           </div>
           <div class="info-b"><strong></strong><span role="status" id="instruction-b"></span></div>
         </div>
@@ -211,6 +210,7 @@
             ${bouton('grille','Repères','grille')}
           </div>
         </aside>
+        <div class="prise-b" aria-hidden="true" hidden><div></div><canvas></canvas></div>
         <dialog class="panneau choix-b" aria-labelledby="titre-b"><div class="panneau-corps"></div>
           <div class="panneau-pied"><button type="button" class="btn pousse" data-action="fermer">Fermer</button></div>
         </dialog>
@@ -218,12 +218,24 @@
     const $=q=>hote.querySelector(q),btn=id=>$('[data-action="'+id+'"]');
     const zone=$('.briques'),toile=$('canvas'),dialogue=$('dialog'),corps=$('.panneau-corps');
     const message=$('#instruction-b'),couleurs=$('.couleurs-b');
+    let clicApresGlisse=null;
+    function choisirCouleur(valeur){
+      couleur=valeur;outil='poser';source=curseur=-1;
+    }
     palette.forEach(([nom,hex],k)=>{
-      const b=document.createElement('button');
+      const b=document.createElement('button'),mini=document.createElement('canvas');
       b.type='button'; b.title=nom;b.setAttribute('aria-label',nom);
-      b.style.setProperty('--teinte',hex);
       b.style.setProperty('--coche',[2,3,5,8,10].includes(k)?'#142438':'white');
-      b.onclick=()=>{terminerGeste();couleur=k+1;outil='poser';source=-1;maj();};
+      mini.setAttribute('aria-hidden','true');
+      mini.width=128;mini.height=146;
+      brique(mini.getContext('2d'),2,15,124,hex);
+      b.append(mini);
+      b.onclick=e=>{
+        // La capture peut produire un clic sur le bouton après un glissement.
+        if(e.detail&&clicApresGlisse===b){clicApresGlisse=null;return;}
+        terminerGeste();choisirCouleur(k+1);maj();
+      };
+      lierGeste(b,k+1);
       couleurs.append(b);
     });
     function sauver(){Memoire.ecrireObjet('briques-v1',donnees);}
@@ -255,13 +267,13 @@
       [...couleurs.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(outil==='poser'&&couleur===k+1)));
       $('.titre-b span').textContent=outil==='poser'?palette[couleur-1][0]:outil==='deplacer'?'Déplacer':'Retirer';
       $('.info-b strong').textContent=d.modele?modeles[d.modele][0]:d.nom;
-      let info='Choisis une couleur et touche une case.';
+      let info='Glisse une brique ou touche une couleur puis une case.';
       if(d.modele){
         const fond=dessin(d.modele,w,h),reste=fond.filter((v,i)=>v&&!d.cases[i]).length;
         info=reste?'Suis le modèle avec les couleurs de ton choix.':'Modèle complété ! Tu peux continuer.';
       }
       if(outil==='retirer')info='Touche une brique à retirer.';
-      if(outil==='deplacer')info=source<0?'Glisse une brique ou touche-la.':'Touche une case libre.';
+      if(outil==='deplacer')info=source<0?'Touche la brique à déplacer.':'Touche une case libre.';
       message.textContent=texte||info;
       toile.setAttribute('aria-label',d.nom+', '+w+' colonnes et '+h+' lignes. Flèches pour naviguer, espace pour construire.');
       dessiner();
@@ -293,23 +305,22 @@
       const y=Math.floor(((e.clientY-r.top)*toile.height/r.height-oy)/t);
       return x<0||y<0||x>=w||y>=h?-1:y*w+x;
     }
-    // Pendant le geste, seule la brique et le cadre de destination bougent.
-    // Les cases et l'historique ne changent qu'au dépôt sur une case libre.
+    // Le même aperçu suit la main depuis le terrain ou la palette.
+    // Les cases et l'historique ne changent qu'au dépôt.
     const apercu=$('.prise-b'),mobile=apercu.querySelector('canvas'),cible=apercu.querySelector('div');
     function soulever(){
       const {ox,oy,t,w}=repere,{i,r}=doigt;
       const taille=t*r.width/toile.width;
       doigt.glisse=true;
-      doigt.x=(ox+(i%w)*t)*r.width/toile.width;
-      doigt.y=(oy+Math.floor(i/w)*t)*r.height/toile.height;
+      doigt.x=doigt.teinte ? doigt.x0-taille/2 : r.left+(ox+(i%w)*t)*r.width/toile.width;
+      doigt.y=doigt.teinte ? doigt.y0-taille/2 : r.top+(oy+Math.floor(i/w)*t)*r.height/toile.height;
       doigt.taille=taille;
       // Une marge autour de la brique évite de couper les tenons.
       mobile.width=mobile.height=Math.ceil(t*1.5);
       mobile.style.width=mobile.style.height=taille*1.5+'px';
       cible.style.width=cible.style.height=taille+'px';
-      brique(mobile.getContext('2d'),t*.21,t*.21,t*1.08,palette[d.cases[i]-1][1]);
+      brique(mobile.getContext('2d'),t*.21,t*.21,t*1.08,palette[(doigt.teinte||d.cases[i])-1][1]);
       dessiner();
-      apercu.hidden=false;
     }
     function suivre(){
       const {i,r,dx,dy,x,y,taille,tactile,destination}=doigt;
@@ -317,11 +328,12 @@
       const gauche=x+dx-taille*.25;
       const haut=y+dy-taille*(tactile ? .54 : .25);
       mobile.style.transform='translate('+gauche+'px,'+haut+'px)';
-      cible.hidden=destination<0||destination===i||!!d.cases[destination];
+      apercu.hidden=false;
+      cible.hidden=destination<0||destination===i||(!doigt.teinte&&!!d.cases[destination]);
       if(!cible.hidden){
         const {ox,oy,t,w}=repere;
-        const a=(ox+destination%w*t)*r.width/toile.width;
-        const b=(oy+Math.floor(destination/w)*t)*r.height/toile.height;
+        const a=r.left+(ox+destination%w*t)*r.width/toile.width;
+        const b=r.top+(oy+Math.floor(destination/w)*t)*r.height/toile.height;
         cible.style.transform='translate('+a+'px,'+b+'px)';
       }
     }
@@ -330,39 +342,57 @@
       const fin=doigt;doigt=null;
       if(fin.image)cancelAnimationFrame(fin.image);
       if(fin.glisse){apercu.hidden=true;if(redessiner)dessiner();}
-      if(toile.hasPointerCapture(fin.id))toile.releasePointerCapture(fin.id);
+      if(fin.teinte&&fin.glisse)clicApresGlisse=fin.element;
+      if(fin.element.hasPointerCapture(fin.id))fin.element.releasePointerCapture(fin.id);
     }
-    toile.onpointerdown=e=>{
-      if(!e.isPrimary){terminerGeste();return;}
-      if(e.button!==0||!repere||doigt)return;
-      curseur=-1;
-      const r=toile.getBoundingClientRect();
-      doigt={id:e.pointerId,i:caseAuPoint(e,r),r,x0:e.clientX,y0:e.clientY,tactile:e.pointerType==='touch'};
-      toile.setPointerCapture(e.pointerId);
-    };
-    toile.onpointermove=e=>{
-      if(!doigt||doigt.id!==e.pointerId||outil==='retirer'||!d.cases[doigt.i])return;
-      doigt.dx=e.clientX-doigt.x0;doigt.dy=e.clientY-doigt.y0;
-      if(!doigt.glisse){
-        if(Math.hypot(doigt.dx,doigt.dy)<(doigt.tactile?5:3))return;
-        soulever();
-      }
-      doigt.destination=caseAuPoint(e,doigt.r);
-      if(!doigt.image)doigt.image=requestAnimationFrame(suivre);
-    };
-    toile.onpointercancel=toile.onlostpointercapture=e=>{
-      if(doigt&&doigt.id===e.pointerId)terminerGeste();
-    };
-    toile.onpointerup=e=>{
-      if(!doigt||doigt.id!==e.pointerId)return;
-      const i=caseAuPoint(e,doigt.r),debut=doigt.i,glisse=doigt.glisse;
-      const depot=i>=0&&debut!==i&&outil!=='retirer'&&d.cases[debut]&&!d.cases[i];
-      terminerGeste(!depot);
-      if(i<0||debut<0){if(!glisse&&donnees.grille)message.textContent='Touche un point ou une brique.';return;}
-      if(depot){
-        const a=d.cases.slice();a[i]=a[debut];a[debut]=0;modifier(a);
-      } else if(debut===i&&!glisse)jouer(i);
-    };
+    function lierGeste(element,teinte){
+      element.onpointerdown=e=>{
+        if(!e.isPrimary){terminerGeste();return;}
+        if(e.button!==0||!repere||doigt)return;
+        clicApresGlisse=null;
+        if(!teinte)curseur=-1;
+        const r=toile.getBoundingClientRect();
+        doigt={id:e.pointerId,element,teinte,i:teinte?-1:caseAuPoint(e,r),r,
+          x0:e.clientX,y0:e.clientY,tactile:e.pointerType==='touch'};
+        element.setPointerCapture(e.pointerId);
+      };
+      element.onpointermove=e=>{
+        if(!doigt||doigt.id!==e.pointerId)return;
+        if(!teinte&&(outil==='retirer'||!d.cases[doigt.i]))return;
+        doigt.dx=e.clientX-doigt.x0;doigt.dy=e.clientY-doigt.y0;
+        if(!doigt.glisse){
+          if(Math.hypot(doigt.dx,doigt.dy)<(doigt.tactile?5:3))return;
+          soulever();
+        }
+        doigt.destination=caseAuPoint(e,doigt.r);
+        if(!doigt.image)doigt.image=requestAnimationFrame(suivre);
+      };
+      element.onpointercancel=element.onlostpointercapture=e=>{
+        if(doigt&&doigt.id===e.pointerId)terminerGeste();
+      };
+      element.onpointerup=e=>{
+        if(!doigt||doigt.id!==e.pointerId)return;
+        const i=caseAuPoint(e,doigt.r),debut=doigt.i,glisse=doigt.glisse;
+        if(teinte){
+          const poser=glisse&&i>=0;
+          terminerGeste(!poser);
+          if(poser){
+            choisirCouleur(teinte);
+            if(d.cases[i]===teinte)maj();
+            else jouer(i);
+          }
+          return;
+        }
+        const depot=i>=0&&debut!==i&&outil!=='retirer'&&d.cases[debut]&&!d.cases[i];
+        terminerGeste(!depot);
+        if(i<0||debut<0){if(!glisse&&donnees.grille)message.textContent='Touche un point ou une brique.';return;}
+        if(depot){
+          const a=d.cases.slice();a[i]=a[debut];a[debut]=0;modifier(a);
+        } else if(debut===i&&!glisse)jouer(i);
+      };
+    }
+    lierGeste(toile,0);
+    couleurs.onkeydown=e=>{if(e.key==='Escape')terminerGeste();};
     toile.onkeydown=e=>{
       terminerGeste();
       const [,w,h]=formats[d.f];
@@ -381,7 +411,7 @@
       const v=d.cases[curseur];
       message.textContent='Colonne '+(curseur%w+1)+', ligne '+(1+Math.floor(curseur/w))+' · '+(v?palette[v-1][0]:'libre');
     };
-    toile.onblur=()=>{terminerGeste(false);curseur=-1;dessiner();};
+    toile.onblur=()=>{if(doigt&&!doigt.teinte)terminerGeste(false);curseur=-1;dessiner();};
     function ouvrir(titre,aide){
       corps.textContent='';
       const h=document.createElement('h2');h.id='titre-b';h.textContent=titre;corps.append(h);
@@ -492,7 +522,7 @@
       annuler:()=>historiqueVers('avant','apres'),refaire:()=>historiqueVers('apres','avant'),
       aide:()=>{
         ouvrir('Jouer à Briques','Tu peux construire ce que tu veux, sans limite de temps.');
-        for(const ligne of ['Choisis une couleur, puis touche une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Avec Retirer, touche une brique pour l’enlever. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Modèles ajoute un dessin en fond.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
+        for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Avec Retirer, touche une brique pour l’enlever. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Choisis une seule taille par terrain. Modèles ajoute un dessin en fond.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
           const p=document.createElement('p');p.textContent=ligne;corps.append(p);
         }
       }

@@ -35,10 +35,10 @@
 .barre-b .bt:not(:has(span)){padding:5px}
 .paysage{position:relative;min-width:0;min-height:0;border-radius:18px;overflow:hidden;background:#add7ed;box-shadow:0 2px 6px #0001}
 .paysage canvas {display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;outline-offset:-4px!important;touch-action:pinch-zoom}
-.prise-b{position:absolute;inset:0;pointer-events:none}
-.prise-b canvas{filter:drop-shadow(0 3px 3px #10294166)}
+.prise-b{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.prise-b canvas{position:absolute;top:0;left:0;filter:drop-shadow(0 3px 3px #10294166)}
 .prise-b div{position:absolute;top:0;left:0;border-radius:12%;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #122f45;background:#ffffff45}
-.paysage:has(.prise-b:not([hidden])) canvas{cursor:grabbing}
+.briques:has(.prise-b:not([hidden])) :is(.paysage canvas,.couleurs-b button){cursor:grabbing}
 .briques .paysage canvas:focus-visible {outline-offset:-4px}
 .info-b {padding:0 5px;min-height:28px;gap:12px}
 .info-b strong {color:var(--ui-choisi);flex:none}
@@ -47,8 +47,13 @@
 .titre-b {justify-content:space-between;font-size:17px}
 .titre-b span{font-size:14px;color:var(--ui-texte-fort)}
 .couleurs-b {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.briques .couleurs-b button {min-width:0;height:clamp(46px,8vh,78px);border:1px solid #1623392b;background:var(--teinte);box-shadow:inset 0 3px #ffffff38,inset 0 -5px #0f24412b,0 2px 2px #101f3117}
-.couleurs-b [aria-pressed=true]::after{content:'';width:16px;height:8px;transform:translateY(-3px) rotate(-45deg);border-left:3px solid var(--coche);border-bottom:3px solid var(--coche)}
+.briques .couleurs-b button {
+  position:relative;min-width:0;height:clamp(46px,8vh,78px);padding:2px;
+  background:transparent;border:1px solid transparent;touch-action:pinch-zoom;
+  cursor:grab;-webkit-touch-callout:none;
+}
+.couleurs-b canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.couleurs-b [aria-pressed=true]::after{content:'';position:absolute;top:50%;left:50%;width:14px;height:7px;transform:translate(-50%,-50%) rotate(-45deg);border-left:3px solid var(--coche);border-bottom:3px solid var(--coche);pointer-events:none}
 .outils-b,.guides-b{gap:10px}
 .boite-b .bt {flex:1;font-size:14px;min-height:62px;padding:7px 4px;flex-direction:column}
 .guides-b {padding-top:16px;border-top:1px solid var(--ui-bord)}
