@@ -12,7 +12,7 @@ Cinquième application de la suite **Com'Pass**, après
 des supports visuels), [Com'On](https://julienverstraet.github.io/comon/)
 (parler avec des pictogrammes),
 [Time'On](https://julienverstraet.github.io/timeon/) (montrer le temps qui
-reste) et [Calm'On](https://julienverstraet.github.io/calmon/) (trois jouets à
+reste) et [Calm'On](https://julienverstraet.github.io/calmon/) (cinq jeux à
 toucher).
 
 **Fun'On n'est pas « le jeu du métro », c'est l'application de jeux.** Le métro
@@ -30,7 +30,7 @@ Calm'On a été testé auprès de plusieurs personnes. Le résultat, rapporté t
 quel : *dans l'ensemble ils aiment les applications, mais pour certains cela
 les a intrigué cinq minutes puis plus d'intérêt.*
 
-Ce n'est pas un défaut de Calm'On, c'est son diagnostic. Ses trois jouets n'ont
+Ce n'est pas un défaut de Calm'On, c'est son diagnostic. Ses jouets n'ont
 ni but, ni progression, ni mémoire — c'est la définition d'un jouet sensoriel,
 et pour sa fonction réelle, l'apaisement, cinq minutes d'engagement sont une
 réussite. Mais cela veut dire que Calm'On ne peut pas être l'application vers
@@ -768,7 +768,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 | `js/memoire.js` | ce qui est gardé, et ce qu'on fait quand l'écriture échoue |
 | `js/son.js` | la chaîne audio et son limiteur |
 | `js/voix.js` | les annonces parlées, et la garde qui écarte les voix réseau |
-| `js/reglages.js` | les cinq réglages |
+| `js/reglages.js` | les réglages |
 | `js/reseau.js` | le réseau et son éditeur |
 | `js/metro.js` | le jeu du métro, et lui seul |
 | `js/briques.js` | Briques : plateau, modèles et collection |
@@ -829,8 +829,9 @@ besoin. C'est ce qui fera qu'un deuxième jeu ne coûtera qu'un fichier.
 **À ne pas oublier** : GitHub Pages sert les fichiers avec
 `Cache-Control: max-age=600`. Sans numéro de version, une mise en ligne
 s'affiche cassée pendant dix minutes pour qui a déjà visité le site. Donc
-`?v=N` sur la feuille de style **et sur tous les scripts**, le même numéro
-partout, incrémenté d'un coup à chaque mise en ligne.
+`?v=N` sur chaque feuille de style **et sur chaque script**. Chaque fichier a
+son propre numéro, à augmenter dans `index.html` à chaque mise en ligne où ce
+fichier a changé.
 
 ## Licence
 
