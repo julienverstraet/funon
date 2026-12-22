@@ -16,7 +16,13 @@ reste) et [Calm'On](https://julienverstraet.github.io/calmon/) (trois jouets à
 toucher).
 
 **Fun'On n'est pas « le jeu du métro », c'est l'application de jeux.** Le métro
-est le premier ; l'architecture en attend d'autres.
+est le premier. **Briques**, **Dessin** et **Paires** l'ont rejoint, et
+l'application s'ouvre sur Dessin.
+
+**Paires** fait retrouver des images identiques de trois façons : des cartes à
+retourner, un loto où l'on glisse la carte tirée, et trois images à trouver
+parmi beaucoup d'autres. Douze thèmes sont prêts, et l'on peut créer ses jeux
+avec des pictogrammes ou des photos.
 
 ## Pourquoi ce jeu-là
 
@@ -664,12 +670,15 @@ d'animations, pas moins d'avertissement.
 ## Vie privée
 
 - **Aucun compte**, aucun identifiant, aucune inscription.
-- **Aucune donnée ne sort de l'appareil** : pas de traceur, pas de mesure
-  d'audience, pas de serveur.
+- **Pas de traceur**, pas de mesure d'audience, pas de serveur.
+- **Paires est le seul jeu qui utilise le réseau.** Il demande ses pictogrammes
+  à ARASAAC et lui envoie les mots cherchés, seulement quand on ouvre ce jeu.
+  Les photos, réduites à 420 pixels, restent dans la base `funon` (IndexedDB) du
+  navigateur. Une photo retirée de tous les jeux est effacée.
 - **Aucune publicité**, et aucun lien sortant depuis l'aire de jeu.
 - **Aucune dépendance extérieure** : pas de bibliothèque tierce, pas de police
-  téléchargée, pas de CDN, aucun appel réseau une fois la page chargée. Tout
-  est dessiné par le code.
+  téléchargée, pas de CDN. Hors de Paires, aucun appel réseau une fois la page
+  chargée : tout est dessiné par le code.
 
 **Et la garde sur la voix, qui n'est pas un détail.** « La synthèse vocale du
 navigateur est locale » est une approximation. Chrome expose aussi des voix
@@ -691,6 +700,7 @@ Ce qui est gardé l'est dans le `localStorage` du navigateur, préfixé `funon.`
 | `funon.reglages` | son, annonces, mouvement, thème |
 | `funon.briques-v1`, `funon.briques-options` | les constructions enregistrées, l’affichage choisi |
 | `funon.dessin-v1`, `funon.dessin-options` | les dessins enregistrés, l’affichage des repères |
+| `funon.paires-v1`, `funon.paires-options` | les jeux créés (sans les photos), le thème, la taille et l’affichage choisis |
 
 **Attention au quota partagé.** Les cinq applications de la suite sont servies
 depuis la même origine `julienverstraet.github.io` : elles partagent **un seul
@@ -761,7 +771,9 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 | `js/reglages.js` | les cinq réglages |
 | `js/reseau.js` | le réseau et son éditeur |
 | `js/metro.js` | le jeu du métro, et lui seul |
+| `js/briques.js` | Briques : plateau, modèles et collection |
 | `js/dessin.js` | Dessin : feuille, coloriages, tracés et collection |
+| `js/paires.js` | Paires : thèmes ARASAAC, paires, loto, images à trouver et jeux créés |
 | `js/app.js` | le sélecteur de jeux, la boucle, le thème |
 
 **Le contrat des jeux** est décrit en tête de `js/app.js` : un jeu se déclare
@@ -827,7 +839,11 @@ Le code de ce dépôt est sous licence **MIT**, au nom de Julien Verstraet — v
 le redistribuer, sans rien demander ni rien devoir ; en contrepartie il est
 fourni sans garantie.
 
-Fun'On ne dépend de **rien d'extérieur** : aucun pictogramme, aucune
-bibliothèque tierce, aucune police téléchargée, aucun appel réseau une fois la
-page chargée. Le réseau livré est inventé et ne reproduit aucun réseau réel.
-Tout le dépôt est couvert par cette seule licence.
+Fun'On n'embarque **rien d'extérieur** : aucune bibliothèque tierce, aucune
+police téléchargée. Le réseau livré est inventé et ne reproduit aucun réseau
+réel. Tout le dépôt est couvert par cette seule licence.
+
+Les pictogrammes de Paires n'y figurent pas : seuls leurs numéros sont écrits
+dans le code, et le navigateur les demande à ARASAAC. Ils sont de Sergio Palao
+pour [ARASAAC](https://arasaac.org/), propriété du gouvernement d'Aragon, sous
+licence CC BY-NC-SA.

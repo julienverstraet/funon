@@ -44,7 +44,7 @@
 
   /* L'ordre du sélecteur, et il ne change jamais : même geste à chaque
      fois. Chaque jeu garde sa place. */
-  var ORDRE = ['metro', 'briques', 'dessin'];
+  var ORDRE = ['metro', 'briques', 'dessin', 'paires'];
 
   /* Le jeu d'ouverture est à part de l'ordre : le changer ne doit pas
      déplacer les boutons que l'on a appris à trouver. */

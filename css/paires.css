@@ -1,0 +1,234 @@
+/* Paires, Loto et Trouver — mêmes places, mêmes seuils et mêmes dimensions que
+   Briques et Dessin. Les règles sont recopiées plutôt que partagées :
+   retoucher un jeu ne doit jamais déplacer les commandes de l'autre. */
+.paires,.paires * {box-sizing:border-box}
+.paires {
+  flex:1;min-width:0;min-height:0;
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(235px,22vw,318px);
+  gap:14px;padding:14px;color:var(--ui-texte);background:var(--fond);
+  font-size:15px;line-height:1.3;
+}
+.paires .bt,.paires .carte-theme-p {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;min-width:44px;border:1px solid var(--ui-bouton-bord);
+  color:var(--ui-texte);background:var(--ui-bouton);font-size:14px;font-weight:650;
+  padding:6px 11px;border-radius:12px;cursor:pointer;line-height:1.22;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.paires .bt svg {flex:none;width:21px;height:21px}
+.paires .bt[aria-pressed=true],.paires .carte-theme-p[aria-pressed=true] {outline:2px solid var(--ui-choisi);outline-offset:1px}
+.paires button:focus-visible {outline:3px solid var(--ui-focus)!important;outline-offset:1px}
+.paires button:disabled {opacity:.42;cursor:default}
+@media (hover:hover) {
+  .paires .bt:enabled:hover {border-color:var(--ui-texte)}
+}
+.paires .bt[data-action=nouveau] {color:var(--ui-choisi);border-color:var(--ui-choisi);background:var(--plateau)}
+.atelier-p {display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;gap:10px}
+.barre-p,.info-p,.titre-p,.outils-p,.guides-p {display:flex;align-items:center;gap:8px}
+.barre-p {container-type:inline-size;min-width:0}
+.espace-p {flex:1}
+.barre-p .bt:not(:has(span)) {padding:5px}
+@container (max-width:400px) {
+  .barre-p [data-action=taille] span {display:none}
+}
+@container (max-width:330px) {
+  .barre-p [data-action=nouveau] span {display:none}
+}
+.info-p {padding:0 5px;min-height:28px;gap:12px}
+.info-p strong {color:var(--ui-choisi);flex:none}
+.info-p span {font-size:14px;color:var(--ui-texte-fort)}
+
+/* ---- Les cartes ----
+   Le fond reste blanc dans les deux thèmes : les pictogrammes ont des
+   contours noirs et un fond transparent. */
+.table-p {--t:80px;--h:100px;--c:4;--e:8px;position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;gap:calc(var(--e)*2)}
+.table-p.dessous-p {flex-direction:column}
+.cartes-p {display:grid;grid-template-columns:repeat(var(--c),var(--t));gap:var(--e);justify-content:center}
+.carte-p {position:relative;width:var(--t);height:var(--h);padding:0;border:0;background:none;color:#142438;cursor:pointer;perspective:700px;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border-radius:calc(var(--t)*.1)}
+.dos-p,.face-p {position:absolute;inset:0;border-radius:inherit;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .3s;overflow:hidden}
+.dos-p {background:var(--ui-bouton);border:2px solid var(--ui-bouton-bord-fort)}
+/* Un losange au dos : une carte retournée ne ressemble pas à une case vide. */
+.dos-p::after {content:'';position:absolute;top:50%;left:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(45deg);border:2px solid var(--ui-bouton-bord-fort);border-radius:14%;background:var(--plateau)}
+.face-p {display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px solid #9fb1c4;transform:rotateY(180deg)}
+.visible-p .dos-p {transform:rotateY(-180deg)}
+.visible-p .face-p {transform:none}
+.fixe-p,.fixe-p * {transition:none!important}
+.face-p img {width:88%;min-height:0;flex:0 1 auto;aspect-ratio:1;object-fit:contain;pointer-events:none}
+.mot-p {display:none;max-width:100%;padding:0 3px;font-size:clamp(10px,calc(var(--t)*.125),19px);font-weight:650;line-height:1.05;text-align:center;overflow-wrap:anywhere}
+.avec-mots .mot-p {display:block}
+.avec-mots .face-p img {width:80%}
+.sans-image .face-p img,.sans-image>img {display:none}
+.sans-image .mot-p {display:block;font-size:clamp(11px,calc(var(--t)*.17),26px)}
+.ouverte-p .face-p {border:4px solid #2f6fc2}
+.faite-p {cursor:default}
+.faite-p .face-p {border:3px solid #1e8e52;background:#eefaf2}
+/* Une coche, pas seulement une couleur. */
+.faite-p .face-p::after {content:'';position:absolute;top:5px;right:5px;width:clamp(15px,calc(var(--t)*.2),26px);aspect-ratio:1;border-radius:50%;background:#1e8e52 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/86% no-repeat}
+
+/* ---- Le loto ---- */
+.plateau-p .carte-p:not(.faite-p) .face-p {border-style:dashed;border-color:#7a8fa6}
+.plateau-p .indice-p .face-p,.plateau-p .cible-p .face-p {border:4px solid #2f6fc2!important}
+.plateau-p .cible-p .face-p {background:#e4effc}
+.pioche-p {flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:calc(var(--t)*1.15)}
+.pioche-p[hidden] {display:none}
+.pioche-p small {font-size:14px;font-weight:650;color:var(--ui-texte-fort);min-height:18px;line-height:18px}
+.dessous-p .pioche-p {flex-direction:row;width:auto;gap:10px}
+.pile-p {z-index:3;touch-action:none;cursor:grab;transition:transform .2s}
+.pile-p .dos-p {border-color:var(--ui-choisi);box-shadow:3px 3px 0 var(--ui-bouton-bord)}
+.pile-p .dos-p::after {border-color:var(--ui-choisi)}
+.pile-p:disabled {visibility:hidden}
+.pile-p.prise-p {cursor:grabbing;transition:none;filter:drop-shadow(0 5px 6px #0006)}
+
+/* ---- Trouver : beaucoup d'images, trois à chercher ---- */
+.foule-p .face-p {border-width:1px;border-radius:7px}
+.foule-p .face-p img {width:92%}
+.foule-p .carte-p:not(.sans-image) .mot-p {display:none}
+.foule-p .faite-p .face-p {border-width:2px}
+.foule-p .indice-p .face-p {border:3px solid #2f6fc2}
+.main-p {flex:none;display:flex;flex-direction:column;align-items:center;gap:var(--e)}
+.main-p[hidden] {display:none}
+.dessous-p .main-p {flex-direction:row}
+.main-p small {font-size:clamp(12px,calc(var(--m)*.17),14px);white-space:nowrap;font-weight:650;line-height:18px;color:var(--ui-texte-fort);text-align:center}
+.main-p .carte-p {--t:var(--m);--h:var(--mh);cursor:default}
+.main-p .face-p {border-color:var(--ui-choisi)}
+.table-p:has(.main-p:not([hidden])) {gap:calc(var(--e)*3)}
+
+/* ---- Le panneau ---- */
+.boite-p {background:var(--plateau);border:1px solid var(--ui-bord);border-radius:18px;display:flex;flex-direction:column;justify-content:safe center;gap:clamp(12px,3vh,28px);padding:clamp(12px,1.3vw,20px);overflow:auto}
+.titre-p {justify-content:space-between;font-size:17px}
+.titre-p span {font-size:14px;color:var(--ui-texte-fort);text-align:right}
+.themes-p {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.paires .carte-theme-p {min-width:0;height:clamp(46px,8vh,78px);padding:3px;background:#fff;border-color:#9fb1c4;color:#142438}
+.carte-theme-p img {height:100%;max-width:100%;object-fit:contain;pointer-events:none}
+.carte-theme-p span {display:none;font-size:11px;overflow-wrap:anywhere}
+.carte-theme-p.sans-image span {display:block}
+.outils-p,.guides-p {gap:10px}
+.boite-p .bt {flex:1;font-size:14px;min-height:62px;padding:7px 4px;flex-direction:column}
+.guides-p {padding-top:16px;border-top:1px solid var(--ui-bord)}
+
+/* ---- Les fenêtres ---- */
+.choix-p .panneau-pied {margin:0;padding:8px 14px}
+.choix-p [data-action=fermer] .ico {stroke-width:2.4}
+.grille-p {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.grille-p .bt {flex-direction:column;padding:8px;min-height:72px;min-width:0;overflow-wrap:anywhere}
+.grille-p small {font-weight:500;color:var(--ui-texte-fort)}
+.destinations-p {grid-template-columns:repeat(2,minmax(0,1fr))}
+.destinations-p .bt {min-height:118px}
+.destinations-p .ico {width:30px!important;height:30px!important;color:var(--ui-choisi)}
+.mini-p {display:grid;grid-template-columns:repeat(var(--c),1fr);gap:3px;width:62px;min-height:52px;align-content:center}
+.mini-p i {aspect-ratio:1;border-radius:2px;background:var(--ui-texte-fort)}
+.apercu-p {display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:100%;max-width:120px;aspect-ratio:1;padding:5px;background:#fff;border-radius:7px}
+.apercu-p img {width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.creation-p {display:flex;flex-direction:column;gap:4px;min-width:0}
+.creation-p>.bt {flex:1}
+.actions-p {display:flex;justify-content:center;gap:4px}
+.actions-p .bt {background:transparent;min-width:44px;min-height:44px;padding:5px}
+
+.choix-p input:not([type=file]),.choix-p select {width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;color:var(--ui-texte);background:var(--ui-bouton);border:1px solid var(--ui-bouton-bord-fort);border-radius:10px;padding:4px 10px}
+.choix-p :is(input,select):focus-visible {outline:3px solid var(--ui-focus);outline-offset:1px}
+.champ-p {display:block;margin-top:12px;font-weight:650}
+.champ-p input {margin-top:4px;font-weight:500}
+.choisies-p {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.choisies-p .aide {grid-column:1/-1;margin:0}
+.choisies-p>div {position:relative;padding:4px;border:1px solid var(--ui-bouton-bord);border-radius:12px;text-align:center}
+/* La croix a sa place à côté de l'image : posée dessus, elle en cachait un coin. */
+.choisies-p img {display:block;width:calc(100% - 42px);aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px}
+.choisies-p input:not([type=file]) {margin-top:4px;padding:4px;text-align:center}
+.paires .choisies-p .bt {position:absolute;top:0;right:0;width:44px;height:44px;padding:0;border-radius:12px;background:var(--plateau)}
+.onglets-p {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 12px;padding-top:16px;border-top:1px solid var(--ui-bord)}
+.paires .onglets-p .bt {padding:5px 2px;min-width:0}
+.ajout-p form {display:flex;gap:8px;margin-top:10px}
+.proposees-p {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px;padding:2px}
+.paires .proposees-p .bt {flex-direction:column;gap:3px;min-width:0;padding:5px;font-size:13px;overflow-wrap:anywhere}
+.proposees-p img {width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px;pointer-events:none}
+.ajout-p>.bt {margin-top:12px}
+
+.geste-p {display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;margin-top:12px}
+.geste-p>span {display:grid;place-items:center;aspect-ratio:1;border-radius:9px;background:var(--ui-bouton);border:1px solid var(--ui-bouton-bord)}
+.geste-p .ico {width:32px;height:32px}
+.geste-p p {margin:0}
+.geste-p strong {display:block;color:var(--ui-choisi)}
+
+/* ---- Les formats, aux seuils de Briques et de Dessin ---- */
+@media (max-width:760px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+  .paires {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:9px;gap:7px}
+  .atelier-p {gap:6px}
+  .barre-p {gap:5px}
+  .barre-p .bt {padding:5px 9px;font-size:13px}
+  .info-p {min-height:36px;gap:7px;font-size:13px;padding:0 2px}
+  .info-p span {font-size:12px}
+  .boite-p {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 6px;padding:10px}
+  .titre-p,.themes-p {grid-column:1/-1}
+  .titre-p {font-size:14px;line-height:1.1}
+  .outils-p,.guides-p {display:contents}
+  .boite-p .bt {min-height:48px;font-size:12px;gap:3px;padding:5px 1px}
+  .themes-p {grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .paires .carte-theme-p {height:clamp(44px,6.6vh,66px)}
+}
+@media (max-width:760px) and (max-height:700px) and (orientation:portrait) {
+  .titre-p {display:none}
+}
+@media (max-width:760px) and (max-height:600px) and (orientation:portrait) {
+  .info-p {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media (max-width:365px) and (orientation:portrait) {
+  .paires {padding:6px}
+  .boite-p {padding:6px;border-radius:14px}
+  .themes-p {gap:4px}
+  .boite-p {gap:6px 4px}
+  .paires .boite-p .bt {font-size:11px;letter-spacing:-.01em}
+}
+@media (max-height:620px) and (orientation:landscape) {
+  .paires {grid-template-columns:minmax(0,1fr) 264px;gap:7px;padding:6px}
+  .atelier-p {gap:5px}
+  .titre-p,.barre-p .bt span {display:none}
+  .boite-p {gap:8px;padding:8px}
+  .guides-p,.outils-p {padding:0;border:0;gap:7px}
+  .boite-p .bt {flex-direction:row;min-height:44px;font-size:13px;flex-shrink:0}
+  .outils-p .bt {flex-direction:column;gap:1px;padding:2px;font-size:12px;line-height:1.1}
+  .themes-p {grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .paires .carte-theme-p {height:44px}
+  .barre-p {gap:5px}
+  .barre-p .bt {padding:4px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .info-p {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media (max-height:360px) and (orientation:landscape) {
+  .paires {grid-template-columns:minmax(0,1fr) 232px;padding:5px}
+  .boite-p {gap:5px;padding:5px}
+  .themes-p {gap:5px}
+}
+@media (max-width:600px) and (orientation:landscape) {
+  .paires {grid-template-columns:minmax(0,1fr) 210px}
+  .themes-p {gap:4px}
+}
+@media (max-width:480px) {
+  .choix-p .panneau-corps {padding:12px}
+  .choisies-p,.proposees-p {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grille-p {gap:8px}
+  .paires .onglets-p .bt {font-size:13px;flex-direction:column;gap:2px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .dos-p,.face-p,.pile-p {transition:none}
+}
+
+/* Paires ne fait aucun bruit : ne pas proposer de réglage du son ici. */
+body[data-jeu=paires] .groupe:has(#seg-son) {display:none}
+
+/* ---- Quatre jeux dans l'en-tête ----
+   Quand la largeur manque, le nom passe sous l'image : chaque jeu garde
+   l'une et l'autre, et sa place. */
+@media (max-width:480px), (min-width:565px) and (max-width:739px) and (max-height:500px), (min-width:740px) and (max-width:1010px) {
+  .jeux {gap:4px}
+  .jeux .jeu {flex-direction:column;justify-content:center;gap:1px;min-width:56px;min-height:44px;padding:1px 6px;font-size:11px;line-height:1.1}
+  .jeux .jeu canvas {width:25px;height:25px;border-radius:6px}
+}
+@media (max-width:480px) {
+  .jeux .jeu {flex:0 1 84px}
+}
+@media (min-width:565px) and (max-width:739px) and (max-height:500px) {
+  .jeux {left:38.3%;gap:1px}
+  .jeux .jeu {min-width:48px;padding:1px 2px}
+}

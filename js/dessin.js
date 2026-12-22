@@ -24,13 +24,14 @@
   const teintes = 'ROJVGTBLPMAN';
   const ENCRE = '#36475a';
 
-  /* La gomme est plus large que le crayon à nom égal : on efface une zone,
-     on ne la redessine pas. Le diamètre est gardé dans chaque trait, donc
+  /* Une seule taille pour les deux outils : la gomme suit le crayon choisi.
+     Elle reste un peu plus large que lui, pour effacer un trait en un seul
+     passage sans emporter ses voisins. Le diamètre est gardé dans chaque trait, donc
      changer ces valeurs ne modifiera jamais un dessin déjà fait. */
   const tailles = [
-    {nom:'Fin',    crayon:10, gomme:40},
-    {nom:'Moyen',  crayon:24, gomme:80},
-    {nom:'Épais',  crayon:54, gomme:130}
+    {nom:'Fin',    crayon:10, gomme:24},
+    {nom:'Moyen',  crayon:24, gomme:44},
+    {nom:'Épais',  crayon:54, gomme:84}
   ];
 
   /* ============ Les images à colorier ============
@@ -625,8 +626,13 @@
 
      La courbe passe par le milieu de chaque paire de points : le trait
      est lisse sans aucun calcul après coup. Le tracé en direct et le
-     tracé rejoué suivent exactement la même géométrie, sinon le dessin
-     bougerait d'un cheveu à chaque annulation. */
+     tracé rejoué passent par la même fonction, sinon le dessin bougerait
+     d'un cheveu à chaque annulation.
+
+     Un morceau se peint toujours d'un seul tenant. Bout par bout, les
+     bords adoucis se superposent et foncent : le crayon bave, et la gomme
+     ronge plus large qu'elle. L'iPad, qui donne beaucoup de points, le
+     montrait nettement. */
   function preparer(c,a){
     c.lineCap=c.lineJoin='round';
     c.lineWidth=a.d;
@@ -634,17 +640,18 @@
     c.strokeStyle=c.fillStyle=a.gomme?'#000':palette[a.c-1][1];
   }
   function point(c,a,x,y){c.beginPath();c.arc(x,y,a.d/2,0,Math.PI*2);c.fill();}
+  function tracerMorceau(c,a,m){
+    const n=m.length;
+    if(n===2){point(c,a,m[0],m[1]);return;}
+    c.beginPath();c.moveTo(m[0],m[1]);
+    c.lineTo((m[0]+m[2])/2,(m[1]+m[3])/2);
+    for(let i=2;i<n-2;i+=2)c.quadraticCurveTo(m[i],m[i+1],(m[i]+m[i+2])/2,(m[i+1]+m[i+3])/2);
+    c.lineTo(m[n-2],m[n-1]);
+    c.stroke();
+  }
   function tracer(c,a){
     preparer(c,a);
-    a.p.forEach(m=>{
-      const n=m.length;
-      if(n===2){point(c,a,m[0],m[1]);return;}
-      c.beginPath();c.moveTo(m[0],m[1]);
-      c.lineTo((m[0]+m[2])/2,(m[1]+m[3])/2);
-      for(let i=2;i<n-2;i+=2)c.quadraticCurveTo(m[i],m[i+1],(m[i]+m[i+2])/2,(m[i+1]+m[i+3])/2);
-      c.lineTo(m[n-2],m[n-1]);
-      c.stroke();
-    });
+    a.p.forEach(m=>tracerMorceau(c,a,m));
     c.globalCompositeOperation='source-over';
   }
   /* ============ Garder un dessin ============
@@ -802,7 +809,7 @@
     let d=indice>=0?decoder(liste[indice]):nouveau();
     if(indice<0)d.nom=nommer(d);
     let initial=figer(d),hist={avant:0,apres:[]};
-    let choix={couleur:7,outil:'crayon',peindre:'crayon',taille:{crayon:1,gomme:2}};
+    let choix={couleur:7,outil:'crayon',peindre:'crayon',taille:1};
     if(session){
       ({d,initial,hist,indice,choix}=session);
       if(indice>=0&&JSON.stringify(liste[indice])!==JSON.stringify(encoder(initial)))indice=-1;
@@ -855,6 +862,8 @@
     const cercle=$('.cercle-d'),dialogue=$('dialog'),corps=$('.panneau-corps'),message=$('#instruction-d');
     const boutonsCouleur=$('.couleurs-d');
     const c=toile.getContext('2d'),g=guide.getContext('2d');
+    /* La feuille telle qu'elle était avant le morceau en cours. */
+    const fond=document.createElement('canvas'),f=fond.getContext('2d');
     btn('exporter').title='Enregistrer ou imprimer';
     btn('exporter').setAttribute('aria-label',btn('exporter').title);
 
@@ -871,7 +880,7 @@
     function aZones(){return !!parties[d.partie].zones;}
     function diametre(){
       const o=choix.outil==='gomme'?'gomme':'crayon';
-      return tailles[choix.taille[o]][o];
+      return tailles[choix.taille][o];
     }
 
     /* ---- La collection, écrite comme celle de Briques ---- */
@@ -919,7 +928,8 @@
       terminer();
       papier.style.width=w+'px';papier.style.height=h+'px';
       /* Des pixels entiers : une feuille à cheval sur deux pixels est floue. */
-      papier.style.left=Math.round((r.width-w)/2)+'px';papier.style.top=Math.round((r.height-h)/2)+'px';
+      const caler=(debut,marge)=>Math.round(debut+marge)-debut+'px';
+      papier.style.left=caler(r.left,(r.width-w)/2);papier.style.top=caler(r.top,(r.height-h)/2);
       toile.width=guide.width=W;toile.height=guide.height=HH;
       dessinerGuide();dessinerTraits();
       if(curseur)montrerCercle(curseur.x,curseur.y);
@@ -1024,31 +1034,48 @@
       }else{
         a={d:diametre(),p:[]};
         if(choix.outil==='gomme')a.gomme=1;else a.c=choix.couleur;
-        preparer(c,a);
       }
-      geste={id,type,temps,a,x,y,dedans:false,morceau:null,pas:Math.max(1.5,2/echelle)};
-      if(a&&a.p){ouvrirMorceau();ajouterPoint(x,y);geste.dedans=true;}
+      geste={id,type,temps,a,x,y,dedans:false,morceau:null,image:0,pas:Math.max(1.5,2/echelle)};
+      if(a&&a.p){garderFond();ouvrirMorceau(x,y);geste.dedans=true;peindreMorceau();}
     }
-    function ouvrirMorceau(){geste.morceau=[];geste.a.p.push(geste.morceau);}
+    function garderFond(){
+      if(fond.width!==toile.width||fond.height!==toile.height){fond.width=toile.width;fond.height=toile.height;}
+      else f.clearRect(0,0,fond.width,fond.height);
+      f.drawImage(toile,0,0);
+    }
+    /* Remettre la feuille d'avant, puis peindre le morceau entier. */
+    function peindreMorceau(m=geste.morceau){
+      c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';
+      c.clearRect(0,0,toile.width,toile.height);c.drawImage(fond,0,0);
+      c.setTransform(toile.width/L,0,0,toile.height/H,0,0);
+      preparer(c,geste.a);tracerMorceau(c,geste.a,m);
+      c.globalCompositeOperation='source-over';
+    }
+    /* Une seule peinture par image, quel que soit le nombre de points.
+       Le trait rejoint le doigt, même si le dernier point n'est pas gardé. */
+    function peindreBientot(){
+      const e=geste;
+      if(!e.image)e.image=requestAnimationFrame(()=>{
+        e.image=0;
+        if(geste!==e||!e.dedans)return;
+        const m=e.morceau,n=m.length;
+        peindreMorceau(Math.hypot(e.x-m[n-2],e.y-m[n-1])<.5?m:m.concat(e.x,e.y));
+      });
+    }
+    function ouvrirMorceau(x,y){
+      geste.morceau=[];geste.a.p.push(geste.morceau);
+      geste.suivi=[x,y];ajouterPoint(x,y);
+    }
     function ajouterPoint(x,y,force){
       const m=geste.morceau,n=m.length;
       x=Math.round(x*2)/2;y=Math.round(y*2)/2;
-      if(!n){m.push(x,y);point(c,geste.a,x,y);return;}
-      if(Math.hypot(x-m[n-2],y-m[n-1])<(force?.5:geste.pas))return;
+      if(n&&Math.hypot(x-m[n-2],y-m[n-1])<(force?.5:geste.pas))return;
       m.push(x,y);
-      c.beginPath();
-      if(n===2){c.moveTo(m[0],m[1]);c.lineTo((m[0]+x)/2,(m[1]+y)/2);}
-      else{
-        c.moveTo((m[n-4]+m[n-2])/2,(m[n-3]+m[n-1])/2);
-        c.quadraticCurveTo(m[n-2],m[n-1],(m[n-2]+x)/2,(m[n-1]+y)/2);
-      }
-      c.stroke();
+      /* Un très long trait continue dans un nouveau morceau : repeindre
+         des milliers de points à chaque image finirait par ralentir. */
+      if(!force&&n>=800){finirMorceau();ouvrirMorceau(x,y);}
     }
-    function finirMorceau(){
-      const m=geste.morceau,n=m.length;
-      if(n<4)return;
-      c.beginPath();c.moveTo((m[n-4]+m[n-2])/2,(m[n-3]+m[n-1])/2);c.lineTo(m[n-2],m[n-1]);c.stroke();
-    }
+    function finirMorceau(){peindreMorceau();garderFond();}
     function avancer(x,y){
       const e=geste;
       if(!e.a||!e.a.p)return;
@@ -1056,14 +1083,21 @@
       if(dedans){
         /* De retour sur la feuille : repartir du bord franchi, sans
            relier l'endroit de la sortie à celui du retour. */
-        if(!e.dedans){ouvrirMorceau();ajouterPoint(...bord(x,y,e.x,e.y));}
-        ajouterPoint(x,y);
+        if(!e.dedans)ouvrirMorceau(...bord(x,y,e.x,e.y));
+        /* Suivre le doigt de très près, sans copier ses tremblements : un
+           petit écart n'est rattrapé qu'en partie, un geste ample l'est
+           tout de suite. */
+        const s=e.suivi,dx=x-s[0],dy=y-s[1];
+        const k=e.id==='clavier'?1:Math.min(1,Math.hypot(dx,dy)*echelle/5);
+        s[0]+=dx*k;s[1]+=dy*k;
+        ajouterPoint(s[0],s[1]);
       }else if(e.dedans){ajouterPoint(...bord(e.x,e.y,x,y),true);finirMorceau();}
       e.dedans=dedans;e.x=x;e.y=y;
+      if(dedans)peindreBientot();
     }
     function terminer(){
       if(!geste)return;
-      if(geste.dedans){ajouterPoint(geste.x,geste.y,true);finirMorceau();}
+      if(geste.dedans){ajouterPoint(geste.x,geste.y,true);peindreMorceau();}
       const {a,id}=geste;
       geste=null;
       c.globalCompositeOperation='source-over';
@@ -1175,7 +1209,7 @@
 
     function choisirTaille(){
       const outil=choix.outil==='gomme'?'gomme':'crayon';
-      const cartes=ouvrir(outil==='gomme'?'Taille de la gomme':'Taille du crayon','');
+      const cartes=ouvrir(outil==='gomme'?'Taille de la gomme':'Taille du crayon','La gomme et le crayon gardent la même taille : Fin, Moyen ou Épais.');
       const reduire=Math.min(echelle,84/tailles[2][outil]);
       tailles.forEach((t,k)=>{
         const e=document.createElement('span'),i=document.createElement('i'),D=Math.max(2,t[outil]*reduire);
@@ -1183,7 +1217,7 @@
         i.style.height=D+'px';i.style.width=Math.max(72,D)+'px';
         if(outil==='crayon')i.style.background=palette[choix.couleur-1][1];
         if(outil==='gomme'||choix.couleur===11)i.classList.add('blanc-d');
-        carte(cartes,t.nom,()=>{choix.taille[outil]=k;maj();dialogue.close();},{actif:choix.taille[outil]===k,image:e});
+        carte(cartes,t.nom,()=>{choix.taille=k;maj();dialogue.close();},{actif:choix.taille===k,image:e});
       });
     }
 

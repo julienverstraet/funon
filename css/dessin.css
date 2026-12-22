@@ -239,16 +239,3 @@
    joue l'avertisseur du métro, ferait chercher ce qu'il change ici. */
 body[data-jeu=dessin] .groupe:has(#seg-son) {display:none}
 
-/* ---- Trois jeux dans l'en-tête ----
-   Les règles à deux jeux sont dans briques.css. Quand la largeur manque,
-   le nom passe sous l'image : chaque jeu garde l'une et l'autre. */
-@media (max-width:350px) and (orientation:portrait) {
-  .jeux {gap:2px}
-  .jeux .jeu {padding:3px 7px 3px 3px;gap:5px}
-  .jeux .jeu canvas {width:28px;height:28px}
-}
-@media (max-height:500px) and (min-width:565px) and (max-width:739px) {
-  .jeux {left:40%;gap:3px}
-  .jeux .jeu {flex-direction:column;justify-content:center;gap:1px;min-width:52px;padding:1px 4px;font-size:11px;line-height:1.1}
-  .jeux .jeu canvas {width:25px;height:25px;border-radius:6px}
-}
