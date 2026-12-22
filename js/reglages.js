@@ -66,9 +66,9 @@
        app.js qui le dit, au moment où il change de jeu. Avec un seul
        jeu la question ne se pose pas encore, mais la mécanique est là
        pour le jour où elle se posera. */
-    voyageurs: false,
+    voyageurs: true,
     resonance: false,
-    retroviseur: false,
+    retroviseur: true,
     rame: 'bleu',
     theme: 'appareil'
   };
@@ -104,9 +104,9 @@
     reglages.debit = valide(garde.debit, ['normal', 'pose'], 'normal');
     Voix.configurer(reglages.voixLocale, reglages.debit);
     reglages.mouvement = valide(garde.mouvement, ['normal', 'reduit'], mouvementDefaut);
-    reglages.voyageurs = garde.voyageurs === true;
+    reglages.voyageurs = garde.voyageurs !== false;
     reglages.resonance = garde.resonance === true;
-    reglages.retroviseur = garde.retroviseur === true;
+    reglages.retroviseur = garde.retroviseur !== false;
     reglages.rame      = valide(garde.rame, COULEURS_RAME, 'bleu');
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 

@@ -3499,26 +3499,29 @@
       c.restore();
     }
 
-    // Trois façades maximum, remplacées à la station suivante.
+    // La cabine et le rétroviseur partagent les mêmes petites façades.
     var devantures={};
+    function imageMobilier(genre,style) {
+      var entree=devantures[genre];
+      if (entree && entree.style===style) return entree.image;
+      var bac=genre==='bac',plan=genre==='plan';
+      var w=bac ? .28 : plan ? .74 : genre==='appel' ? .20 : .52;
+      var h=bac ? .98 : plan ? 2.10 : 1.94;
+      var t=document.createElement('canvas');
+      t.width=Math.round(200*w);t.height=Math.round(100*h);
+      var g=t.getContext('2d');
+      g.translate(t.width/2,t.height);
+      facadeMobilier(g,w,h,bac,plan,style,genre);
+      devantures[genre]={style:style,image:t};
+      return t;
+    }
     function mobilier(c, X, s, d, genre, style) {
-      var bac = genre === 'bac', plan = genre === 'plan', appel=genre==='appel';
-      var w = bac ? .28 : plan ? .74 : appel ? .20:.52;
-      var h = bac ? .98 : plan ? 2.10 : 1.94;
-      var z = bac ? .49 : plan ? .13 : appel ? .24:.78;
+      var image=imageMobilier(genre,style),w=image.width/200,h=image.height/100;
+      var z=genre==='bac' ? .49 : genre==='plan' ? .13 : genre==='appel' ? .24 : .78;
       ombreAuSol(c,X-s*w,X+s*w,d,d+z,s);
       quadFlanc(c,X-s*w,HQ,HQ+h,d,d+z,'#364656');
-      var entree=devantures[genre];
-      if (!entree || entree.style!==style) {
-        var t=document.createElement('canvas');
-        t.width=Math.round(200*w); t.height=Math.round(100*h);
-        var g=t.getContext('2d');
-        g.translate(t.width/2,t.height);
-        facadeMobilier(g,w,h,bac,plan,style,genre);
-        entree=devantures[genre]={style:style,image:t};
-      }
       surQuai(c,X,d);
-      c.drawImage(entree.image,-w*100,-h*100);
+      c.drawImage(image,-image.width/2,-image.height);
       c.restore();
     }
 
@@ -5444,6 +5447,76 @@
       var w=Math.min(L*.31,H*.49,235*ratio());
       c.drawImage(miroir,L*.036,H*.055,w,w*208/440);
     }
+    // Sur le quai de droite, les profondeurs sont inversées dans le miroir.
+    // Les objets et les voyageurs sont peints dans le même ordre de distance.
+    function quaiMiroir(g,a,position,voyageurs){
+      function rectangle(col,x,y,w,h){g.fillStyle=col;g.fillRect(x,y,w,h);}
+      function personne(pose,tenue,X,sens){
+        var pers=portrait(pose,tenue);
+        g.save();g.translate(X,0);g.scale(sens,1);
+        g.drawImage(pers.image,0,0,96,184,-36,-183,96,184);
+        g.translate(pers.x,pers.y);g.rotate(pers.inclinaison);
+        g.drawImage(pers.image,0,184,96,60,-32,-41,96,60);
+        g.restore();
+      }
+      var meubles=a.droite;
+      for(var i=meubles.length-1;i>=0;i--){
+        var obj=meubles[i],type=obj.type;
+        var d=position-obj.z;
+        if(d<1.6 || d>55)continue;
+        var lat;
+        switch(type){
+          case 'banc':case 'bancOccupe':lat=3.12;break;
+          case 'pilier':lat=3.34;break;
+          case 'bac':case 'boissons':case 'plan':case 'tickets':case 'appel':lat=3.54;break;
+          case 'afficheur':lat=1.6;break;
+          case 'panneau':case 'panneauProche':case 'duo':case 'attente':
+            if(!voyageurs||d>37)continue;
+            lat=type==='panneau'?2.36:type==='duo'?1.26:.77;break;
+          default:continue;
+        }
+        var e=398/d,u=269+lat*e,sol=91+1.54*e;
+        if(u-1.5*e>429)continue;
+        var tenue=(a.style.variante+a.index+i)%3;
+        g.save();g.translate(u,sol);g.scale(e/100,e/100);
+        g.globalAlpha*=borne(Math.min((d-1.6)/1.8,(55-d)/10),0,1);
+        if(type!=='afficheur'){
+          g.fillStyle='rgba(20,30,40,.35)';g.beginPath();g.ellipse(0,0,49,7,0,0,Math.PI*2);g.fill();
+        }
+        switch(type){
+          case 'pilier':
+            rectangle('#4a5a64',-25,-280,52,280);
+            rectangle('#d1d1c5',-15,-278,40,265);
+            rectangle(a.style.teinte,-25,-184,52,82);
+            rectangle('#253748',-26,-22,54,22);
+            break;
+          case 'banc':case 'bancOccupe':
+            rectangle('#374858',-36,-44,12,44);rectangle('#374858',38,-45,10,44);
+            rectangle('#694936',20,-103,34,62);
+            rectangle('#cf9d68',26,-101,28,21);rectangle('#b78756',26,-74,28,19);
+            rectangle('#714732',-48,-46,103,10);rectangle('#d4a675',-48,-55,103,11);
+            if(type==='bancOccupe' && voyageurs && d<37)personne(0,tenue,-4,-1);
+            break;
+          case 'afficheur':
+            g.translate(0,-29);
+            rectangle('#394552',-80,-290,8,45);rectangle('#394552',74,-290,8,45);
+            rectangle('#122333',-117,-255,234,61);
+            rectangle(a.style.teinte,-108,-246,34,34);
+            rectangle('#ecf3f5',-64,-242,139,8);
+            rectangle('#f0b858',34,-219,61,9);
+            break;
+          case 'duo':personne(1,tenue,0,1);personne(2,(tenue+1)%3,112,-1);break;
+          case 'attente':personne(3,tenue,0,-1);break;
+          case 'panneau':case 'panneauProche':personne(4,tenue,0,-1);break;
+          default:
+            var image=imageMobilier(type,a.style);
+            rectangle('#394b5a',-image.width*.55,-image.height,image.width*.25,image.height);
+            g.drawImage(image,-image.width*.36,-image.height,image.width*.86,image.height);
+        }
+        g.restore();
+      }
+    }
+
     function vueArriere(g,a,p,voyageurs,position) {
       function rect(col,x,y,w,h){ g.fillStyle=col; g.fillRect(x,y,w,h); }
       // Les rails et la bordure convergent au même point de fuite.
@@ -5474,30 +5547,43 @@
         g.lineTo(192,134);g.lineTo(-84,151);g.closePath();
         g.restore();
       }
-      // Le décor s'éloigne selon les mètres parcourus, y compris au freinage.
+      // Le mur du tunnel longe la rame. À profondeur égale, il est
+      // beaucoup plus près de la caméra que le mur du fond d'un quai.
       if(debut>0 || fin<LONG_RAME){
-        pan('#293644',250,96,454,-58);
-        pan('#38434d',456,-20,456,209);
-        pan('#17212b',-76,245,467,208);
-        pan('#495664',-121,249,-114,249);
-        pan('#263240',-114,249,-88,249);
-        pan('#36414e',443,214,465,214);
-        pan('#0d1520',461,95,461,107);
-        pan('#101821',461,114,461,121);
-        pan('#6a7074',461,96,461,98);
-        pan('#222f3a',461,148,461,167);
-        pan('#697078',461,148,461,151);
+        pan('#293644',250,96,460,-210);
+        pan('#414c56',460,-210,460,740);
+        pan('#15212d',-76,245,460,740);
+        // La banquette technique et l'ombre de la caisse délimitent
+        // l'espace étroit entre la rame et le pied de la paroi.
+        pan('#0b1520',-76,245,156,245);
+        pan('#28343f',460,323,460,740);
+        pan('#53616a',460,320,214,320);
+        pan('#394754',460,327,251,327);
+        pan('#1e2935',214,320,214,434);
+        pan('#839091',214,320,226,320);
         for(var d=position%ECART_VOUSSOIR;d<LONG_RAME;d+=ECART_VOUSSOIR){
-          var k=echelle(d);
-          g.beginPath();sectionArriere(d);
-          g.strokeStyle='#1f2c39';g.lineWidth=8*k;g.stroke();
-          g.strokeStyle='#56616d';g.lineWidth=1.5*k;g.stroke();
+          var k=4.5/Math.max(.7,d),u=269+47*k;
+          g.beginPath();g.moveTo(u,91+56*k);g.lineTo(u,91-73*k);
+          g.quadraticCurveTo(u,91-160*k,269-214*k,91-160*k);
+          g.strokeStyle='#202e3a';g.lineWidth=7*k;g.stroke();
+          g.strokeStyle='#657480';g.lineWidth=1.6*k;g.stroke();
+        }
+        // Faisceaux et supports fixés au mur.
+        for(var i=0;i<3;i++){
+          var y=129+37*i;
+          pan('#101923',461,y,461,y+19);
+          pan('#72818b',461,y,461,y+4);
+        }
+        for(var d=position%6;d<LONG_RAME;d+=6){
+          var k=4.5/Math.max(.7,d);
+          rect('#1a2631',269+41*k,91+5*k,6*k,32*k);
+          rect('#78858a',269+41*k,91+5*k,2*k,32*k);
         }
         for(var d=(position+6)%(2*LAMPE_ECART_M);d<LONG_RAME;d+=2*LAMPE_ECART_M){
-          var k=echelle(d),u=269+175*k,y=91-39*k;
-          g.drawImage(tache('retro','rgba(255,230,173,.44)','rgba(255,230,173,0)'),u-63*k,y-49*k,126*k,98*k);
-          rect('#192532',u-13*k,y-8*k,29*k,16*k);
-          rect('#f6dfb4',u-10*k,y-5*k,21*k,10*k);
+          var k=4.5/Math.max(.7,d),u=269+46*k,y=91-39*k;
+          g.drawImage(tache('retro','rgba(255,230,173,.44)','rgba(255,230,173,0)'),u-36*k,y-49*k,78*k,98*k);
+          rect('#192532',u-4*k,y-8*k,12*k,16*k);
+          rect('#f6dfb4',u-2*k,y-5*k,8*k,10*k);
         }
       }
       if(a){
@@ -5520,11 +5606,7 @@
           var y=91+106*echelle(d);
           rect('rgba(30,46,54,.22)',269-(y-91)*1.46,y,310,1);
         }
-        for(var d=decalage+78;d>=debut;d-=13){
-          var k=echelle(d)*1.32;
-          rect('#636e75',269+140*k,91-91*k,7*k,186*k);
-          rect(a.style.teinte,269+140*k,91-42*k,8*k,54*k);
-        }
+        quaiMiroir(g,a,position,voyageurs);
         g.restore();
         var bord=debut>0?debut:fin;
         if(bord>0 && bord<LONG_RAME){
@@ -5577,21 +5659,6 @@
       if(obscurite>0){
         g.fillStyle='rgba(5,12,22,'+(.45*obscurite)+')';
         g.beginPath();g.moveTo(-32,-64);g.lineTo(269,91);g.lineTo(-32,211);g.fill();
-      }
-      if(a && voyageurs){
-        // Les voyageurs sont ancrés au quai et passent derrière la cabine.
-        for(var j=0;j<11;j++){
-          var d=decalage+77-j*9;
-          if(d<1.6 || d>34 || d<debut || d>fin)continue;
-          var e=3.1/d,u=269+(j%2?175:132)*e,y=91+e*145;
-          g.save();g.globalAlpha*=borne(Math.min((34-d)/8,(d-1.6)/1.8),0,1);
-          g.fillStyle='rgba(28,39,50,.35)';g.beginPath();g.ellipse(u,y,31*e,5*e,0,0,Math.PI*2);g.fill();
-          g.translate(u,y);g.scale(-e,e);
-          var pers=portrait(3,j%3);
-          g.drawImage(pers.image,0,0,96,184,-36,-183,96,184);
-          g.drawImage(pers.image,0,184,96,60,pers.x-32,pers.y-41,96,60);
-          g.restore();
-        }
       }
       var l=g.createLinearGradient(0,0,80,208);
       l.addColorStop(0,'rgba(239,249,255,.3)');l.addColorStop(.55,'rgba(230,245,255,0)');
