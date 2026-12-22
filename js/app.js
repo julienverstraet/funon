@@ -32,9 +32,11 @@
 
    ---- Et ce qui ne change pas ----
 
-   On retombe dans le dernier jeu utilisé, comme Calm'On retombe dans le
-   dernier jouet. Ouvrir l'application ne doit pas commencer par un
-   choix. */
+   On ouvre toujours sur Dessin, comme Time'On ouvre sur son minuteur :
+   même écran à chaque fois, et une feuille où le premier contact laisse
+   déjà une trace. Ouvrir l'application ne doit pas commencer par un
+   choix. Les autres jeux gardent leur place dans le sélecteur, et un
+   lien direct (?jeu=metro) ouvre celui qu'il nomme. */
 (function (global) {
   'use strict';
 
@@ -42,7 +44,11 @@
 
   /* L'ordre du sélecteur, et il ne change jamais : même geste à chaque
      fois. Chaque jeu garde sa place. */
-  var ORDRE = ['metro', 'briques'];
+  var ORDRE = ['metro', 'briques', 'dessin'];
+
+  /* Le jeu d'ouverture est à part de l'ordre : le changer ne doit pas
+     déplacer les boutons que l'on a appris à trouver. */
+  var DEPART = 'dessin';
 
   var scene;
   var instance = null, cleCourante = '';
@@ -130,7 +136,7 @@
   /* ============ Les jeux ============ */
 
   function choisir(cle, forcer) {
-    if (!Jeux[cle]) cle = ORDRE[0];
+    if (!Jeux[cle]) cle = DEPART;
     if (cle === cleCourante && !forcer) return;
 
     if (instance) {
@@ -155,7 +161,6 @@
       boutons[i].setAttribute('aria-pressed', boutons[i].dataset.cle === cle ? 'true' : 'false');
     }
 
-    Memoire.ecrire('dernier', cle);
     lancerBoucle();
     ajuster();
   }
@@ -272,9 +277,9 @@
 
     construireSelecteur();
 
-    /* Un lien direct peut ouvrir un jeu. Sinon, retrouver le dernier utilisé. */
+    /* Un lien direct peut ouvrir un jeu. Sinon, commencer par Dessin. */
     const demandeJeu = new URLSearchParams(global.location.search).get('jeu');
-    choisir(ORDRE.includes(demandeJeu) ? demandeJeu : Memoire.lire('dernier', ORDRE[0]), true);
+    choisir(ORDRE.includes(demandeJeu) ? demandeJeu : DEPART, true);
 
     /* ResizeObserver plutôt que l'événement resize : il voit aussi le
        passage en plein écran, la rotation et l'apparition des barres

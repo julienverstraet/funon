@@ -1,7 +1,7 @@
 /* memoire.js — ce que l'application garde, et où.
 
    Quatre choses, et rien d'autre : le réseau qu'on a nommé, le mode de
-   conduite, les réglages, le dernier jeu ouvert. Aucun historique
+   conduite, les réglages, les créations qu'on a choisi d'enregistrer. Aucun historique
    d'usage, aucune statistique, aucun score — il n'y a rien à mesurer
    ici, et c'est un choix, pas un oubli.
 

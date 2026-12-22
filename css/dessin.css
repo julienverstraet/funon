@@ -1,0 +1,254 @@
+/* Dessin — mêmes places, mêmes seuils et mêmes dimensions que Briques.
+   Les règles sont recopiées plutôt que partagées : retoucher un jeu ne
+   doit jamais déplacer les commandes de l'autre. */
+.dessin,.dessin * {box-sizing:border-box}
+.dessin {
+  flex:1;min-width:0;min-height:0;
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(235px,22vw,318px);
+  gap:14px;padding:14px;color:var(--ui-texte);background:var(--fond);
+  font-size:15px;line-height:1.3;
+}
+.dessin .bt,.couleurs-d button {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;min-width:44px;border:1px solid var(--ui-bouton-bord);
+  color:var(--ui-texte);background:var(--ui-bouton);font-size:14px;font-weight:650;
+  padding:6px 11px;border-radius:12px;cursor:pointer;line-height:1.22;
+  touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.dessin .bt svg {flex:none;width:21px;height:21px}
+.dessin .bt[aria-pressed=true],.dessin .couleurs-d [aria-pressed=true] {
+  outline:2px solid var(--ui-choisi);outline-offset:1px;
+}
+.dessin button:focus-visible,.dessin canvas:focus-visible {outline:3px solid var(--ui-focus)!important;outline-offset:1px}
+.dessin button:disabled {opacity:.42;cursor:default}
+@media (hover:hover) {
+  .dessin button:enabled:hover {border-color:var(--ui-texte)}
+}
+.dessin .bt[data-action=nouveau] {color:var(--ui-choisi);border-color:var(--ui-choisi);background:var(--plateau)}
+.atelier-d {display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;gap:10px}
+.barre-d,.info-d,.titre-d,.outils-d,.guides-d {display:flex;align-items:center;gap:8px}
+.barre-d {container-type:inline-size;min-width:0}
+.espace-d {flex:1}
+.barre-d .bt:not(:has(span)) {padding:5px}
+/* Quand la barre rétrécit, les mots s'effacent dans le même ordre que
+   dans Briques. Le nom reste lu par les lecteurs d'écran. */
+@container (max-width:745px) {
+  .barre-d [data-action=galerie] span,.barre-d [data-action=exporter] span {display:none}
+}
+@container (max-width:585px) {
+  .barre-d [data-action=nouveau] span {display:none}
+}
+@container (max-width:408px) {
+  .barre-d [data-action=taille] span {display:none}
+}
+@container (max-width:346px) {
+  .barre-d .bt {min-width:0;flex:1;padding:3px}
+  .barre-d .espace-d {display:none}
+}
+
+/* La feuille garde ses proportions : dessin.js lui donne sa taille. Elle
+   reste blanche dans les deux thèmes, comme l'image et l'impression. */
+/* Posée en absolu : sa taille suit celle du cadre et ne doit jamais la
+   fixer, sinon le cadre ne rétrécirait plus après une rotation. */
+.support-d {position:relative;min-width:0;min-height:0;overflow:hidden}
+.feuille-d {position:absolute;overflow:hidden;background:#fff;border-radius:6px;box-shadow:0 1px 5px #0003}
+.feuille-d canvas {position:absolute;inset:0;width:100%;height:100%;display:block}
+/* Repères : des carreaux sous le dessin, à l'écran seulement. */
+.reperes-d {background-image:linear-gradient(to right,#9fb6cc 1px,transparent 1px),linear-gradient(to bottom,#9fb6cc 1px,transparent 1px);background-size:calc(100%/8) calc(100%/6);background-position:-1px -1px}
+/* Les gestes du navigateur ne sont bloqués qu'ici : ailleurs, le zoom à
+   deux doigts et le défilement restent disponibles. */
+.traits-d {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;outline-offset:-4px!important}
+.dessin .traits-d:focus-visible {outline-offset:-4px}
+/* Le contour d'un coloriage passe devant les couleurs, sans gêner le doigt. */
+.guide-d {pointer-events:none;z-index:1}
+.dessin[data-partie=traces] .guide-d {z-index:0}
+.dessin[data-partie=traces] .traits-d {z-index:1}
+.cercle-d {position:absolute;z-index:2;top:0;left:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1.5px #142438a6,0 0 0 1.5px #ffffffb3}
+
+.info-d {padding:0 5px;min-height:28px;gap:12px}
+.info-d strong {color:var(--ui-choisi);flex:none}
+.info-d span {font-size:14px;color:var(--ui-texte-fort)}
+.boite-d {background:var(--plateau);border:1px solid var(--ui-bord);border-radius:18px;display:flex;flex-direction:column;justify-content:safe center;gap:clamp(12px,3vh,28px);padding:clamp(12px,1.3vw,20px);overflow:auto}
+.titre-d {justify-content:space-between;font-size:17px}
+.titre-d span {font-size:14px;color:var(--ui-texte-fort)}
+.couleurs-d {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dessin .couleurs-d button {position:relative;min-width:0;height:clamp(46px,8vh,78px);padding:2px;background:transparent;border:1px solid transparent}
+/* Une pastille de peinture : la teinte exacte au centre, un bord creusé. */
+.peinture-d {position:relative;flex:none;height:min(100%,62px);aspect-ratio:1;border-radius:50%;background:var(--teinte);
+  box-shadow:inset 0 0 0 1px #14243845,inset 0 4px 0 -1px #1424381f,inset 0 -4px 0 -1px #ffffff59}
+.couleurs-d [aria-pressed=true] .peinture-d::after {content:'';position:absolute;top:46%;left:50%;width:15px;height:8px;transform:translate(-50%,-50%) rotate(-45deg);border-left:3px solid var(--coche);border-bottom:3px solid var(--coche)}
+.code-d:empty {display:none}
+/* Coloriage magique : le code s'écrit à côté de sa couleur. */
+.dessin .codes-d button {gap:7px;padding:4px;background:var(--ui-bouton);border-color:var(--ui-bouton-bord);height:clamp(46px,7vh,62px)}
+.codes-d .peinture-d {height:min(100%,34px)}
+.code-d {font-size:19px;font-weight:700;white-space:nowrap}
+.outils-d,.guides-d {gap:10px}
+.boite-d .bt {flex:1;font-size:14px;min-height:62px;padding:7px 4px;flex-direction:column}
+.guides-d {padding-top:16px;border-top:1px solid var(--ui-bord)}
+
+/* ---- Les fenêtres ---- */
+.choix-d .panneau-pied {margin:0;padding:8px 14px}
+.choix-d [data-action=fermer] .ico {stroke-width:2.4}
+.choix-d .cartes-d {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.cartes-d .bt {flex-direction:column;padding:8px;min-height:72px;min-width:0;overflow-wrap:anywhere}
+.cartes-d canvas {width:100%;height:auto;max-height:120px;object-fit:contain;background:#fff;border-radius:7px}
+.cartes-d .bt small {font-weight:500;color:var(--ui-texte-fort)}
+.choix-d .creation-d {display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.creation-d .bt:first-child {width:100%;flex:1}
+.choix-d .suppression-d {background:transparent;min-width:44px;min-height:44px;padding:5px}
+.choix-d .destinations-d {grid-template-columns:repeat(2,minmax(0,1fr))}
+.destinations-d .bt {min-height:118px;padding:12px 6px}
+.destinations-d .bt .ico {width:30px;height:30px;color:var(--ui-choisi)}
+.destinations-d small {line-height:1.35}
+.choix-d .modeles-d {margin:12px 0 4px;gap:10px}
+.dessin .modeles-d .bt {gap:4px;padding:7px}
+.choix-d .modeles-d.seul-d {grid-template-columns:minmax(0,260px);justify-content:center}
+.niveaux-d {display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;margin-top:12px}
+.dessin .niveaux-d .bt {padding:5px 2px;min-width:0;gap:5px}
+.dessin .niveaux-d .ico {width:20px;height:20px}
+.dessin .niveaux-d[aria-label^=Diff] .ico {fill:currentColor;stroke-width:1;width:18px;height:18px}
+.trait-d {display:grid;place-items:center;width:100%;min-height:96px;background:#fff;border-radius:7px;overflow:hidden}
+.trait-d i {display:block;border-radius:99px}
+.trait-d .blanc-d {background:#fffaf0;box-shadow:0 0 0 1.5px #465164}
+
+@media (max-width:760px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+  .dessin {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:9px;gap:7px}
+  .atelier-d {gap:6px}
+  .barre-d {gap:5px}
+  .barre-d .bt {padding:5px 9px;font-size:13px}
+  .info-d {min-height:36px;gap:7px;font-size:13px;padding:0 2px}
+  .info-d span {font-size:12px}
+  /* Outils, Modèles et Repères tiennent sur une seule rangée. */
+  .boite-d {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px}
+  .titre-d,.couleurs-d {grid-column:1/-1}
+  .titre-d {font-size:14px;line-height:1.1}
+  .outils-d,.guides-d {display:contents}
+  .dessin:is([data-partie=coloriage],[data-partie=magique]) .boite-d {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .boite-d .bt {min-height:48px;font-size:12px;gap:3px}
+  .couleurs-d {grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .dessin .couleurs-d button {height:clamp(44px,6.6vh,66px)}
+  .couleurs-d.codes-d {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* Écran étroit et court : la feuille passe avant les libellés. */
+@media (max-width:760px) and (max-height:700px) and (orientation:portrait) {
+  .titre-d {display:none}
+  .dessin .codes-d button {height:44px}
+}
+@media (max-width:760px) and (max-height:600px) and (orientation:portrait) {
+  .info-d {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+/* Garder six couleurs de 44 px par rangée jusqu'à 320 px de large. */
+@media (max-width:365px) and (orientation:portrait) {
+  .dessin {padding:6px}
+  /* Sept commandes de même largeur, la plus proche possible de 44 px. */
+  .barre-d {gap:2px}
+  .dessin .barre-d .bt {padding:3px}
+  .boite-d {padding:6px;border-radius:14px}
+  .couleurs-d {gap:4px}
+  .dessin .boite-d .bt {font-size:11px}
+  .dessin .codes-d button {gap:5px;padding:3px}
+  .codes-d .peinture-d {height:30px}
+  .choix-d .cartes-d:not(.modeles-d) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:315px) and (orientation:portrait) {
+  .couleurs-d {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-height:620px) and (orientation:landscape) {
+  .dessin {grid-template-columns:minmax(0,1fr) 264px;gap:7px;padding:6px}
+  .atelier-d {gap:5px}
+  .titre-d,.barre-d .bt span {display:none}
+  .boite-d {gap:8px;padding:8px}
+  .guides-d,.outils-d {padding:0;border:0;gap:7px}
+  .boite-d .bt {flex-direction:row;min-height:44px;font-size:13px;flex-shrink:0}
+  .couleurs-d {grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .dessin .couleurs-d button {height:44px}
+  .barre-d {gap:5px}
+  .barre-d .bt {padding:4px}
+  .dessin .codes-d button {gap:5px;padding:3px}
+  .codes-d .peinture-d {height:28px}
+  .code-d {font-size:17px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  /* Trois outils côte à côte : l’image au-dessus du mot, comme en portrait. */
+  .outils-d .bt {flex-direction:column;gap:0;padding:2px 1px;font-size:12px}
+  .outils-d .bt svg {width:19px;height:19px}
+  .info-d {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media (max-height:360px) and (orientation:landscape) {
+  .dessin {grid-template-columns:minmax(0,1fr) 232px;padding:5px}
+  .boite-d {gap:5px;padding:5px}
+  .couleurs-d {gap:5px}
+}
+@media (max-width:600px) and (orientation:landscape) {
+  .dessin {grid-template-columns:minmax(0,1fr) 210px}
+  .couleurs-d {gap:4px}
+  .outils-d .bt {font-size:11px}
+}
+@media (max-width:480px) {
+  .dessin .niveaux-d[aria-label=Partie] .bt {flex-direction:column;gap:2px}
+}
+@media (max-width:400px) {
+  .choix-d .panneau-corps {padding:12px}
+  .choix-d .modeles-d {gap:8px}
+  .dessin .modeles-d .bt {padding:5px 3px;font-size:13px}
+  .niveaux-d {gap:6px}
+  .dessin .niveaux-d .bt {font-size:12px;flex-direction:column;gap:2px}
+}
+@media (max-height:500px) and (min-width:540px) {
+  .choix-d .panneau-corps {padding:10px 14px}
+  .choix-d .niveaux-d {margin-top:6px}
+  .choix-d .modeles-d canvas {max-height:72px}
+  .choix-d .modeles-d {gap:8px;margin-top:8px}
+  .trait-d {min-height:88px}
+}
+
+/* ---- L'aide : le geste montré, puis dit en une phrase ---- */
+.geste-d {display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center;margin-top:12px}
+.geste-d canvas,.fleche-d {width:112px;aspect-ratio:4/3;border-radius:7px;background:#fff}
+.geste-d canvas {height:auto;display:block}
+.fleche-d {display:grid;place-items:center;background:var(--ui-bouton);border:1px solid var(--ui-bouton-bord)}
+.fleche-d .ico {width:38px;height:38px}
+.geste-d p {margin:0}
+.geste-d strong {display:block;color:var(--ui-choisi)}
+
+/* ---- L'image, indépendante de la feuille et de ses commandes ---- */
+.export-d {display:grid;gap:12px;justify-items:center;margin-top:8px}
+.export-d img {display:block;max-width:100%;width:auto;max-height:40vh;border-radius:9px;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default}
+.export-d label,.sorties-d {display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.export-d label {min-height:44px;cursor:pointer}
+.export-d input {height:21px;width:21px;accent-color:var(--ui-choisi)}
+.export-d .aide {margin:0;text-align:center}
+.sorties-d .btn {color:var(--ui-texte);text-decoration:none;font-size:14px;padding:8px}
+.tirage-d {display:none}
+@media (max-height:500px) and (orientation:landscape) {
+  .export-d {grid-template-columns:1fr 1fr;gap:4px 10px}
+  .export-d img {grid-row:1/3;max-height:36vh}
+  .export-d .aide {grid-column:1/-1}
+}
+@media (max-width:400px) {
+  .geste-d {grid-template-columns:88px minmax(0,1fr);gap:10px}
+  .geste-d canvas,.fleche-d {width:88px}
+}
+@media print {
+  html:has(body.impression-d),body.impression-d {display:block!important;overflow:visible!important;height:auto!important;width:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:white!important}
+  body.impression-d > :not(.tirage-d),body.impression-d dialog,body.impression-d dialog::backdrop {display:none!important}
+  body.impression-d > .tirage-d {display:block!important;width:100%;max-height:97vh;object-fit:contain;break-inside:avoid}
+}
+
+/* Dessin ne fait aucun bruit : proposer un réglage du son, dont l'essai
+   joue l'avertisseur du métro, ferait chercher ce qu'il change ici. */
+body[data-jeu=dessin] .groupe:has(#seg-son) {display:none}
+
+/* ---- Trois jeux dans l'en-tête ----
+   Les règles à deux jeux sont dans briques.css. Quand la largeur manque,
+   le nom passe sous l'image : chaque jeu garde l'une et l'autre. */
+@media (max-width:350px) and (orientation:portrait) {
+  .jeux {gap:2px}
+  .jeux .jeu {padding:3px 7px 3px 3px;gap:5px}
+  .jeux .jeu canvas {width:28px;height:28px}
+}
+@media (max-height:500px) and (min-width:565px) and (max-width:739px) {
+  .jeux {left:40%;gap:3px}
+  .jeux .jeu {flex-direction:column;justify-content:center;gap:1px;min-width:52px;padding:1px 4px;font-size:11px;line-height:1.1}
+  .jeux .jeu canvas {width:25px;height:25px;border-radius:6px}
+}

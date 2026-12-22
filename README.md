@@ -689,7 +689,8 @@ Ce qui est gardé l'est dans le `localStorage` du navigateur, préfixé `funon.`
 | `funon.reseau` | les lignes, leurs couleurs, leurs stations, dans l'ordre |
 | `funon.mode` | promenade, conduite ou précision |
 | `funon.reglages` | son, annonces, mouvement, thème |
-| `funon.dernier` | le dernier jeu ouvert |
+| `funon.briques-v1`, `funon.briques-options` | les constructions enregistrées, l’affichage choisi |
+| `funon.dessin-v1`, `funon.dessin-options` | les dessins enregistrés, l’affichage des repères |
 
 **Attention au quota partagé.** Les cinq applications de la suite sont servies
 depuis la même origine `julienverstraet.github.io` : elles partagent **un seul
@@ -760,6 +761,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 | `js/reglages.js` | les cinq réglages |
 | `js/reseau.js` | le réseau et son éditeur |
 | `js/metro.js` | le jeu du métro, et lui seul |
+| `js/dessin.js` | Dessin : feuille, coloriages, tracés et collection |
 | `js/app.js` | le sélecteur de jeux, la boucle, le thème |
 
 **Le contrat des jeux** est décrit en tête de `js/app.js` : un jeu se déclare
