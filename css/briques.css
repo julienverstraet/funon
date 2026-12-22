@@ -184,9 +184,6 @@
 @media(min-width:401px) and (min-height:640px) {
   .choix-b .modeles-b canvas {max-height:88px}
 }
-@media(min-width:366px) {
-  .choix-b .modeles-b .bt:last-child {grid-column:2}
-}
 @media(max-height:500px) and (min-width:540px) {
   .choix-b .niveaux-b {margin-top:5px}
   .choix-b .taille-b {margin-top:4px}

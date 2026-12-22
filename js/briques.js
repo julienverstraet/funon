@@ -43,12 +43,18 @@
     ['Phare',['...RRRR...','..RRRRRR..','..NJJJJN..','NNNNNNNNNN','..AAAAAA..','.RRRRRRRR.','BBBBBBBBBB']],
     ['Crabe',['R.R....R.R','RRR.NN.RRR','.RRARRARR.','..RRRRRR..','RRRROORRRR','.RRRRRRRR.','RR.R..R.RR']],
     ['Montgolfière',['.PPRRRRPP.','PPJRRRRJPP','PPJRRRRJPP','.PJRRRRJP.','..PPRRPP..','..M.MM.M..','..MMMMMM..']],
-    ['Appareil photo',['...NNNN...','NNNNNNNNNN','NAANBBNAAN','NNNBTTBNNN','NNNBTTBNNN','NNNNBBNNNN','NNNNNNNNNN']]
+    ['Appareil photo',['...NNNN...','NNNNNNNNNN','NAANBBNAAN','NNNBTTBNNN','NNNBTTBNNN','NNNNBBNNNN','NNNNNNNNNN']],
+    ['T-shirt',['.BB..BB.','BBBBBBBB','..BBBB..','..BBBB..','..BBBB..']],
+    ['Cactus',['..GG..','..GG..','G.GG.G','G.GG.G','GGGGGG','..GG..','..GG..']],
+    ['Cadeau',['RR..RR','R.RR.R','RRRRRR','JJRRJJ','JJRRJJ','JJRRJJ','JJRRJJ']],
+    ['Champignon',['...RR...','..RRRR..','.RRAARR.','RARRRRAR','RRRRRRRR','..AAAA..','..AAAA..']],
+    ['Renard',['O........O','OO......OO','OMOOOOOOMO','OOOOOOOOOO','OAANOONAAO','AAAAOOAAAA','..AANNAA..']],
+    ['Bus',['.JJJJJJ.','JNNJJNNJ','JBBBBBBJ','JTTBBTTJ','JJJJJJJJ','JANNNNAJ','.NN..NN.']]
   ];
   const niveaux = [
-    ['Simple',[8,9,10,12,11,16,17,18,19,20]],
-    ['Moyen',[4,3,7,1,2,21,22,23,24,25]],
-    ['Détaillé',[14,5,15,6,13,26,27,28,29,30]]
+    ['Simple',[8,9,10,12,11,16,17,18,19,20,31,32]],
+    ['Moyen',[4,3,7,1,2,21,22,23,24,25,33,34]],
+    ['Détaillé',[14,5,15,6,13,26,27,28,29,30,35,36]]
   ];
   // Les grands dessins sont réservés aux nouvelles parties guidées.
   // Une sauvegarde antérieure garde le dessin sur lequel elle a été commencée.
@@ -62,6 +68,8 @@
     13:['B.B....B.B','BBB.BB.BBB','BAB.BB.BAB','BBBTBBTBBB','TBTBNNBTBT','TTTNNNNTTT','TTTMMMMTTT']
   };
   const details = {
+    35:['O............O','OO..........OO','OMO........OMO','OMMOOOOOOOOMMO','OOOOOOOOOOOOOO','OOOOOOOOOOOOOO','.AAANOOOONAAA.','.AAAAAOOAAAAA.','...AAANNAAA...','.....AAAA.....'], // Renard
+    36:['..JJJJJJJJ..','.JRRNNNNRRJ.','.JNNAAAANNJ.','NJBBBBBBBBJN','NJTTBBBBTTJN','.JBBBBBBBBJ.','.JJJJJJJJJJ.','.JAAONNOAAJ.','.NNNNNNNNNN.','..NN....NN..'], // Bus
     26:['.NNNN....NNNN.','NNNNNAAAANNNNN','NNAAAAAAAAAANN','.AANNAAAANNAA.','AAANNAAAANNAAA','AAANAAAAAANAAA','AAAAAANNAAAAAA','.AAAAANNAAAAA.','..AAAAAAAAAA..','...NNNNNNNN...'], // Panda
     27:['.....RR.....','....RRRR....','...RRRRRR...','...NJJJJN...','.NNNNNNNNNN.','...AAAAAA...','..ARRRRRRA..','..AAAAAAAA..','.RRRRRRRRRR.','BBBBBBBBBBBB'], // Phare
     28:['RR.R......R.RR','RRRR......RRRR','.RRR.AAAA.RRR.','..R.ANAANA.R..','..RRRRRRRRRR..','...RRROORRR...','RRRRROOOORRRRR','..RRRRRRRRRR..','.RR..RRRR..RR.','RR..RR..RR..RR'], // Crabe
